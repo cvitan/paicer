@@ -195,14 +195,13 @@ def review(scope, plan_path):
     """Fetch Garmin activity data for a plan week or individual workout.
 
     SCOPE examples: w3 (week 3), w3d2 (week 3 day 2).
-    Defaults to the most recently completed week.
+    Defaults to the most recently completed week, or the final week after the plan ends.
     Outputs JSON to stdout.
     """
     import json
     import re
-    from .review_data import find_current_week, build_review
+    from .review_data import default_review_week, build_review
     plan_data = _checked_plan(plan_path, False)
-    start_date = plan_data["plan"]["start_date"]
 
     week_num = None
     day_num = None
@@ -215,10 +214,11 @@ def review(scope, plan_path):
             raise click.BadParameter(f"Week number must be >= 1, got {week_num}.")
         day_num = int(m.group(2)) if m.group(2) else None
 
-    if week_num is None:
-        week_num = find_current_week(start_date)
-
     try:
+        if week_num is None:
+            week_num, note = default_review_week(plan_data)
+            if note:
+                click.echo(note, err=True)
         output = build_review(plan_data, week_num, day_num)
     except (ValueError, OverflowError) as exc:
         raise click.ClickException(str(exc)) from exc

@@ -22,9 +22,9 @@ Garmin steps always use metric (meters, sec/km). Add comments in the user's syst
 
 - Single `start_date` — all dates calculated from it
 - Day numbers = 1-based positions in `training_days`, not weekday names
-- Days must be sequential within a week (1, 2, 3... no gaps except same-day pairs)
+- Slots can be empty or hold multiple sessions. With `training_days: [2, 4, 6]`, Thursday is always day 2, even if Tuesday is empty.
 - Non-optional workouts must not exceed `training_days` slots
-- Week/day numbers sequential within their parent
+- Number weeks consecutively from 1 across phase boundaries.
 - `name`: descriptive with distance/workout info (e.g., "Easy 8km", "Tempo 3x8min"). Week prefix added at Garmin sync time.
 
 ## Workout Types

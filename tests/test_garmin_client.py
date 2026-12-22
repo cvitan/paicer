@@ -67,3 +67,29 @@ def test_login_requires_a_terminal():
     assert result.exit_code == 1
     assert "interactive terminal" in result.output
     assert "password" not in result.output
+
+
+@pytest.mark.parametrize("count", [0, 38, 100, 101, 200])
+def test_library_pagination_uses_one_based_offsets(integration, count):
+    rows = [{"workoutId": i, "workoutName": str(i)} for i in range(1, count + 1)]
+    starts = []
+
+    def page(start, limit):
+        starts.append(start)
+        index = max(0, start - 1)
+        return rows[index : index + limit]
+
+    integration.client = MagicMock()
+    integration.client.get_workouts.side_effect = page
+    matches = integration.existing_workouts({str(i) for i in range(1, count + 1)})
+    assert matches == {str(i): str(i) for i in range(1, count + 1)}
+    assert starts == [*range(1, count + 1, 100), count + 1]
+
+
+def test_repeated_page_still_stops_before_writes(integration):
+    integration.client = MagicMock()
+    integration.client.get_workouts.return_value = [
+        {"workoutId": 1, "workoutName": "Run"}
+    ]
+    with pytest.raises(ValueError, match="overlapping pages"):
+        integration.existing_workouts({"Run"})

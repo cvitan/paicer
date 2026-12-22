@@ -26,7 +26,7 @@ Reuse details already supplied. Ask one short question at a time when a choice c
 
 1. Summarize the proposed schedule, priorities, duration, units and destination. Get agreement before writing a new file or changing preferences. Offer a new path under the athlete's control. Never overwrite a file as a new plan.
 2. Read [Plan authoring](references/plan-authoring.md) and the relevant [metric](references/reference-metric.yaml) or [imperial](references/reference-imperial.yaml) example. Treat examples as syntax references. Adapt progression, recovery and phase structure to this athlete.
-3. Draft the YAML. Use sequential weeks and training slots with phase overrides where needed. Include readable descriptions and structured steps. Resolve every lift with `paicer exercises --search TERM`. Reuse YAML anchors only for truly identical prescriptions.
+3. Draft the YAML. Number weeks consecutively. Keep training slots tied to their configured weekdays, even when a slot is empty. Include readable descriptions and structured steps. Resolve every lift with `paicer exercises --search TERM`. Reuse YAML anchors only for truly identical prescriptions.
 4. Check the draft using the shared guide. Confirm days, units, dates, equipment and recovery against the agreement. Save only at the agreed new path. Set `paicer config set plan ABSOLUTE_PATH` only when the athlete wants this as the active plan. Save agreed preferences with `paicer config set units metric` or `imperial` and, for pool swimming, `paicer config set swim_tracking auto` or `drill`.
 5. Give a short first-week overview. Offer optional rendering or sync separately. Suggest a progress review after the first week.
 

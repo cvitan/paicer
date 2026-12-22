@@ -6,23 +6,18 @@ from datetime import datetime, timedelta
 from .plan_utils import first_monday_on_or_after
 
 
-def find_current_week(start_date, today=None):
-    """Determine the most recently completed week number."""
+def default_review_week(plan_data, today=None):
+    """Select the default week and an optional explanation for stderr."""
     today = today or datetime.now()
-    first_monday = first_monday_on_or_after(start_date)
-
-    days_elapsed = (today - first_monday).days
-    if days_elapsed < 0:
-        return 1
-    current_week = days_elapsed // 7 + 1
-
-    # If today is Mon-Sat, the most recently *completed* week
-    # is the previous one (current week is still in progress)
-    weekday = today.weekday()  # 0=Mon, 6=Sun
-    if weekday < 6:
-        current_week -= 1
-
-    return max(current_week, 1)
+    first_monday = first_monday_on_or_after(plan_data["plan"]["start_date"])
+    elapsed = (today - first_monday).days
+    if elapsed < 0:
+        raise ValueError(f"The plan starts on {first_monday.date()}. No training week has started.")
+    last_week = plan_data["phases"][-1]["weeks"][-1]["week"]
+    if elapsed >= last_week * 7:
+        return last_week, f"The plan has ended. Reviewing its final week (week {last_week})."
+    # Keep the Sunday review convention and the first-week fallback.
+    return max(1, (elapsed + 1) // 7), None
 
 
 def get_week_dates(start_date, week_num):
