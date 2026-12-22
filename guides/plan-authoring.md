@@ -73,7 +73,7 @@ Don't include explicit watt numbers — FTP changes over time and the zone label
 
 ## Garmin Step Patterns
 
-Read the `examples/reference-metric.yaml` or `examples/reference-imperial.yaml` files in the `examples/` directory alongside this skill for working examples of every pattern. For the complete Garmin API reference, see [docs/garmin-api.md](https://github.com/cvitan/paicer/blob/main/docs/garmin-api.md).
+When creating a plan, use the metric or imperial example bundled in the create-plan skill’s references directory. For the complete Garmin API reference, see [docs/garmin-api.md](https://github.com/cvitan/paicer/blob/main/docs/garmin-api.md).
 
 **Common patterns:**
 - Easy run: single `interval` step + `heart.rate.zone` zone 2
@@ -137,6 +137,8 @@ of `"reps"`.
 
 ## Periodization Principles
 
+These are endurance examples. Adjust them to the athlete’s history, goals and available recovery. Use the strength guide for lifting blocks.
+
 - **Progressive overload:** +5-10% volume/week, recovery week every 3-4 weeks
 - **Polarized intensity:** ~80% easy (RPE 4-5), ~20% hard (RPE 7-9), minimal grey zone
 - **Specificity:** Training mirrors race demands as plan progresses
@@ -146,38 +148,11 @@ of `"reps"`.
 
 ## Race Strategy and Execution Priorities
 
-**Race outcome is determined more by execution discipline than by training. Race-day decisions are not equal weight.** When advising on race week, lead with the single rule that decides 80% of the outcome: **HR ceiling discipline**.
-
-### Priority order (by impact on finishing time)
-
-1. **HR ceiling discipline** (saves or costs 5–15 min) — set a hard cap below LTHR, hold it religiously until the release km, push only in the final stretch
-2. **Pacing strategy first 5 km** (saves or costs 3–8 min — tied to #1) — let people pass you, ignore corral pressure, run by HR not by feel
-3. **Fueling** (saves or costs 2–5 min in late race) — gel timing aligned with aid stations, tested in training
-4. **Kit / chafe management** (saves or costs 1–3 min from comfort) — singlet, socks, shorts all tested
-5. **Hydration** (saves or costs 1–2 min) — sip at every aid station from km 8+, pour on head if warm
-6. **Carb load** (saves or costs 1–2 min) — single solid carb-load day before race for HM, longer for marathon
-7. **Sleep** (background factor) — bank sleep Wed/Thu; Friday night sleep matters less than people think
-8. **Course strategy details** (saves or costs <1 min in good conditions) — useful color, not the main lever
-
-### HR ceiling rule (the headline)
-
-- **HM:** HR cap ≈ LTHR − 9 to −12 bpm. Hold until km 16 (last 5 km). Then lift cap, push by feel.
-- **Marathon:** HR cap ≈ LTHR − 16 to −20 bpm. Hold until km 32 (last 10 km). Lift cap, but stay below LTHR until last 5 km.
-- **10K:** HR cap ≈ LTHR − 3 to −5 bpm. Hold until km 7, push.
-- **5K:** HR cap doesn't really apply — run by feel.
-
-Race-day HR for the same pace typically runs 5–8 bpm higher than training HR. Plan for this.
-
-**Time-to-failure at intensities near threshold:**
-- At LTHR: ~60 minutes sustainable
-- LTHR + 5 bpm: ~30 minutes
-- LTHR + 10 bpm: ~10 minutes
-
-This is why HM at threshold = bonk-by-km-15. Run 5+ bpm below threshold and time-to-failure extends to 3+ hours.
+Use agreed pacing and effort cues that fit the event and the athlete's own experience. Ask what they have practiced. Do not invent a threshold, promise time savings or prescribe an HR cap without supporting information. Discuss fueling, weather, equipment and route when relevant.
 
 ### `race_strategy` YAML field
 
-For any `race` type workout, include a `race_strategy:` block. Renderers display this prominently for race week:
+Include an optional `race_strategy:` block only when the athlete has agreed on a heart rate cap and release distance. Otherwise describe the strategy in prose. Renderers display this prominently for race week:
 
 ```yaml
 - day: 6
@@ -198,11 +173,6 @@ For any `race` type workout, include a `race_strategy:` block. Renderers display
 **Required fields:** `hr_cap`, `cap_release_km`, `one_liner`
 **Optional fields:** `notes`, `target_time`, `target_pace`
 
-### What NOT to lead with in race-week conversations
-
-Cover these, but never let them displace the HR ceiling rule as the headline:
-- Gel brand/timing minutiae, carb load gram counts, breakfast composition, kit selection, course-guide narrative
-
 ## Pace Conversion
 
 Garmin pace values are sec/km. Convert: `5:25/km = 325 sec/km`.
@@ -211,4 +181,4 @@ To min/mi: multiply sec/km by 1.60934. Example: 325 sec/km = 523 sec/mi = 8:43/m
 
 ## Validation
 
-Run `paicer render` after changes to confirm the YAML is valid.
+Run `paicer validate --plan PATH --json` on the draft. Rendering writes a document.

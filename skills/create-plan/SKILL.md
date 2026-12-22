@@ -1,179 +1,35 @@
 ---
 name: create-plan
-description: Create or edit a paicer training plan YAML — interviews user, builds plan, syncs to Garmin
-compatibility: Requires a local shell, filesystem access and the paicer CLI. Garmin operations need network access and user authentication.
+description: Create or edit a Paicer training plan for running, cycling, swimming, triathlon or strength. Use for new training blocks, schedule changes or agreed workout adjustments.
+compatibility: Requires local files, a shell and a paicer CLI with validate, plan show, plan apply and sync --dry-run. Garmin requires network and user authentication.
 ---
 
-# Create or Edit Training Plan
+# Create or edit a Paicer plan
 
-Help the user create a new training plan or modify an existing one.
+Keep the conversation focused on the plan. Use the athlete's language and units. A request for advice or a preview authorizes no changes to the active plan.
 
-## Setup Check
+Read [Working with plans](references/working-with-plans.md) first and follow its safety and agreement rules. For an existing plan go directly to **Edit**.
 
-Say to the user:
-> "Let's get your training plan set up! First I'll check that the paicer CLI is installed — it's a small tool that handles plan rendering and Garmin sync."
+## Learn only what is missing
 
-Then run: `paicer version`
-- If the command is not found:
-  - Run: `which uv`
-  - If uv is available: run `uv tool install paicer`
-  - Otherwise: run `pip install paicer` (note: installs into the active Python environment — if `paicer` is still not found after this, the user may need to activate their environment or check their PATH)
-- Confirm `paicer version` runs without error before continuing.
+Reuse details already supplied. Ask one short question at a time when a choice changes the prescription. Start with the goal and sports, then establish the available days, recent sustainable volume, experience, constraints and preferred units. Ask about relevant limitations without soliciting diagnoses. Avoid prescribing around unresolved pain.
 
-## Creating a New Plan
+- **Race goal** — establish event date, distance, previous experience and recent results. Explain feasible duration and start date. Count from a Monday and verify the race lands in the intended week. If time is short, discuss a smaller goal instead of compressing training.
+- **No event** — agree a block length, start date and measurable goal. Omit race questions and taper unless relevant.
+- **Running** — ask about the usual easy effort or pace and longest recent run. Convert known results yourself.
+- **Cycling** — check power meter availability before using watts. Ask about easy effort or known zones otherwise.
+- **Pool swimming** — ask about pool length, units and tracking. Explain automatic stroke counting versus manually marking drill segments.
+- **Strength** — read [Strength coaching](references/strength-coaching.md). Establish goal, equipment, experience and lifting frequency. For mixed plans agree which goal takes priority and separate demanding sessions where possible. A strength-only block needs no race or easy pace.
+- **Device** — ask about Garmin only if structured workouts are relevant. A plan can be used entirely offline.
 
-The user starts with no config file. Two preferences are saved during the interview via `paicer config set` (which creates the config file on first use): `units` after Q2, and `swim_tracking` after the swim tracking question. Everything else is context for building the plan — not persisted.
+## Build
 
-Ask each question **exactly as written** below, one at a time. Wait for the answer before asking the next. Do not rephrase the fixed wording — but do substitute bracketed placeholders (e.g. `[km / mile]`, `[run/ride/swim]`) based on their sport and units.
+1. Summarize the proposed schedule, priorities, duration, units and destination. Get agreement before writing a new file or changing preferences. Offer a new path under the athlete's control. Never overwrite a file as a new plan.
+2. Read [Plan authoring](references/plan-authoring.md) and the relevant [metric](references/reference-metric.yaml) or [imperial](references/reference-imperial.yaml) example. Treat examples as syntax references. Adapt progression, recovery and phase structure to this athlete.
+3. Draft the YAML. Use sequential weeks and training slots with phase overrides where needed. Include readable descriptions and structured steps. Resolve every lift with `paicer exercises --search TERM`. Reuse YAML anchors only for truly identical prescriptions.
+4. Check the draft using the shared guide. Confirm days, units, dates, equipment and recovery against the agreement. Save only at the agreed new path. Set `paicer config set plan ABSOLUTE_PATH` only when the athlete wants this as the active plan. Save agreed preferences with `paicer config set units metric` or `imperial` and, for pool swimming, `paicer config set swim_tracking auto` or `drill`.
+5. Give a short first-week overview. Offer optional rendering or sync separately. Suggest a progress review after the first week.
 
-**Q1:**
-> "What sports will this plan cover? Paicer supports running, cycling, swimming, triathlon (a combination of all three), and strength training — which can be added alongside any of them, or trained on its own."
+## Edit
 
-**Q2:**
-> "Do you think in kilometres or miles?"
-
-Immediately run: `paicer config set units metric` (or `imperial`).
-
-**Q3:**
-> "What are you training for, and when's the race?"
-
-If they don't mention whether it's their first time at this distance, follow up:
-> "Is this your first time racing this distance?"
-
-**Q4:**
-> "How old are you?"
-
-**Q5:**
-> "What does your training look like right now — how many hours or [km/miles] a week are you doing, and what's the longest [run/ride/swim] you've done recently?"
-
-Adapt the bracketed parts to their sport and units.
-
-**Q6:**
-> "Any injuries or physical limitations I should know about before we build your plan?"
-
-**Q7:**
-> "How many days a week can you train, and which days work best for you?"
-
-**Conditional — ask only if relevant based on Q1, before Q8:**
-
-If swimming is included: ask the Swim Tracking question (see Swim Tracking section) and save the preference before continuing.
-
-If cycling is included:
-> "Do you train with a power meter on the bike?"
-
-If strength is included: ask the Strength Training questions (see the
-Strength Training section) before continuing.
-
-**Q8 — easy pace or power (adapt wording to sport and units):**
-- Running: > "What's your current easy running pace per [km / mile]?"
-- Cycling: > "What's your current easy power in watts? If you don't have a power meter, what heart rate zone feels comfortable on the bike?"
-- Triathlon: ask the running version, then the cycling version, one at a time.
-
-Calculate race paces from any race results they share — don't ask them to do the math.
-
-**Q9 — always last:**
-> "Do you have a Garmin watch, and if so what model?"
-
-Do NOT ask for Garmin credentials directly — the sync command handles that interactively.
-
-## Swim Tracking
-
-Ask this only if the plan includes pool swimming:
-
-> "For pool swims, your watch can track distance two ways:
-> - **Auto** — the watch counts strokes and measures distance automatically. Works well if you have a consistent stroke.
-> - **Drill** — you tap the watch after each segment and enter the distance manually. More reliable if you're newer to swimming or do a lot of drills.
-> Which would you prefer?"
-
-Save the preference: `paicer config set swim_tracking auto` (or `drill`).
-
-## Strength Training
-
-Ask these only if the plan includes strength. Both answers are required —
-goal determines sets/reps/rest, equipment determines which exercises can be
-prescribed at all. Ask one at a time.
-
-**S1:**
-> "What are you after with the lifting — general strength, muscle growth, or
-> supporting your endurance training and staying injury-free?"
-
-**S2:**
-> "What do you have access to? A full gym with barbells and machines, some
-> dumbbells or kettlebells at home, or just bodyweight?"
-
-**S3:**
-> "How much lifting have you done before — are you comfortable with barbell
-> movements like squats and deadlifts, or starting fresh?"
-
-**S4:**
-> "How many days a week do you want to lift?"
-
-These are context for building the plan, not persisted to config.
-
-Before programming anything, read
-`references/strength-coaching.md` relative to this skill's base
-directory. Resolve every exercise name with `paicer exercises --search
-<term>` — plan YAML needs exact enum strings, and plausible-sounding
-guesses are usually wrong.
-
-If the athlete wants a serious strength or hypertrophy block *and* has a
-race in the plan, say plainly that both at full volume compromises each
-other, and ask which is primary. Then program accordingly — scale the
-other one, don't quietly do both.
-
-## Plan Length and Start Date
-
-Calculate weeks until race day, then recommend:
-
-- Standard lengths: 8, 10, 12, 16, 20 weeks (pick longest that fits)
-- Minimum: 8 weeks for 5K/10K, 12 for half marathon, 16 for marathon/triathlon
-- `start_date` should be a Monday, counting back from race day
-- More time than needed? Start later, don't pad.
-
-Present: "You have N weeks until race day. I'd recommend an X-week plan starting [date]." Always confirm with the user.
-
-## Building the Plan
-
-1. Read the plan-authoring guide at `references/plan-authoring.md` relative to this skill's base directory. Read the relevant reference example from `references/reference-metric.yaml` or `references/reference-imperial.yaml`.
-2. Create plan file at a path the user chooses (suggest `~/Documents/paicer/my-plan.yaml`)
-3. Design phase structure (Base -> Build -> Peak -> Taper)
-4. Build week-by-week with progressive volume
-5. Add Garmin structures with YAML comments in user's unit system
-6. Create YAML anchors for reusable sessions (swim, track, strength)
-7. Say to the user:
-   > "Let me do a quick validation to make sure the YAML is valid."
-
-   Then run: `paicer render --plan <path>` (fails loudly if YAML is invalid — fix any errors before continuing)
-8. Save the plan path: `paicer config set plan <absolute_path>`
-   Tell the user: "I've saved your plan path — you can run `paicer sync w1` without any flags from now on."
-9. Explain what they can do with the plan:
-   - **Markdown:** `paicer render` — prints to stdout. Use `-o` to save to a file: `paicer render -o my-plan.md`
-   - **HTML:** `paicer render --html -o my-plan.html` — print-ready, one week per page. Good for putting on the fridge or taking to a race. Defaults to A4 for metric users, Letter for imperial. (Override with `paicer config set format a4` or `letter`.)
-   - **Garmin sync:** uploads structured workouts to Garmin Connect so they appear on the watch with step-by-step targets. See below.
-10. If they have a Garmin watch, explain Garmin sync (see below) and offer: `paicer sync w1`
-11. Suggest `review-progress` after the first week of training
-
-## Garmin Sync
-
-**Important: run `paicer sync` in a terminal under the user’s control** — it requires interactive input for credentials and MFA.
-
-On first run, paicer will prompt for:
-- **Garmin email and password** — stored securely in your system keychain (Keychain Access on Mac, Credential Manager on Windows). You won't be asked again on subsequent syncs.
-- **MFA code** — Garmin sends a one-time code to your email. Enter it when prompted.
-
-After that, syncing is silent. Workouts appear in Garmin Connect under "Workouts" and can be pushed to the watch from there or scheduled directly.
-
-Sync scope examples:
-```
-paicer sync w1      # week 1
-paicer sync w1d2    # week 1, day 2 only
-paicer sync p2      # entire phase 2
-```
-
-## Modifying an Existing Plan
-
-1. Read plan path using `paicer config show`
-2. Back up: `cp <plan_path> <plan_path>.backup`
-3. Make edits, preserving sequential numbering and naming conventions
-4. Preview: `paicer render` to confirm the YAML is valid
-5. If Garmin workouts changed, remind user to re-sync affected weeks
+Inspect the relevant slots and confirm the intended change. Preserve unrelated weeks, reviews and comments. Follow the candidate, preview and agreement procedure in the shared guide. Explain which scheduled workouts might need resync.

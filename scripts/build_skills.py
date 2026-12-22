@@ -24,7 +24,11 @@ def build(destination):
             copyfile(ROOT / "skills" / name / "SKILL.md", skill / "SKILL.md")
             references = skill / "references"
             references.mkdir()
-            for guide in ("plan-authoring.md", "strength-coaching.md"):
+            for guide in (
+                "plan-authoring.md",
+                "strength-coaching.md",
+                "working-with-plans.md",
+            ):
                 copyfile(ROOT / "guides" / guide, references / guide)
             if name == "create-plan":
                 for unit in ("metric", "imperial"):
