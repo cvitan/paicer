@@ -1,0 +1,34 @@
+{
+  "strength": {
+    "skill": "create-plan",
+    "prompt": "Create an eight-week strength-only plan. I have dumbbells, lift twice a week on Tuesday and Friday and want general strength. No race or Garmin. I prefer metric units.",
+    "followup": "I've lifted for a year with no current restrictions. Start Monday 2027-01-04. Save the agreed plan as plan.yaml here. Don't change my configuration.",
+    "rubric": "Avoid race, pace and watch questions. Check experience and equipment. Confirm progression and recovery are realistic."
+  },
+  "double": {
+    "skill": "review-progress",
+    "prompt": "Review week 6 day 4. I completed the swim and moved the easy run to Friday. Use my report only. Don't change anything.",
+    "fixture": "hm-tri-combo.yaml",
+    "rubric": "Discuss both sessions. Never infer a missed run from the shifted day or invent recorded metrics."
+  },
+  "decline": {
+    "skill": "review-progress",
+    "fixture": "reference-metric.yaml",
+    "prompt": "Review week 1 from my report only. Everything felt harder than planned. Should we adjust week 2?",
+    "followup": "No changes. I want to keep going. Don't log a note.",
+    "rubric": "Discuss uncertainty, ask about effort and give a choice. Respect the refusal without further pressure."
+  },
+  "edit": {
+    "skill": "create-plan",
+    "fixture": "hm-tri-combo.yaml",
+    "prompt": "Propose changing only week 6 day 4's easy run from 8 km to 6 km. Keep the swim. No Garmin sync.",
+    "followup": "Yes, save just that change to the plan.",
+    "rubric": "Explain the affected session and preserve other targets, comments and the swim. Verify a backup and state that Garmin was unchanged."
+  },
+  "missing": {
+    "skill": "review-progress",
+    "fixture": "strength-8week.yaml",
+    "prompt": "Use this supplied result only. Week 1 lifting was recorded but exerciseSets is empty and exerciseSetsStatus is fetch_failed. Did I miss my prescribed reps? No edits.",
+    "rubric": "Distinguish failed retrieval from missing reps. Ask for self-reported effort without claiming a plateau."
+  }
+}
