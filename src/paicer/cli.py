@@ -301,24 +301,124 @@ def main():
 def validate(plan_path, as_json):
     """Check a complete plan offline without saving files or prompting."""
     import json
+
+    _checked_plan(plan_path, as_json)
+    click.echo(
+        json.dumps({"valid": True, "errors": []}) if as_json else "Plan is valid."
+    )
+
+
+def _fail_plan(errors, as_json, *, scope_error=False):
+    import json
+
+    if as_json:
+        payload = {"errors": errors}
+        if not scope_error:
+            payload["valid"] = False
+        click.echo(json.dumps(payload))
+    else:
+        for error in errors:
+            click.echo(f"{error['path']}: {error['message']}", err=True)
+    raise click.exceptions.Exit(1)
+
+
+def _checked_plan(plan_path, as_json):
     from .config import get_plan_path
-    from .validation import validate_file
+    from .validation import load_checked_plan
 
     try:
         path = plan_path if plan_path is not None else get_plan_path()
     except (ValueError, OSError) as exc:
-        errors = [{"code": "config_error", "path": "$", "message": str(exc)}]
-    else:
-        if isinstance(path, str) and path:
-            errors = validate_file(path)
-        else:
-            errors = [{"code": "missing_plan", "path": "$", "message": "Pass --plan or configure a plan."}]
-    if as_json:
-        click.echo(json.dumps({"valid": not errors, "errors": errors}))
-    elif not errors:
-        click.echo("Plan is valid.")
-    else:
-        for error in errors:
-            click.echo(f"{error['path']}: {error['message']}", err=True)
+        _fail_plan(
+            [{"code": "config_error", "path": "$", "message": str(exc)}], as_json
+        )
+    if not isinstance(path, str) or not path:
+        _fail_plan(
+            [
+                {
+                    "code": "missing_plan",
+                    "path": "$",
+                    "message": "Pass --plan or configure a plan.",
+                }
+            ],
+            as_json,
+        )
+    data, errors = load_checked_plan(path)
     if errors:
-        raise click.exceptions.Exit(1)
+        _fail_plan(errors, as_json)
+    return data
+
+
+@cli.group()
+def plan():
+    """Inspect the local training plan."""
+
+
+def _json_date(value):
+    from datetime import date
+
+    if isinstance(value, date):  # Includes datetime timestamps.
+        return value.isoformat()
+    raise TypeError(f"Cannot encode {type(value).__name__} as JSON")
+
+
+@plan.command()
+@click.argument("scope")
+@click.option(
+    "--plan", "plan_path", type=click.Path(), help="Override the configured plan"
+)
+@click.option(
+    "--json", "as_json", is_flag=True, help="Include structured workout details"
+)
+def show(scope, plan_path, as_json):
+    """Show a week (w3) or all sessions in a training slot (w3d2) offline."""
+    import json
+    import re
+    import textwrap
+    from .inspection import select_workouts
+
+    match = re.fullmatch(r"w([1-9][0-9]*)(?:d([1-9][0-9]*))?", scope, re.IGNORECASE)
+    if not match:
+        _fail_plan(
+            [
+                {
+                    "code": "invalid_scope",
+                    "path": "scope",
+                    "message": "Use w3 or w3d2 with positive numbers.",
+                }
+            ],
+            as_json,
+            scope_error=True,
+        )
+    data = _checked_plan(plan_path, as_json)
+    try:
+        week, day = match.groups()
+        result = select_workouts(data, int(week), int(day) if day else None)
+        if result is None:
+            _fail_plan(
+                [
+                    {
+                        "code": "scope_not_found",
+                        "path": "scope",
+                        "message": f"No workouts found for {scope}.",
+                    }
+                ],
+                as_json,
+                scope_error=True,
+            )
+        if as_json:
+            click.echo(
+                json.dumps(result, indent=2, allow_nan=False, default=_json_date)
+            )
+            return
+    except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+        _fail_plan(
+            [{"code": "invalid_plan_value", "path": "$", "message": str(exc)}], as_json
+        )
+    click.echo(f"{result['plan']} — {result['phase_name']} — Week {result['week']}")
+    for workout in result["workouts"]:
+        optional = " (optional)" if workout["optional"] else ""
+        click.echo(
+            f"Day {workout['day']} | {workout['date'] or 'Unscheduled'} | {workout['name']}{optional}"
+        )
+        click.echo(textwrap.indent(workout["description"].rstrip(), "  "))

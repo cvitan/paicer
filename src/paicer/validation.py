@@ -19,13 +19,19 @@ def _text(value):
 
 
 def validate_file(path):
+    """Return diagnostics for callers that do not need the parsed plan."""
+    return load_checked_plan(path)[1]
+
+
+def load_checked_plan(path):
+    """Return the parsed plan and diagnostics without reading the file twice."""
     try:
         data = load_plan(path)
     except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
-        return [{"code": "invalid_yaml", "path": "$", "message": str(exc)}]
+        return None, [{"code": "invalid_yaml", "path": "$", "message": str(exc)}]
     except OSError as exc:
-        return [{"code": "read_error", "path": "$", "message": str(exc)}]
-    return validate_plan(data)
+        return None, [{"code": "read_error", "path": "$", "message": str(exc)}]
+    return data, validate_plan(data)
 
 
 class _Checks:
