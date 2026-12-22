@@ -30,3 +30,35 @@ def test_portable_suite(tmp_path):
     marker.write_text("local")
     assert subprocess.run(command, cwd=tmp_path).returncode != 0
     assert marker.read_text() == "local"
+
+
+def test_second_install_failure_rolls_back(tmp_path, monkeypatch):
+    import runpy
+    import pytest
+
+    build = runpy.run_path(str(ROOT / "scripts/build_skills.py"))["build"]
+    rename = Path.rename
+
+    def conflict(source, target):
+        if target == tmp_path / "review-progress":
+            target.mkdir()
+            (target / "local").write_text("existing")
+            raise FileExistsError("conflict")
+        return rename(source, target)
+
+    monkeypatch.setattr(Path, "rename", conflict)
+    with pytest.raises(FileExistsError):
+        build(tmp_path)
+    assert not (tmp_path / "create-plan").exists()
+    assert (tmp_path / "review-progress/local").read_text() == "existing"
+
+
+def test_repository_guide_paths():
+    instructions = (ROOT / "AGENTS.md").read_text()
+    for path in [
+        "guides/plan-authoring.md",
+        "guides/strength-coaching.md",
+        "examples/reference-metric.yaml",
+        "examples/reference-imperial.yaml",
+    ]:
+        assert f"`{path}`" in instructions and (ROOT / path).is_file()

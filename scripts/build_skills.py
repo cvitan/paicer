@@ -30,8 +30,19 @@ def build(destination):
                 for unit in ("metric", "imperial"):
                     example = f"reference-{unit}.yaml"
                     copyfile(ROOT / "examples" / example, references / example)
-        for name in SKILLS:
-            (Path(temp) / name).rename(destination / name)
+        installed = []
+        try:
+            for name in SKILLS:
+                source = Path(temp) / name
+                target = destination / name
+                if target.exists() or target.is_symlink():
+                    raise FileExistsError(f"{target} appeared during installation.")
+                source.rename(target)
+                installed.append((source, target))
+        except OSError:
+            for source, target in reversed(installed):
+                target.rename(source)
+            raise
 
 
 if __name__ == "__main__":

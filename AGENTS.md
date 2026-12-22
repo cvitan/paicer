@@ -49,7 +49,7 @@ Plan path and units are stored in `~/.paicer/config` (TOML). Set once via `paice
 Use branch names like `feat/garmin-preflight` or `chore/portable-instructions`.
 
 The athlete-facing workflows currently live in `skills/*/SKILL.md`.
-Build installable folders with `python3 scripts/build_skills.py <destination>`.
+Load the guides below directly for repository work. Build installable folders with `python3 scripts/build_skills.py <destination>`.
 Keep coaching instructions independent of the agent runtime. Confine runtime-specific
 installation and invocation details to distribution files and documentation.
 Plan adjustments require discussion and agreement with the athlete.
@@ -64,7 +64,7 @@ Read `guides/plan-authoring.md` for YAML structure rules, workout types, Garmin 
 
 Strength programming — splits, set/rep schemes, equipment substitutions, interaction with endurance training — lives in `guides/strength-coaching.md`.
 
-Reference plans: `examples/reference-metric.yaml` and `reference-imperial.yaml` demonstrate every pattern in a minimal 2-week plan.
+Reference plans: `examples/reference-metric.yaml` and `examples/reference-imperial.yaml` demonstrate every pattern in a minimal 2-week plan.
 
 Real-world examples: `examples/hm-tri-combo.yaml` (endurance) and `examples/strength-8week.yaml` (strength-primary, shows progression and deload across 8 weeks).
 
