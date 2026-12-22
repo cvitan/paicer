@@ -55,8 +55,8 @@ installation and invocation details to distribution files and documentation.
 Plan adjustments require discussion and agreement with the athlete.
 
 For tests, use temporary plans and set `PAICER_HOME` to a temporary directory.
-Mock Garmin authentication and remote operations. Changing `PAICER_HOME` alone
-does not isolate the keyring or Garmin tokens. Live sync replaces workouts.
+Mock Garmin authentication and remote operations. Use an empty `PAICER_HOME` to
+isolate configuration and Garmin tokens. Live sync replaces workouts.
 
 ## Plan Authoring
 

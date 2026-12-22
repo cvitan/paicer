@@ -1,9 +1,9 @@
 """Garmin Connect integration."""
 
-import os
-from garminconnect import Garmin as GarminAPI
+from tempfile import TemporaryDirectory
+from garminconnect import Garmin as GarminAPI, GarminConnectAuthenticationError
 from .base import WorkoutIntegration
-from ..config import get_swim_tracking, get_units
+from ..config import _config_path, get_swim_tracking, get_units
 
 
 SPORT_TYPES = {
@@ -104,7 +104,7 @@ class GarminIntegration(WorkoutIntegration):
 
     def __init__(self):
         self.client = None
-        self.tokenstore = os.path.expanduser("~/.garmin_tokens")
+        self.tokenstore = str(_config_path().parent / "garmin-session")
         self.swim_tracking = get_swim_tracking()
         self.units = get_units()
 
@@ -280,32 +280,23 @@ class GarminIntegration(WorkoutIntegration):
         # Prescription and measurement use different encodings.
         exec_step["weightValue"] = step.get("weightValue")
 
+    def login(self, email, password, prompt_mfa):
+        """Authenticate afresh. Replace the cached session only after success."""
+        client = GarminAPI(email, password, prompt_mfa=prompt_mfa)
+        # A fresh, explicit store prevents existing sessions or GARMINTOKENS
+        # from silently selecting another account instead of testing credentials.
+        with TemporaryDirectory() as empty_store:
+            client.login(tokenstore=empty_store)
+            client.client.dump(self.tokenstore)
+
     def authenticate(self):
-        import keyring
-        import click
-        from ..config import get_garmin_email, read_config, write_config
-
-        email = get_garmin_email()
-        if not email:
-            email = click.prompt("Garmin email")
-            cfg = read_config()
-            cfg["garmin_email"] = email
-            write_config(cfg)
-
-        password = keyring.get_password("paicer", email)
-        if not password:
-            password = click.prompt(f"Garmin password for {email}", hide_input=True)
-            keyring.set_password("paicer", email, password)
-
-        self.client = GarminAPI(
-            email, password,
-            prompt_mfa=lambda: click.prompt("Garmin MFA code (check your email)"),
-        )
+        """Only paicer login may request credentials."""
+        client = GarminAPI()
         try:
-            self.client.login(tokenstore=self.tokenstore)
-        except FileNotFoundError:
-            self.client.login()
-            self.client.garth.dump(self.tokenstore)
+            client.login(tokenstore=self.tokenstore)
+        except GarminConnectAuthenticationError as exc:
+            raise RuntimeError("Run paicer login in your terminal to sign in to Garmin.") from exc
+        self.client = client
 
     def upload_workout(self, workout_data: dict) -> str:
         """Upload workout to Garmin Connect."""
@@ -314,9 +305,7 @@ class GarminIntegration(WorkoutIntegration):
 
     def schedule_workout(self, workout_id: str, date: str):
         """Schedule workout to Garmin calendar."""
-        url = f"/workout-service/schedule/{workout_id}"
-        data = {"date": date}
-        self.client.connectapi(url, method="POST", json=data)
+        self.client.schedule_workout(workout_id, date)
 
     @staticmethod
     def _workout_id(row):
@@ -327,7 +316,7 @@ class GarminIntegration(WorkoutIntegration):
 
     def existing_workouts(self, names):
         """Snapshot exact matches before any remote writes."""
-        existing = {}
+        matches = {}
         seen = set()
         while True:
             rows = self.client.get_workouts(start=len(seen), limit=100)
@@ -340,11 +329,14 @@ class GarminIntegration(WorkoutIntegration):
                 seen.add(workout_id)
                 name = row.get("workoutName")
                 if name in names:
-                    if name in existing:
-                        raise ValueError(f"Multiple Garmin workouts named {name}. Resolve duplicates before syncing.")
-                    existing[name] = workout_id
-            if len(rows) < 100:
-                return existing
+                    matches.setdefault(name, []).append(workout_id)
+            if not rows:
+                break
+        for name, ids in matches.items():
+            if len(ids) > 1:
+                raise ValueError(f"Multiple Garmin workouts named {name} (IDs: {', '.join(ids)}). "
+                                 "Check the calendar and resolve duplicates before syncing.")
+        return {name: ids[0] for name, ids in matches.items()}
 
     def delete_by_id(self, workout_id):
-        self.client.connectapi(f"/workout-service/workout/{workout_id}", method="DELETE")
+        self.client.delete_workout(workout_id)

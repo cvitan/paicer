@@ -147,27 +147,28 @@ def test_replace_by_snapshot_id_only_after_success(tmp_path, failure, monkeypatc
     path.write_text(yaml.safe_dump(_plan([RUN])))
     integration = GarminIntegration()
     client = integration.client = MagicMock()
-    client.get_workouts.return_value = [{"workoutId": 11, "workoutName": f"W5: {RUN['name']}"}]
+    client.get_workouts.side_effect = [[{"workoutId": 11, "workoutName": f"W5: {RUN['name']}"}], []]
     client.upload_workout.return_value = {"workoutId": 12}
     if failure == "upload":
         client.upload_workout.return_value = {}
     if failure == "schedule":
-        client.connectapi.side_effect = RuntimeError("offline")
+        client.schedule_workout.side_effect = RuntimeError("offline")
     if failure == "delete":
-        client.connectapi.side_effect = [None, RuntimeError("offline")]
+        client.delete_workout.side_effect = RuntimeError("offline")
     with patch("paicer.sync._get_integration", return_value=integration), patch.object(integration, "authenticate"):
         if failure:
             with pytest.raises(SystemExit, match="Check Garmin"):
                 run_sync(str(path), "w5")
         else:
             run_sync(str(path), "w5")
-    calls = client.connectapi.call_args_list
-    assert [c.kwargs["method"] for c in calls] == {
-        "upload": [], "schedule": ["POST"], "delete": ["POST", "DELETE"], None: ["POST", "DELETE"]
-    }[failure]
-    if len(calls) == 2:
-        assert calls[0].args[0].endswith("/12")
-        assert calls[1].args[0].endswith("/11")
+    if failure == "upload":
+        client.schedule_workout.assert_not_called()
+    else:
+        client.schedule_workout.assert_called_once_with("12", "2026-02-04")
+    if failure in ("upload", "schedule"):
+        client.delete_workout.assert_not_called()
+    else:
+        client.delete_workout.assert_called_once_with("11")
 
 
 def test_remote_duplicates_across_pages(monkeypatch, tmp_path):
@@ -177,7 +178,7 @@ def test_remote_duplicates_across_pages(monkeypatch, tmp_path):
     integration.client = MagicMock()
     integration.client.get_workouts.side_effect = [
         [{"workoutName": str(i), "workoutId": i} for i in range(1, 101)],
-        [{"workoutName": "1", "workoutId": 101}],
+        [{"workoutName": "1", "workoutId": 101}], [],
     ]
-    with pytest.raises(ValueError, match="Multiple Garmin"):
+    with pytest.raises(ValueError, match="IDs: 1, 101"):
         integration.existing_workouts({"1"})

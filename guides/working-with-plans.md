@@ -6,7 +6,7 @@ Check `paicer version`, `paicer config show` and required command help. Use expl
 
 If the CLI is missing or lacks a required command, explain what is needed. Offer installation or upgrade with permission. Never silently modify an environment or bypass missing checks. If shell or file access is unavailable, limit help to advice and state what remains unverified.
 
-Keep passwords, MFA codes and tokens outside chat. When a command needs login, the athlete runs it in their own trusted terminal. Do not read credential stores. Keep personal files private.
+Keep passwords, MFA codes and tokens outside chat. When a session is missing or expired, the athlete runs `paicer login` in their own trusted terminal. Never run login on their behalf. Do not read credential stores. Keep personal files private.
 
 ## Inspect and verify
 

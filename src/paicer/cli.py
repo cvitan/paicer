@@ -22,6 +22,27 @@ def version():
     click.echo(f"paicer {__version__}")
 
 
+@cli.command()
+def login():
+    """Sign in to Garmin from a trusted terminal and save a session."""
+    import sys
+    from .integrations.garmin import GarminIntegration
+
+    if not sys.stdin.isatty():
+        raise click.ClickException("Run paicer login in an interactive terminal.")
+    email = click.prompt("Garmin email")
+    password = click.prompt("Garmin password", hide_input=True)
+    try:
+        GarminIntegration().login(
+            email, password, lambda: click.prompt("Garmin MFA code", hide_input=True)
+        )
+    except Exception as exc:
+        raise click.ClickException(
+            "Garmin sign-in or session storage failed. Check credentials, network and permissions."
+        ) from exc
+    click.echo("Garmin session saved.")
+
+
 @cli.group()
 def config():
     """View or update paicer configuration."""
