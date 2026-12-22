@@ -28,7 +28,9 @@ codex plugin add paicer@paicer
 
 ### Claude Code
 
-Run inside Claude Code. If you already added the Paicer marketplace, use `/plugin marketplace update paicer` and `/plugin update paicer@paicer` to switch from npm to GitHub.
+If you already installed the npm-backed plugin, run `claude plugin marketplace update paicer` followed by `claude plugin update paicer@paicer` in your terminal. Restart Claude Code to load the GitHub version.
+
+For a new installation, run these commands inside Claude Code.
 
 ```
 /plugin marketplace add cvitan/paicer

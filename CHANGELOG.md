@@ -2,7 +2,7 @@
 
 ## 0.3.0 (unreleased)
 
-- Install both Agent Skills from shared sources. Plugin 0.3.0 requires CLI 0.3.0 or later.
+- Install both Agent Skills from the GitHub marketplace in Codex and Claude Code. Plugin 0.3.0 requires CLI 0.3.0 or later. Existing Claude Code users can [update their marketplace and plugin](README.md#claude-code) to switch from npm.
 - Create strength and endurance blocks without a race. Discuss adjustments and review notes before writing.
 - Inspect a week or training slot with `plan show`. Preview exact changes and save a backup with `plan apply`.
 - Validate the full plan before rendering, review or sync. Plans must start at phase 1 and week 1. Fix validation errors before upgrading partial plans.
