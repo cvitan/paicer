@@ -41,9 +41,18 @@ uv run --with garmin-fit-sdk python scripts/generate_exercises.py
 
 Plan path and units are stored in `~/.paicer/config` (TOML). Set once via `paicer render` prompt or pass `--plan` directly.
 
-## Plugin Development
+## Working on agent workflows
 
-Skills live in `claude-plugin/skills/`. Edit them here and they take effect immediately — no publish needed. The `.claude/commands/` and `.claude/skills/` files delegate to the plugin directory, so there's a single source of truth.
+Use branch names like `feat/garmin-preflight` or `chore/portable-instructions`.
+
+The athlete-facing workflows currently live in `claude-plugin/skills/*/SKILL.md`.
+Keep coaching instructions independent of the agent runtime. Confine runtime-specific
+installation and invocation details to distribution files and documentation.
+Plan adjustments require discussion and agreement with the athlete.
+
+For tests, use temporary plans and set `PAICER_HOME` to a temporary directory.
+Mock Garmin authentication and remote operations. Changing `PAICER_HOME` alone
+does not isolate the keyring or Garmin tokens. Live sync replaces workouts.
 
 ## Plan Authoring
 
