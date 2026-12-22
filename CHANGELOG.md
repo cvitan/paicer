@@ -1,17 +1,26 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-22)
 
-- Install both Agent Skills from the GitHub marketplace in Codex and Claude Code. Plugin 0.3.0 requires CLI 0.3.0 or later. Existing Claude Code users can [update their marketplace and plugin](README.md#claude-code) to switch from npm.
-- Create strength and endurance blocks without a race. Discuss adjustments and review notes before writing.
-- Inspect a week or training slot with `plan show`. Preview exact changes and save a backup with `plan apply`.
-- Validate the full plan before rendering, review or sync. Plans must start at phase 1 and week 1. Fix validation errors before upgrading partial plans.
-- Prevent rendering over the source. Keep optional labels and nested repetitions.
-- **Sign in again** with `paicer login` after upgrading. Garmin sessions replace Garth tokens and password storage.
-- Preview sync offline with `--dry-run`. Upload and schedule before replacing existing workouts by ID. A failed remote operation can still require manual cleanup.
-- Match reviews by sport and name. Day reviews include all sessions and missing interval pace is null.
-- Limit Python source archives to CLI code, the exercise catalog and package metadata.
-- Add five evaluation scenarios and distribution smoke tests.
+Paicer now works with both Codex and Claude Code. Create a training plan around your schedule, review how the week went, and decide what to change before anything is saved.
+
+### What's new
+
+- **Plan around your goals.** Build a strength or endurance plan with or without a race date.
+- **Review your week together.** Use Garmin activities or describe how the sessions felt. Keep the plan as written or agree on specific adjustments.
+- **Preview changes before saving.** See exactly which workouts will change. Paicer backs up the previous plan when you apply an edit.
+- **Check your Garmin schedule offline.** Run `paicer sync w1 --dry-run` to see what would upload and when, without touching your watch or calendar.
+
+### Under the hood
+
+Paicer now uses the open [Agent Skills standard](https://agentskills.io) to share workflows across assistants. We also rebuilt the Garmin integration, made plan validation consistent across commands, and expanded automated testing.
+
+### Upgrading from 0.2.x
+
+1. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it. Python 3.12 or later is required.
+2. Check your plan with `paicer validate --plan PATH`. Plans must start at phase 1 and week 1.
+3. Run `paicer login` to sign in again before using Garmin.
+4. [Install or update the GitHub plugin for Codex or Claude Code](https://github.com/cvitan/paicer#get-started).
 
 ## 2026-03-15
 
