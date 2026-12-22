@@ -43,6 +43,12 @@ paicer sync p2 --plan my-plan.yaml              # Sync entire phase
 paicer exercises --search bench                 # Look up Garmin strength exercise names
 ```
 
+### Inspect a week or day
+
+Run `paicer plan show w7` for a dated list of sessions. Use `paicer plan show w7d2 --json` to get every session in the second training slot of week 7, including the structured Garmin steps. The slot follows the phase's training days, so day 2 may fall on a different weekday in another phase.
+
+The command validates the complete plan offline. Use `--plan path/to/plan.yaml` to override the configured file. JSON includes the selected workouts in plan order, with YAML aliases resolved and repeat groups preserved. The date is the planned date, independent of Garmin scheduling. Optional sessions beyond the available slots have a null date. A missing week or slot returns exit code 1 and a `scope_not_found` error.
+
 ### Validate a plan
 
 Run `paicer validate` to check the configured plan without writing files, prompting or contacting Garmin. Pass `--plan` to check another file. The command checks required fields, consecutive phase and week numbers starting at 1, training slots, workout types, duplicate Garmin names, step identifiers and strength exercises. It does not assess coaching quality or guarantee Garmin acceptance.

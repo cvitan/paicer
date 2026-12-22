@@ -24,6 +24,8 @@ docs/                   — Garmin API reference, other docs
 ## Commands
 
 ```bash
+paicer validate --plan <path>      # Check a complete plan offline
+paicer plan show w7d2 --json       # Inspect all sessions in a training slot
 paicer render --plan <path>        # Generate Markdown
 paicer render --html --plan <path> # Generate HTML
 paicer sync w7 --plan <path>       # Sync week 7 to Garmin
