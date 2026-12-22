@@ -42,3 +42,6 @@ memory/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated distribution
+/claude-plugin/skills/

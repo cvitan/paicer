@@ -13,7 +13,7 @@
 # reps and weight for at save time. Warmup guidance lives in the workout
 # description instead.
 #
-# See claude-plugin/guides/strength-coaching.md for the programming rationale.
+# See guides/strength-coaching.md for the programming rationale.
 
 # Easy runs — identical every week. Running is support here, not the goal:
 # fixed volume, zone 2 only, placed so it never precedes a lower-body day.

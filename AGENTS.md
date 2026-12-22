@@ -15,7 +15,8 @@ src/paicer/
   data/exercises.json   — Vendored catalog, generated (see scripts/)
   formatters/           — Base class + MarkdownFormatter + HTMLFormatter
   integrations/         — Base class + GarminIntegration
-claude-plugin/          — Claude Code plugin (skills + guides)
+skills/ and guides/     — Agent Skills sources and coaching references
+claude-plugin/          — Claude Code distribution metadata
 scripts/                — Build-time generators
 examples/               — Example training plans
 docs/                   — Garmin API reference, other docs
@@ -47,7 +48,8 @@ Plan path and units are stored in `~/.paicer/config` (TOML). Set once via `paice
 
 Use branch names like `feat/garmin-preflight` or `chore/portable-instructions`.
 
-The athlete-facing workflows currently live in `claude-plugin/skills/*/SKILL.md`.
+The athlete-facing workflows currently live in `skills/*/SKILL.md`.
+Load the guides below directly for repository work. Build installable folders with `python3 scripts/build_skills.py <destination>`.
 Keep coaching instructions independent of the agent runtime. Confine runtime-specific
 installation and invocation details to distribution files and documentation.
 Plan adjustments require discussion and agreement with the athlete.
@@ -58,11 +60,11 @@ does not isolate the keyring or Garmin tokens. Live sync replaces workouts.
 
 ## Plan Authoring
 
-Read `claude-plugin/guides/plan-authoring.md` for YAML structure rules, workout types, Garmin patterns, unit conventions, and periodization principles.
+Read `guides/plan-authoring.md` for YAML structure rules, workout types, Garmin patterns, unit conventions, and periodization principles.
 
-Strength programming — splits, set/rep schemes, equipment substitutions, interaction with endurance training — lives in `claude-plugin/guides/strength-coaching.md`.
+Strength programming — splits, set/rep schemes, equipment substitutions, interaction with endurance training — lives in `guides/strength-coaching.md`.
 
-Reference plans: `claude-plugin/guides/examples/reference-metric.yaml` and `reference-imperial.yaml` demonstrate every pattern in a minimal 2-week plan.
+Reference plans: `examples/reference-metric.yaml` and `examples/reference-imperial.yaml` demonstrate every pattern in a minimal 2-week plan.
 
 Real-world examples: `examples/hm-tri-combo.yaml` (endurance) and `examples/strength-8week.yaml` (strength-primary, shows progression and deload across 8 weeks).
 

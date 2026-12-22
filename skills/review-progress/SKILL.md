@@ -1,13 +1,14 @@
 ---
 name: review-progress
 description: Compare last week's Garmin activities against the training plan and discuss adjustments
+compatibility: Requires a local shell, filesystem access and the paicer CLI. Garmin operations need network access and user authentication.
 ---
 
 # Training Plan Weekly Review
 
 Compare last week's Garmin activities against the plan and discuss adjustments.
 
-**Read the plan-authoring guide** at `../../guides/plan-authoring.md` relative to this skill's base directory for unit conventions and pace conversion reference.
+**Read the plan-authoring guide** at `references/plan-authoring.md` relative to this skill's base directory for unit conventions and pace conversion reference.
 
 ## Setup Check
 
@@ -22,9 +23,9 @@ Before anything else, verify paicer is installed:
 
 ## Steps
 
-Read `units` from `~/.paicer/config` (default: `metric`). Present all values in the user's preferred system.
+Read `units` using `paicer config show` (default: `metric`). Present all values in the user's preferred system.
 
-1. Read `plan` path from `~/.paicer/config` (TOML format), then read the plan YAML using Read tool (do NOT write scripts to parse YAML).
+1. Read `plan` path using `paicer config show`, then read the plan YAML using the available file reader (do NOT write scripts to parse YAML).
 2. Pull review data:
    ```
    paicer review        # most recently completed week
@@ -84,7 +85,7 @@ Each entry is one working set:
 Rest periods and unidentified warmup blocks are already filtered out, so
 every entry is real training content.
 
-Read `../../guides/strength-coaching.md` for the programming
+Read `references/strength-coaching.md` for the programming
 principles behind these judgements.
 
 **Analyse:**
