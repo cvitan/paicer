@@ -7,47 +7,14 @@ from click.testing import CliRunner
 
 from paicer.cli import cli
 from paicer.review_data import get_activity_intervals, match_sessions
-from paicer.validation import validate_plan
+from tests.plans import plan, step, workout
+
+RUN = workout(name="Run", steps=[step()])
 
 
 @pytest.fixture(autouse=True)
 def isolate(tmp_path, monkeypatch):
     monkeypatch.setenv("PAICER_HOME", str(tmp_path))
-
-
-def plan(*steps):
-    run = dict(
-        day=1, name="Run", type="run", description="Easy", garmin={"steps": list(steps)}
-    )
-    week = dict(week=1, description="Build", workouts=[run])
-    return dict(
-        plan=dict(name="Example", start_date="2027-01-04", overview="Overview"),
-        phases=[dict(phase=1, name="Base", description="Base", weeks=[week])],
-    )
-
-
-STEP = dict(
-    stepType="interval",
-    endCondition="distance",
-    endConditionValue=500,
-    targetType="no.target",
-)
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        {"targetType": "pace.zone"},
-        {"targetType": 6, "targetValueOne": "5:25", "targetValueTwo": 350},
-        {"targetType": {"workoutTargetTypeId": 4}, "zoneNumber": 99},
-        {"zoneNumber": False},
-        {"weightValue": -2},
-        {"stepType": "intervall"},
-        {"endConditionValue": -5},
-    ],
-)
-def test_invalid_targets_and_steps(extra):
-    assert validate_plan(plan({**STEP, **extra}))
 
 
 @pytest.mark.parametrize(
@@ -58,7 +25,7 @@ def test_invalid_targets_and_steps(extra):
     [
         "",
         "plan: {start_date: 2027-01-04}",
-        yaml.safe_dump(plan(dict(STEP, description=date(2027, 1, 4)))),
+        yaml.safe_dump(plan(workout(steps=[step(description=date(2027, 1, 4))]))),
     ],
 )
 def test_all_paths_validate_before_auth(tmp_path, args, text):
@@ -71,9 +38,9 @@ def test_all_paths_validate_before_auth(tmp_path, args, text):
 
 
 def test_selection_cannot_hide_duplicate(tmp_path):
-    data = plan(STEP)
+    data = plan(RUN)
     rows = data["phases"][0]["weeks"][0]["workouts"]
-    rows.append(dict(rows[0], day=2))
+    rows.append(dict(rows[0], day=2, id="again"))
     file = tmp_path / "p.yaml"
     file.write_text(yaml.safe_dump(data))
     result = CliRunner().invoke(cli, ["sync", "w1d2", "--dry-run", "--plan", str(file)])
@@ -82,7 +49,7 @@ def test_selection_cannot_hide_duplicate(tmp_path):
 
 def test_serialization_before_authentication(tmp_path):
     file = tmp_path / "p.yaml"
-    file.write_text(yaml.safe_dump(plan(STEP)))
+    file.write_text(yaml.safe_dump(plan(RUN)))
     with patch("paicer.sync._get_integration") as factory:
         factory.return_value.build_workout.return_value = {"bad": float("nan")}
         result = CliRunner().invoke(cli, ["sync", "w1", "--plan", str(file)])
@@ -92,7 +59,7 @@ def test_serialization_before_authentication(tmp_path):
 
 def test_render_aliases(tmp_path):
     file = tmp_path / "p.yaml"
-    raw = yaml.safe_dump(plan(STEP))
+    raw = yaml.safe_dump(plan(RUN))
     file.write_text(raw)
     symlink, hardlink = tmp_path / "sym", tmp_path / "hard"
     symlink.symlink_to(file)
@@ -123,29 +90,18 @@ def test_interval_and_sport_handling():
     assert get_activity_intervals(garmin, 2)[0]["paceSecPerKm"] is None
     (result,) = match_sessions(
         1,
-        [{"type": "run", "name": "Easy", "day": 1}],
+        [{"type": "run", "name": "Easy", "day": 1, "garmin_sync": True}],
         [{"activityName": "W1: Easy", "activityType": "cycling"}],
     )
     assert result["status"] == "unmatched"
 
 
 def test_optional_nested_swim(tmp_path):
-    data = plan(STEP)
-    workouts = data["phases"][0]["weeks"][0]["workouts"]
-    group = dict(
-        stepType="repeat",
-        numberOfIterations=2,
-        steps=[dict(STEP, description="Kick drill")],
+    group = {"repeat": 2, "steps": [step(manual=True, description="Kick drill")]}
+    swim = workout(
+        name="Swim", type="swim", optional=True, steps=[dict(group, steps=[group])]
     )
-    workouts.append(
-        dict(
-            workouts[0],
-            name="Swim",
-            type="swim",
-            optional=True,
-            garmin={"steps": [dict(group, steps=[group])]},
-        )
-    )
+    data = plan(RUN, swim)
     file = tmp_path / "p.yaml"
     file.write_text(yaml.safe_dump(data))
     for options in ([], ["--html"]):

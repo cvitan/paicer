@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from .plan_utils import calculate_workout_date
+from .plan_utils import calculate_workout_date, iter_exercises, syncs_to_garmin
 from .validation import require_plan
 
 
@@ -38,11 +38,12 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
 
     data = require_plan(plan_file)
     start_date = data["plan"]["start_date"]
-    global_training_days = data["plan"].get("training_days", [1, 2, 3, 4, 5, 6, 7])
+    global_training_days = data["plan"]["training_days"]
 
     integration_name = os.getenv("WORKOUT_INTEGRATION", "garmin").lower()
     integration = _get_integration(integration_name)
     prepared = {}
+    weighted = []
 
     uploaded_dates = []
     uploaded_names = []
@@ -65,7 +66,7 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
                 if filter_day is not None and day_num != filter_day:
                     continue
 
-                if workout.get("skip_garmin") or "garmin" not in workout:
+                if not syncs_to_garmin(workout):
                     skipped_workouts.append(workout)
                     continue
 
@@ -82,18 +83,21 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
                     print(f"Error: Duplicate Garmin workout name: {garmin_name}")
                     raise SystemExit(1)
                 try:
-                    payload = integration.build_workout({**workout, "name": garmin_name})
+                    session = {**workout, "name": garmin_name}
+                    payload = integration.build_workout(session)
                     json.dumps(payload, allow_nan=False)
                 except Exception as e:
                     print(f"Error building {garmin_name}: {e}")
                     raise SystemExit(1) from e
                 schedule_date = None if no_schedule or is_optional else workout_date
                 prepared[garmin_name] = (payload, schedule_date)
+                if any("load" in exercise for exercise, _ in iter_exercises(session)):
+                    weighted.append(session)
 
     if not prepared:
         if skipped_workouts:
             for w in skipped_workouts:
-                print(f"Skipped: {w['name']} (session set to skip Garmin sync)")
+                print(f"Skipped: {w['name']} (no structured steps, or Garmin sync is off)")
             return
         print("Error: No workouts found matching filter")
         raise SystemExit(1)
@@ -109,6 +113,12 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
 
     try:
         integration.authenticate()
+        if weighted:
+            # Rebuild in the unit the account displays, which only it knows.
+            integration.read_account_units()
+            for session in weighted:
+                name = session["name"]
+                prepared[name] = (integration.build_workout(session), prepared[name][1])
         existing = integration.existing_workouts(prepared)
     except Exception as exc:
         raise SystemExit(f"Error before upload: {exc}") from exc

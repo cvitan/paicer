@@ -17,7 +17,7 @@ def check_sdist(package):
     tracked = subprocess.check_output(
         ["git", "ls-files", "--", "src/paicer"], cwd=ROOT, text=True
     ).splitlines()
-    allowed = {path for path in tracked if path.endswith(".py")}
+    allowed = {path for path in tracked if path.endswith((".py", ".json"))}
     allowed.update(
         {
             ".gitignore",
@@ -25,7 +25,6 @@ def check_sdist(package):
             "README.md",
             "pyproject.toml",
             "PKG-INFO",
-            "src/paicer/data/exercises.json",
         }
     )
     expected = {f"paicer-{version}/{path}" for path in allowed}

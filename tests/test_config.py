@@ -20,15 +20,11 @@ def test_write_and_read_config(config_home):
     assert cfg["units"] == "metric"
 
 
-def test_get_units_default(config_home):
-    from paicer.config import get_units
-    assert get_units() == "metric"
-
-
-def test_get_units_from_config(config_home):
-    from paicer.config import get_units, write_config
-    write_config({"units": "imperial"})
-    assert get_units() == "imperial"
+def test_format_follows_the_plan_unless_configured(config_home):
+    from paicer.config import get_format, write_config
+    assert (get_format("metric"), get_format("imperial")) == ("a4", "letter")
+    write_config({"units": "imperial", "format": "a4"})
+    assert get_format("imperial") == "a4"
 
 
 def test_get_plan_path_from_config(config_home):

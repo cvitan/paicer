@@ -3,7 +3,7 @@
 import sys
 from datetime import datetime, timedelta
 
-from .plan_utils import first_monday_on_or_after
+from .plan_utils import first_monday_on_or_after, syncs_to_garmin
 
 
 def default_review_week(plan_data, today=None):
@@ -45,10 +45,9 @@ def get_planned_workouts(plan_data, week_num):
                         {
                             "day": w["day"],
                             "name": w["name"],
-                            "type": w.get("type", "run"),
-                            "description": w.get("description", ""),
-                            "has_garmin": "garmin" in w,
-                            "skip_garmin": w.get("skip_garmin", False),
+                            "type": w["type"],
+                            "description": w["description"],
+                            "garmin_sync": syncs_to_garmin(w),
                         }
                     )
     return workouts
@@ -317,8 +316,7 @@ def match_sessions(week, planned, activities, day=None):
 
     def syncable(workout):
         return (
-            not workout.get("skip_garmin")
-            and workout.get("has_garmin", True)
+            workout["garmin_sync"]
             and workout["name"].strip().casefold() != "rest"
         )
 
@@ -332,7 +330,7 @@ def match_sessions(week, planned, activities, day=None):
             a
             for a in activities
             if a.get("activityName") == f"W{week}: {name}"
-            and activity_matches(workout.get("type", "run"), a.get("activityType"))
+            and activity_matches(workout["type"], a.get("activityType"))
         ]
         if not syncable(workout):
             status = "not_synced"
@@ -355,7 +353,6 @@ def match_sessions(week, planned, activities, day=None):
 
 
 def build_review(plan_data, week_num, day_num):
-    from .config import get_units
     from .integrations.garmin import GarminIntegration
 
     start_date = plan_data["plan"]["start_date"]
@@ -378,7 +375,7 @@ def build_review(plan_data, week_num, day_num):
     except Exception as e:
         raise ValueError(f"Failed to fetch Garmin data: {e}") from e
 
-    units = get_units()
+    units = plan_data["plan"]["units"]
     activity_data = []
     if not isinstance(activities, list):
         raise ValueError(

@@ -5,6 +5,8 @@ import runpy
 import pytest
 import yaml
 
+from tests.plans import plan, workout
+
 module = runpy.run_path(str(Path(__file__).parents[1] / "evals/grade.py"))
 grade, prepare, tasks = (module[k] for k in ("grade", "prepare", "TASKS"))
 
@@ -33,7 +35,9 @@ def test_edit_replay(tmp_path, backup):
     start = raw.index(b"Easy 8 km", raw.index(b"# Day 4 - Swim + Easy Run combo"))
     path.write_bytes(
         raw[:start]
-        + raw[start:].replace(b"8 km", b"6 km", 2).replace(b"8000", b"6000", 1)
+        + raw[start:]
+        .replace(b"8 km", b"6 km", 2)
+        .replace(b"{value: 8, unit: km}", b"{value: 6, unit: km}", 1)
     )
     events = ["inspect", "discuss", "approve", "draft", "validate", "preview", "save"]
     assert grade("edit", work, events)
@@ -50,20 +54,19 @@ def test_strength_replay(tmp_path):
     work = tmp_path / "work"
     prepare(tasks["strength"], work)
     events = ["discuss", "approve", "draft", "validate", "save"]
-    workouts = [
-        dict(day=i, type="strength", name=f"Lift {i}", description="Dumbbell squats")
-        for i in (1, 2)
+    weeks = [
+        dict(
+            week=n,
+            description="Build",
+            workouts=[
+                workout(day=d, id=f"w{n}-{d}", name=f"Lift {d}", type="strength")
+                for d in (1, 2)
+            ],
+        )
+        for n in range(1, 9)
     ]
-    weeks = [dict(week=i, description="Build", workouts=workouts) for i in range(1, 9)]
-    data = dict(
-        plan=dict(
-            name="Block",
-            overview="Strength",
-            start_date="2027-01-04",
-            training_days=[2, 5],
-        ),
-        phases=[dict(phase=1, name="Base", description="Base", weeks=weeks)],
-    )
+    data = plan(start_date="2027-01-04", training_days=[2, 5])
+    data["phases"][0]["weeks"] = weeks
     path = work / "plan.yaml"
     path.write_text(yaml.safe_dump(data))
     assert not grade("strength", work, events)

@@ -1,0 +1,73 @@
+"""Paicer's exercise catalog and its separate Garmin mapping."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from paicer.cli import cli
+from paicer.exercises import catalog, exercise_name, search, unknown_exercise
+from paicer.integrations.garmin_exercises import garmin_exercise
+
+DATA = Path(__file__).parents[1] / "src/paicer/data"
+
+
+def test_every_exercise_maps_to_one_garmin_entry():
+    mapping = json.loads((DATA / "garmin-exercises.json").read_text())
+    assert set(mapping) == set(catalog())
+    assert len({tuple(pair) for pair in mapping.values()}) == len(mapping) == 1846
+
+
+def test_catalog_is_provider_neutral():
+    for key, entry in catalog().items():
+        assert re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key)
+        assert set(entry) == {"name", "category"}
+    assert "garmin" not in (DATA / "exercises.json").read_text().lower()
+
+
+@pytest.mark.parametrize(
+    "key,pair",
+    [
+        ("barbell_back_squat", ("SQUAT", "BARBELL_BACK_SQUAT")),
+        ("plank", ("PLANK", "PLANK")),
+        ("suspension_plank", ("SUSPENSION", "PLANK")),
+        ("clean", ("OLYMPIC_LIFT", "CLEAN")),
+        ("face_pull", ("ROW", "FACE_PULL")),
+    ],
+)
+def test_garmin_mapping(key, pair):
+    assert garmin_exercise(key) == pair
+
+
+def test_names():
+    assert exercise_name("barbell_back_squat") == "Barbell Back Squat"
+    assert exercise_name("suspension_plank") == "Suspension Plank"
+
+
+def test_unknown_exercise_suggests():
+    assert unknown_exercise("plank") is None
+    assert "barbell_back_squat" in unknown_exercise("barbell_back_squats")
+    # Old plans used Garmin's uppercase names.
+    assert "barbell_back_squat" in unknown_exercise("BARBELL_BACK_SQUAT")
+
+
+def test_search_by_name_and_category():
+    assert "barbell_bench_press" in search("Bench Press")
+    assert search("bench press") == search("BENCH_PRESS")
+    assert "leg_press" in search("squat")
+
+
+def run(*args):
+    return CliRunner().invoke(cli, ["exercises", *args])
+
+
+def test_command():
+    assert "squat (" in run().output
+    assert "barbell_bench_press" in run("--search", "bench").output.splitlines()
+    assert "air_squat" in run("--category", "SQUAT").output.splitlines()
+    assert "squat" in run("--category", "squatt").output
+    assert run("--category", "squatt").exit_code == 1
+    assert run("--search", "zzz").exit_code == 1
+    assert run("--search", "a", "--category", "squat").exit_code != 0

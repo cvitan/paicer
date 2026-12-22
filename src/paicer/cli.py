@@ -94,22 +94,19 @@ def config_show():
     "--format", "fmt",
     type=click.Choice(["a4", "letter"]),
     default=None,
-    help="Paper format for HTML output (default: a4 for metric, letter for imperial)",
+    help="Paper format for HTML output (default: your configured format, else a4 for metric plans and letter for imperial)",
 )
 @click.option("-o", "--output", type=click.Path(), default=None, help="Output path (default: <plan_dir>/<plan_stem>.md/.html)")
 @click.option("--plan", "plan_path", type=click.Path(exists=True), default=None, help="Path to plan YAML (overrides config)")
 def render(html, fmt, output, plan_path):
     """Render training plan to Markdown or HTML. Writes next to the plan file by default; echoes the output path."""
-    from .config import get_plan_path, get_format, prompt_and_save_plan_path
+    from .config import get_plan_path, prompt_and_save_plan_path
     from .render import render_plan
 
     if plan_path is None:
         plan_path = get_plan_path()
     if plan_path is None:
         plan_path = prompt_and_save_plan_path()
-
-    if fmt is None:
-        fmt = get_format()
 
     result = render_plan(plan_path, html=html, paper_format=fmt)
 
@@ -155,12 +152,12 @@ def sync(scope, no_schedule, plan_path, dry_run):
 @click.option("--search", "term", default=None, help="Find exercises matching a substring")
 @click.option("--category", "category", default=None, help="List all exercises in one category")
 def exercises(term, category):
-    """Look up Garmin strength exercise names.
+    """Look up exercise ids for strength workouts.
 
-    Plan YAML needs exact category/exerciseName strings. With no options,
-    lists every category and its exercise count.
+    Plans need the exact id. With no options, lists every category and its
+    exercise count.
     """
-    from .exercises import categories, exercises_in, load_catalog, search
+    from .exercises import categories, closest, exercises_in, search
 
     if term and category:
         raise click.BadParameter("Use --search or --category, not both.")
@@ -169,23 +166,19 @@ def exercises(term, category):
         results = search(term)
         if not results:
             raise click.ClickException(f"No exercises matching '{term}'.")
-        for cat, name in results:
-            click.echo(f"{cat}/{name}")
+        click.echo("\n".join(results))
         return
 
     if category:
         names = exercises_in(category)
         if not names:
-            from .exercises import _closest
-            hint = _closest(category.upper(), categories())
+            hint = closest(category.lower(), categories())
             raise click.ClickException(f"Unknown category '{category}'{hint}")
-        for name in names:
-            click.echo(f"{category.upper()}/{name}")
+        click.echo("\n".join(names))
         return
 
-    catalog = load_catalog()
-    for cat in categories():
-        click.echo(f"{cat} ({len(catalog[cat])})")
+    for name, count in categories().items():
+        click.echo(f"{name} ({count})")
 
 
 @cli.command()
@@ -288,14 +281,6 @@ def plan():
     """Inspect the local training plan."""
 
 
-def _json_date(value):
-    from datetime import date
-
-    if isinstance(value, date):  # Includes datetime timestamps.
-        return value.isoformat()
-    raise TypeError(f"Cannot encode {type(value).__name__} as JSON")
-
-
 @plan.command()
 @click.argument("scope")
 @click.option(
@@ -341,9 +326,7 @@ def show(scope, plan_path, as_json):
                 scope_error=True,
             )
         if as_json:
-            click.echo(
-                json.dumps(result, indent=2, allow_nan=False, default=_json_date)
-            )
+            click.echo(json.dumps(result, indent=2, allow_nan=False))
             return
     except (ValueError, TypeError, OverflowError, RecursionError) as exc:
         _fail_plan(

@@ -7,6 +7,7 @@ from ..plan_utils import (
     extract_step_lines,
     strength_exercise_names,
     format_display_date,
+    race_marker,
     SPORT_EMOJI,
 )
 from .base import DocumentFormatter
@@ -38,7 +39,7 @@ class HTMLFormatter(DocumentFormatter):
         plan = plan_data["plan"]
         phases = plan_data["phases"]
         start_date = plan["start_date"]
-        global_training_days = plan.get("training_days", [1, 2, 3, 4, 5, 6, 7])
+        global_training_days = plan["training_days"]
 
         html = []
 
@@ -248,13 +249,11 @@ class HTMLFormatter(DocumentFormatter):
                         one_liner = strategy.get("one_liner")
                         if one_liner:
                             desc_html += f"<div class='race-strategy-rule'><strong>The rule:</strong> {one_liner}</div>"
-                        hr_cap = strategy.get("hr_cap")
-                        release = strategy.get("cap_release_km")
-                        if hr_cap is not None and release is not None:
-                            desc_html += (
-                                f"<div>HR cap <strong>{hr_cap}</strong> until km "
-                                f"<strong>{release}</strong>, then lift and push.</div>"
-                            )
+                        unit, value = race_marker(strategy["cap_release"])
+                        desc_html += (
+                            f"<div>HR cap <strong>{strategy['hr_cap']}</strong> until {unit} "
+                            f"<strong>{value}</strong>, then lift and push.</div>"
+                        )
                         target_time = strategy.get("target_time")
                         target_pace = strategy.get("target_pace")
                         if target_time or target_pace:

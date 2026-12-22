@@ -7,6 +7,7 @@ from ..plan_utils import (
     calculate_phase_dates,
     extract_step_lines,
     format_display_date,
+    race_marker,
     SPORT_LABELS,
 )
 from .base import DocumentFormatter
@@ -62,10 +63,8 @@ class MarkdownFormatter(DocumentFormatter):
             one_liner = strategy.get("one_liner")
             if one_liner:
                 line += f"> **The rule:** {one_liner}\n"
-            hr_cap = strategy.get("hr_cap")
-            release = strategy.get("cap_release_km")
-            if hr_cap is not None and release is not None:
-                line += f"> HR cap **{hr_cap}** until km **{release}**, then lift and push.\n"
+            unit, value = race_marker(strategy["cap_release"])
+            line += f"> HR cap **{strategy['hr_cap']}** until {unit} **{value}**, then lift and push.\n"
             target_time = strategy.get("target_time")
             target_pace = strategy.get("target_pace")
             if target_time or target_pace:
@@ -93,7 +92,7 @@ class MarkdownFormatter(DocumentFormatter):
         plan = plan_data["plan"]
         phases = plan_data["phases"]
         start_date = plan["start_date"]
-        global_training_days = plan.get("training_days", [1, 2, 3, 4, 5, 6, 7])
+        global_training_days = plan["training_days"]
 
         md = []
 

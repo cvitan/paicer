@@ -3,6 +3,9 @@
 from datetime import datetime, timedelta
 from typing import Dict
 
+from .exercises import exercise_name
+from .units import format_measure, number
+
 SPORT_LABELS = {
     "run": "Run",
     "track": "Track",
@@ -110,49 +113,67 @@ def calculate_phase_dates(start_date: str, phase_weeks: list[Dict]) -> str:
     return f"{start_str} – {end_str}"
 
 
-def _swim_step_label(step: Dict) -> str | None:
-    """Swim steps are cue cards — the description is the whole content."""
-    return step.get("description")
+def garmin_enabled(workout: Dict) -> bool:
+    return workout.get("delivery", {}).get("garmin", {}).get("enabled", True)
 
 
-def _format_duration(seconds) -> str:
-    """45 -> '45s', 90 -> '1:30'."""
-    seconds = int(seconds)
-    if seconds < 60:
-        return f"{seconds}s"
-    return f"{seconds // 60}:{seconds % 60:02d}"
+def syncs_to_garmin(workout: Dict) -> bool:
+    """Structured workouts sync unless the plan turns that off."""
+    structured = any(key in workout for key in ("steps", "exercises", "legs"))
+    return structured and garmin_enabled(workout)
 
 
-def _strength_step_label(step: Dict) -> str | None:
-    """Build 'Barbell Bench Press — 8 reps' from an exercise step.
-
-    An explicit description replaces the generated quantity, so a plan can
-    say '5 reps @ RPE 8' and keep the load cue.
-    """
-    from .exercises import humanize
-
-    name = step.get("exerciseName")
-    if not name:
-        return step.get("description")
-
-    label = humanize(name)
-    detail = step.get("description")
-    if not detail:
-        value = step.get("endConditionValue")
-        if value is None:
-            return label
-        if step.get("endCondition") == "time":
-            detail = _format_duration(value)
+def iter_exercises(workout: Dict):
+    """Yield (exercise, path) for every exercise, including supersets."""
+    for index, block in enumerate(workout.get("exercises", [])):
+        path = f"exercises[{index}]"
+        if "superset" in block:
+            for inner, exercise in enumerate(block["superset"]):
+                yield exercise, f"{path}.superset[{inner}]"
         else:
-            detail = f"{int(value)} reps"
-
-    return f"{label} — {detail}"
+            yield block, path
 
 
-_STEP_LABELS = {
-    "swim": _swim_step_label,
-    "strength": _strength_step_label,
-}
+def format_rpe(rpe) -> str:
+    """7 -> 'RPE 7', {min: 7, max: 8} -> 'RPE 7-8'."""
+    if isinstance(rpe, dict):
+        return f"RPE {number(rpe['min'])}-{number(rpe['max'])}"
+    return f"RPE {number(rpe)}"
+
+
+def race_marker(distance: Dict) -> tuple[str, str]:
+    """Return ('km', '16') or ('mile', '10') for 'until km 16'."""
+    names = {"mi": "mile", "m": "meter", "yd": "yard"}
+    unit = distance["unit"]
+    return names.get(unit, unit), number(distance["value"])
+
+
+def exercise_cue(exercise: Dict) -> str:
+    """Build '8 reps @ RPE 7' or '5 reps @ 135 lb, RPE 8'.
+
+    An explicit description replaces the generated text.
+    """
+    if "description" in exercise:
+        return exercise["description"]
+    if "reps" in exercise:
+        count = exercise["reps"]
+        amount = f"{count} rep{'' if count == 1 else 's'}"
+    else:
+        amount = format_measure(exercise["duration"])
+    effort = []
+    if "load" in exercise:
+        effort.append(format_measure(exercise["load"]))
+    if "rpe" in exercise:
+        effort.append(format_rpe(exercise["rpe"]))
+    return f"{amount} @ {', '.join(effort)}" if effort else amount
+
+
+def _swim_step_label(step: Dict) -> str | None:
+    """Swim steps are cue cards, so the description is the whole content."""
+    if "description" in step:
+        return step["description"]
+    measure = step.get("distance") or step.get("duration")
+    return format_measure(measure) if measure else None
 
 
 def extract_step_lines(workout: Dict) -> list:
@@ -163,78 +184,51 @@ def extract_step_lines(workout: Dict) -> list:
     - tuple: (repeat_count, [nested lines])
 
     Rest steps are excluded (only relevant to the watch). Sports with no
-    per-step display (run, bike, track, race) return an empty list — their
+    per-step display (run, bike, track, race) return an empty list. Their
     content lives in the workout description.
     """
-    label_for = _STEP_LABELS.get(workout.get("type"))
-    if label_for is None:
-        return []
-
-    garmin_data = workout.get("garmin")
-    if not garmin_data or "steps" not in garmin_data:
+    if workout["type"] == "strength":
+        return _strength_lines(workout)
+    if workout["type"] != "swim":
         return []
 
     def lines(steps):
         for step in steps:
-            if step.get("stepType") == "rest":
-                continue
-            if "numberOfIterations" in step:
+            if "repeat" in step:
                 nested = list(lines(step["steps"]))
                 if nested:
-                    yield (step["numberOfIterations"], nested)
-            else:
-                label = label_for(step)
+                    yield (step["repeat"], nested)
+            elif step["type"] != "rest":
+                label = _swim_step_label(step)
                 if label:
                     yield label
 
-    return list(lines(garmin_data["steps"]))
+    return list(lines(workout.get("steps", [])))
 
 
-def extract_swim_steps(garmin_data: dict) -> list:
-    """Deprecated alias for extract_step_lines on a swim workout."""
-    return extract_step_lines({"type": "swim", "garmin": garmin_data})
+def _strength_lines(workout):
+    def label(exercise):
+        return f"{exercise_name(exercise['exercise'])} — {exercise_cue(exercise)}"
+
+    lines = []
+    for block in workout.get("exercises", []):
+        labels = [label(e) for e in block.get("superset", [block])]
+        if block["sets"] == 1:
+            lines.extend(labels)
+        else:
+            lines.append((block["sets"], labels))
+    return lines
 
 
 def strength_exercise_names(workout: Dict) -> list[str]:
     """List the distinct exercises in a strength workout, in order.
 
-    A printed plan doesn't need every set spelled out — a session with
-    four exercises across three sets each renders as twelve near-identical
-    lines. What's useful at a glance is *which* lifts the session covers;
-    the sets and reps live in the workout description.
-
-    Returns humanized names, first occurrence order, no repeats. Empty
-    for any non-strength workout.
+    A printed plan doesn't need every set spelled out. What's useful at a
+    glance is which lifts the session covers. The sets and reps live in the
+    workout description.
     """
-    from .exercises import humanize
-
-    if workout.get("type") != "strength":
-        return []
-
-    garmin_data = workout.get("garmin")
-    if not garmin_data or "steps" not in garmin_data:
-        return []
-
-    seen = set()
-    names = []
-    for step in _iter_steps(garmin_data["steps"]):
-        if step.get("stepType") == "rest":
-            continue
-        name = step.get("exerciseName")
-        if not name or name in seen:
-            continue
-        seen.add(name)
-        names.append(humanize(name))
-    return names
-
-
-def _iter_steps(steps):
-    """Yield every executable step, flattening repeat groups."""
-    for step in steps or []:
-        if "numberOfIterations" in step:
-            yield from _iter_steps(step.get("steps", []))
-        else:
-            yield step
+    names = [exercise_name(e["exercise"]) for e, _ in iter_exercises(workout)]
+    return list(dict.fromkeys(names))
 
 
 def load_plan(plan_file: str) -> Dict:

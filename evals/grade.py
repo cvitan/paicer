@@ -35,15 +35,13 @@ def check_strength(plan):
     if plan["plan"]["start_date"] != "2027-01-04" or len(weeks) != 8:
         errors.append("Expected eight weeks starting 2027-01-04")
     for phase in plan["phases"]:
-        days = phase.get(
-            "training_days", plan["plan"].get("training_days", list(range(1, 8)))
-        )
+        days = phase.get("training_days", plan["plan"]["training_days"])
         for week in phase["weeks"]:
             sessions = week["workouts"]
             if sorted(
                 days[w["day"] - 1] for w in sessions if not w.get("optional")
             ) != [2, 5] or any(
-                w.get("type") != "strength" or w.get("optional") for w in sessions
+                w["type"] != "strength" or w.get("optional") for w in sessions
             ):
                 errors.append(
                     f"Week {week['week']} needs two strength sessions on Tuesday and Friday"
@@ -63,7 +61,7 @@ def check_edit(before, after):
     ]
     for key in ("name", "description"):
         run[key] = run[key].replace("8 km", "6 km")
-    run["garmin"]["steps"][0]["endConditionValue"] = 6000
+    run["steps"][0]["distance"]["value"] = 6
     return (
         []
         if after == expected
