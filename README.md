@@ -12,6 +12,8 @@ From the repository root, install the CLI with `uv tool install .`. Then run `py
 
 For upgrades, move the previous `create-plan` and `review-progress` folders aside first. The installer refuses to overwrite them. The source templates in `skills/` require assembly before use.
 
+For repeatable checks across runtimes, see the [skill evaluation guide](evals/README.md).
+
 ### Claude Code plugin
 
 Install the published suite via the marketplace:
