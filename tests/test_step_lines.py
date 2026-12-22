@@ -1,206 +1,115 @@
-"""Step-line extraction for plan documents.
-
-The swim cases here are characterization tests written against the original
-`extract_swim_steps` before it was generalized to `extract_step_lines`.
-They pin the exact rendered output so the generalization could not change
-swim behaviour.
-"""
+"""Step lines for plan documents."""
 
 import pytest
 
+from paicer.formatters.html import HTMLFormatter
+from paicer.formatters.markdown import MarkdownFormatter
+from paicer.plan_utils import extract_step_lines, strength_exercise_names
+from tests.plans import m, plan, step, workout
 
-SWIM_GARMIN = {
-    "steps": [
-        {"stepType": "warmup", "endCondition": "lap.button",
-         "targetType": "no.target", "description": "200m easy freestyle"},
-        {"stepType": "rest", "endCondition": "lap.button",
-         "targetType": "no.target"},
-        {"stepType": "interval", "endCondition": "lap.button",
-         "targetType": "no.target", "description": "4x50m catch-up drill"},
-        {"stepType": "rest", "endCondition": "lap.button",
-         "targetType": "no.target"},
-        {"numberOfIterations": 4, "stepType": "repeat", "childStepId": 1,
-         "steps": [
-             {"stepType": "interval", "endCondition": "lap.button",
-              "targetType": "no.target", "childStepId": 1,
-              "description": "100m freestyle @ RPE 6"},
-             {"stepType": "rest", "endCondition": "lap.button",
-              "targetType": "no.target", "childStepId": 1},
-         ]},
-        {"stepType": "cooldown", "endCondition": "lap.button",
-         "targetType": "no.target", "description": "100m easy"},
+
+def cue(text, kind="work"):
+    return {"type": kind, "manual": True, "description": text}
+
+
+REST = {"type": "rest", "manual": True}
+SWIM = workout(
+    type="swim",
+    name="Swim",
+    steps=[
+        cue("200m easy freestyle", "warmup"),
+        REST,
+        cue("4x50m catch-up drill"),
+        REST,
+        {"repeat": 4, "steps": [cue("100m freestyle @ RPE 6"), REST]},
+        cue("100m easy", "cooldown"),
+    ],
+)
+BENCH = {"exercise": "barbell_bench_press", "reps": 8, "rest": m(90, "s")}
+STRENGTH = workout(
+    type="strength",
+    name="Lift",
+    exercises=[
+        {"sets": 3, "superset": [BENCH, dict(BENCH, exercise="dumbbell_flye", reps=10)]},
+        dict(BENCH, exercise="barbell_biceps_curl", sets=1, reps=12),
+        dict(BENCH, sets=2),
+    ],
+)
+
+
+def test_swim_lines():
+    assert extract_step_lines(SWIM) == [
+        "200m easy freestyle",
+        "4x50m catch-up drill",
+        (4, ["100m freestyle @ RPE 6"]),
+        "100m easy",
     ]
-}
-
-# Pinned before the refactor. Rest steps dropped, repeat groups collapsed
-# to (iterations, [descriptions]).
-SWIM_EXPECTED = [
-    "200m easy freestyle",
-    "4x50m catch-up drill",
-    (4, ["100m freestyle @ RPE 6"]),
-    "100m easy",
-]
 
 
-STRENGTH_GARMIN = {
-    "steps": [
-        {"numberOfIterations": 3, "stepType": "repeat", "childStepId": 1,
-         "steps": [
-             {"stepType": "interval", "endCondition": "reps",
-              "endConditionValue": 8, "targetType": "no.target",
-              "childStepId": 1, "category": "BENCH_PRESS",
-              "exerciseName": "BARBELL_BENCH_PRESS"},
-             {"stepType": "rest", "endCondition": "time",
-              "endConditionValue": 90, "childStepId": 1},
-             {"stepType": "interval", "endCondition": "reps",
-              "endConditionValue": 10, "targetType": "no.target",
-              "childStepId": 1, "category": "FLYE",
-              "exerciseName": "DUMBBELL_FLYE"},
-             {"stepType": "rest", "endCondition": "time",
-              "endConditionValue": 90, "childStepId": 1},
-         ]},
-        {"stepType": "interval", "endCondition": "reps",
-         "endConditionValue": 12, "targetType": "no.target",
-         "category": "CURL", "exerciseName": "BARBELL_BICEPS_CURL"},
-        {"stepType": "rest", "endCondition": "time", "endConditionValue": 60},
-    ]
-}
+def test_swim_line_without_description_uses_the_measure():
+    swim = workout(type="swim", steps=[step(distance=m(100, "yd"))])
+    assert extract_step_lines(swim) == ["100 yd"]
 
 
-def test_swim_output_unchanged_by_refactor():
-    from paicer.plan_utils import extract_step_lines
-    workout = {"type": "swim", "garmin": SWIM_GARMIN}
-    assert extract_step_lines(workout) == SWIM_EXPECTED
-
-
-def test_legacy_extract_swim_steps_still_matches():
-    """The old entry point is kept as a thin alias; guard it too."""
-    from paicer.plan_utils import extract_swim_steps
-    assert extract_swim_steps(SWIM_GARMIN) == SWIM_EXPECTED
-
-
-def test_strength_lines_humanize_and_show_reps():
-    from paicer.plan_utils import extract_step_lines
-    workout = {"type": "strength", "garmin": STRENGTH_GARMIN}
-    assert extract_step_lines(workout) == [
+def test_strength_lines():
+    assert extract_step_lines(STRENGTH) == [
         (3, ["Barbell Bench Press — 8 reps", "Dumbbell Flye — 10 reps"]),
         "Barbell Biceps Curl — 12 reps",
+        (2, ["Barbell Bench Press — 8 reps"]),
     ]
 
 
-def test_strength_skips_rest_steps():
-    from paicer.plan_utils import extract_step_lines
-    workout = {"type": "strength", "garmin": STRENGTH_GARMIN}
-    lines = extract_step_lines(workout)
-    flat = [x for item in lines
-            for x in (item[1] if isinstance(item, tuple) else [item])]
-    assert not any("rest" in line.lower() for line in flat)
-
-
-def test_strength_time_based_step_uses_duration():
-    """Planks and carries end on time, not reps."""
-    from paicer.plan_utils import extract_step_lines
-    workout = {"type": "strength", "garmin": {"steps": [
-        {"stepType": "interval", "endCondition": "time",
-         "endConditionValue": 45, "targetType": "no.target",
-         "category": "PLANK", "exerciseName": "PLANK"},
-    ]}}
-    assert extract_step_lines(workout) == ["Plank — 45s"]
-
-
-def test_strength_step_with_description_prefers_it():
-    """An explicit description overrides the generated label."""
-    from paicer.plan_utils import extract_step_lines
-    workout = {"type": "strength", "garmin": {"steps": [
-        {"stepType": "interval", "endCondition": "reps",
-         "endConditionValue": 5, "targetType": "no.target",
-         "category": "SQUAT", "exerciseName": "BARBELL_BACK_SQUAT",
-         "description": "5 reps @ RPE 8"},
-    ]}}
-    assert extract_step_lines(workout) == [
-        "Barbell Back Squat — 5 reps @ RPE 8"
-    ]
+@pytest.mark.parametrize(
+    "fields,text",
+    [
+        ({"duration": m(45, "s")}, "45s"),
+        ({"reps": 1, "rpe": 9}, "1 rep @ RPE 9"),
+        ({"reps": 5, "load": m(135, "lb"), "rpe": 8}, "5 reps @ 135 lb, RPE 8"),
+        ({"reps": 5, "rpe": {"min": 7, "max": 8}}, "5 reps @ RPE 7-8"),
+        ({"reps": 5, "rpe": 8, "description": "Pause low"}, "Pause low"),
+    ],
+)
+def test_strength_cues(fields, text):
+    lift = workout(type="strength", exercises=[{"exercise": "plank", "sets": 1, **fields}])
+    assert extract_step_lines(lift) == [f"Plank — {text}"]
 
 
 @pytest.mark.parametrize("sport", ["run", "bike", "track", "race"])
 def test_other_sports_produce_no_lines(sport):
-    from paicer.plan_utils import extract_step_lines
-    workout = {"type": sport, "garmin": SWIM_GARMIN}
-    assert extract_step_lines(workout) == []
+    assert extract_step_lines(dict(SWIM, type=sport)) == []
 
 
-def test_missing_garmin_section():
-    from paicer.plan_utils import extract_step_lines
-    assert extract_step_lines({"type": "strength"}) == []
+def test_unstructured_workouts_produce_no_lines():
+    assert extract_step_lines(workout(type="strength")) == []
+    assert extract_step_lines(workout(type="swim")) == []
 
 
-# --- strength exercise inventory (HTML) ------------------------------------
-
-def test_strength_exercise_names_dedupes_in_order():
-    from paicer.plan_utils import strength_exercise_names
-    workout = {"type": "strength", "garmin": STRENGTH_GARMIN}
-    assert strength_exercise_names(workout) == [
-        "Barbell Bench Press", "Dumbbell Flye", "Barbell Biceps Curl",
+def test_strength_inventory_lists_each_exercise_once():
+    assert strength_exercise_names(STRENGTH) == [
+        "Barbell Bench Press",
+        "Dumbbell Flye",
+        "Barbell Biceps Curl",
     ]
+    assert strength_exercise_names(SWIM) == []
 
 
-def test_strength_exercise_names_dedupes_repeated_exercise():
-    """Three sets of one lift is one entry, not three."""
-    from paicer.plan_utils import strength_exercise_names
-    step = {"stepType": "interval", "endCondition": "reps",
-            "endConditionValue": 8, "targetType": "no.target",
-            "category": "SQUAT", "exerciseName": "BARBELL_BACK_SQUAT"}
-    workout = {"type": "strength", "garmin": {"steps": [step, step, step]}}
-    assert strength_exercise_names(workout) == ["Barbell Back Squat"]
+def test_html_collapses_strength_but_lists_swim_steps():
+    lift = HTMLFormatter("a4").render(plan(STRENGTH))
+    assert (
+        "Exercises:</span> Barbell Bench Press, Dumbbell Flye, Barbell Biceps Curl"
+        in lift
+    )
+    assert "8 reps" not in lift and "workout-steps'>" not in lift
+    swim = HTMLFormatter("a4").render(plan(SWIM)).split("</style>")[1]
+    assert "workout-steps'>" in swim and "200m easy freestyle" in swim
+    assert "exercise-list" not in swim
 
 
-def test_strength_exercise_names_skips_rest():
-    from paicer.plan_utils import strength_exercise_names
-    workout = {"type": "strength", "garmin": {"steps": [
-        {"stepType": "rest", "endCondition": "time", "endConditionValue": 60},
-    ]}}
-    assert strength_exercise_names(workout) == []
-
-
-def test_strength_exercise_names_empty_for_other_sports():
-    from paicer.plan_utils import strength_exercise_names
-    assert strength_exercise_names({"type": "swim", "garmin": SWIM_GARMIN}) == []
-    assert strength_exercise_names({"type": "strength"}) == []
-
-
-def test_html_renders_strength_as_one_inventory_line():
-    from paicer.formatters.html import HTMLFormatter
-    plan = {
-        "plan": {"name": "T", "start_date": "2026-01-05", "overview": "x",
-                 "training_days": [1]},
-        "phases": [{"phase": 1, "name": "P", "description": "d",
-                    "weeks": [{"week": 1, "description": "d", "workouts": [
-                        {"day": 1, "type": "strength", "name": "Lift",
-                         "description": "d",
-                         "garmin": STRENGTH_GARMIN},
-                    ]}]}],
-    }
-    out = HTMLFormatter("a4").render(plan)
-    assert "Exercises:</span> Barbell Bench Press, Dumbbell Flye, " \
-           "Barbell Biceps Curl" in out
-    # the per-set breakdown must not also be emitted
-    assert "8 reps" not in out
-    assert "workout-steps'>" not in out
-
-
-def test_html_still_lists_swim_steps():
-    """Swim keeps the detailed cue-card list — only strength collapses."""
-    from paicer.formatters.html import HTMLFormatter
-    plan = {
-        "plan": {"name": "T", "start_date": "2026-01-05", "overview": "x",
-                 "training_days": [1]},
-        "phases": [{"phase": 1, "name": "P", "description": "d",
-                    "weeks": [{"week": 1, "description": "d", "workouts": [
-                        {"day": 1, "type": "swim", "name": "Swim",
-                         "description": "d", "garmin": SWIM_GARMIN},
-                    ]}]}],
-    }
-    out = HTMLFormatter("a4").render(plan)
-    assert "workout-steps'>" in out
-    assert "200m easy freestyle" in out
-    assert "exercise-list" not in out.split("</style>")[1]
+@pytest.mark.parametrize("unit,word", [("km", "km"), ("mi", "mile")])
+def test_race_strategy_uses_the_plan_unit(unit, word):
+    race = workout(
+        type="race",
+        race_strategy={"hr_cap": 165, "cap_release": m(10, unit), "one_liner": "Hold"},
+    )
+    assert f"until {word} **10**" in MarkdownFormatter().render(plan(race))
+    assert f"until {word} <strong>10</strong>" in HTMLFormatter().render(plan(race))

@@ -1,7 +1,7 @@
 ---
 name: review-progress
 description: Compare completed Garmin activities or an athlete’s own account with a Paicer training week or session. Discuss evidence and adjust a plan only after agreement.
-compatibility: Requires local files, a shell and paicer CLI >=0.3.0 with review, validate, plan show and plan apply. Live Garmin retrieval requires user authentication and network access.
+compatibility: Requires local files, a shell and paicer CLI >=0.4.0 with review, validate, plan show and plan apply. Live Garmin retrieval requires user authentication and network access.
 ---
 
 # Review training progress
@@ -19,7 +19,7 @@ Read [Working with plans](references/working-with-plans.md) first. Use [Plan aut
 
 - For tempo and intervals compare INTERVAL_ACTIVE segments with planned work steps, excluding warmup, recovery and cooldown. On easy sessions use overall pace or power when appropriate. Include duration, distance, elevation, HR zones and perceived effort if available. Convert displayed units. Consider hills, weather and terrain before drawing conclusions.
 - For cycling compare measured power with prescribed targets only when compatible measurements exist. For swimming establish completion and distance where reliable.
-- For strength read [Strength coaching](references/strength-coaching.md). Group working sets by wktStepIndex when present. Zero reps can mean a counting failure. Null reps may indicate timed work. Treat low-confidence exercise detection as uncertain. Compare load, reps and duration in consistent units. Ask about effort and equipment changes before suggesting progression. Use only verified prior sessions for trends.
+- For strength read [Strength coaching](references/strength-coaching.md). Match logged sets to the plan by `exercise`, the Paicer id. It is null when the watch reports a movement the catalog lacks. Group working sets by wktStepIndex when present. Zero reps can mean a counting failure. Null reps may indicate timed work. Treat low-confidence exercise detection as uncertain. Compare load, reps and duration in consistent units. Ask about effort and equipment changes before suggesting progression. Use only verified prior sessions for trends.
 - Treat training status, load ratios, training effect and VO2max as context. Do not infer injury, detraining or a cause for a plateau from one score. Avoid diagnosis and broad lifestyle advice. For race week surface any agreed race strategy and adapt to what the athlete asks.
 
 ## Discuss before acting

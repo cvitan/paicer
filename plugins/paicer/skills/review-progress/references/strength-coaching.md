@@ -9,27 +9,26 @@ in the paicer repo — an upper/lower block showing rep progression, a
 deload week, phase structure, and endurance work kept subordinate to
 lifting.
 
-For YAML mechanics — step shape, `category`/`exerciseName`, the rest-step
-rule — see [plan-authoring.md](plan-authoring.md) and
-[docs/garmin-api.md](https://github.com/cvitan/paicer/blob/main/docs/garmin-api.md).
+For YAML mechanics — sets, supersets, rest — see
+[plan-authoring.md](plan-authoring.md).
 This guide covers what to program, not how to encode it.
 
 ## Never guess exercise names
 
-Plan YAML needs exact enum strings. Choose the movement from your own
-training knowledge, then resolve the string:
+Plans need exact exercise ids. Choose the movement from your own
+training knowledge, then look up its id:
 
 ```
 paicer exercises --search bench      # substring search
-paicer exercises --category SQUAT    # everything in one category
+paicer exercises --category squat    # everything in one category
 paicer exercises                     # 51 categories with counts
 ```
 
-A wrong name uploads without error and shows as a generic exercise on the
-watch. `paicer render` catches it first, but looking it up is cheaper than
-fixing it. Names are rarely what you'd guess — the overhead press is
-`SHOULDER_PRESS/BARBELL_SHOULDER_PRESS`, not `BARBELL_OVERHEAD_PRESS`, and
-exercises are often filed under surprising categories.
+Validation rejects an unknown id, but looking it up is cheaper than
+fixing it. Ids are rarely what you'd guess — the overhead press is
+`barbell_shoulder_press`, not `barbell_overhead_press`. Movements that
+depend on equipment carry it in the id: `plank` is on the floor and
+`suspension_plank` uses straps.
 
 ## Start with two questions
 
@@ -49,19 +48,15 @@ anything:
 
 | Tier | Available | Squat pattern | Hinge | Push | Pull |
 |------|-----------|--------------|-------|------|------|
-| Full gym | Barbell, rack, machines, cables | `BARBELL_BACK_SQUAT` | `BARBELL_DEADLIFT` | `BARBELL_BENCH_PRESS` | `BARBELL_ROW`, `PULL_UP` |
-| Home weights | Dumbbells/kettlebells, bench | `GOBLET_SQUAT` | `DUMBBELL_DEADLIFT` | `DUMBBELL_BENCH_PRESS` | `DUMBBELL_ROW` |
-| Bodyweight | Nothing, or a bar | `AIR_SQUAT` | `SINGLE_LEG_HIP_RAISE` | `PUSH_UP` | `PULL_UP`, `INVERTED_ROW` |
-
-Categories for the bodyweight row: `AIR_SQUAT` is under `SQUAT`,
-`SINGLE_LEG_HIP_RAISE` under `HIP_RAISE`, `PUSH_UP` under `PUSH_UP`,
-`INVERTED_ROW` under `ROW`.
+| Full gym | Barbell, rack, machines, cables | `barbell_back_squat` | `barbell_deadlift` | `barbell_bench_press` | `barbell_row`, `pull_up` |
+| Home weights | Dumbbells/kettlebells, bench | `goblet_squat` | `dumbbell_deadlift` | `dumbbell_bench_press` | `dumbbell_row` |
+| Bodyweight | Nothing, or a bar | `air_squat` | `single_leg_hip_raise` | `push_up` | `pull_up`, `inverted_row` |
 
 Verify any name from this table with `paicer exercises --search` before
 writing it — the table is a starting point, not a substitute for lookup.
-Plausible-sounding names are frequently wrong: there is no
-`BODYWEIGHT_SQUAT` (it's `AIR_SQUAT`) and no `SINGLE_LEG_DEADLIFT` under
-`DEADLIFT` (that one lives under `SUSPENSION`).
+Plausible-sounding ids are frequently wrong: there is no
+`bodyweight_squat` (it's `air_squat`), and `single_leg_deadlift` is a
+suspension-trainer movement.
 
 ## Splits
 
@@ -84,16 +79,16 @@ work as accessories.
 1. **Compound lifts first** — heaviest and most technical while fresh
 2. **Accessories** — isolation, unilateral, core
 3. **Supersets** — pair non-competing movements (push with pull) in a
-   repeat group to save time
+   `superset` to save time
 
-**Do not write a warmup step.** The watch asks for reps and weight on
-every non-rest step, so a warmup with no exercise shows up as an empty
+**Do not write a warmup exercise.** The watch asks for reps and weight on
+every exercise, so a warmup shows up as an extra
 set the athlete has to edit past before saving. Garmin's own strength
 workouts have none. Write the warmup into the workout `description`
 instead — "Warm up first: 8 min bike + hip mobility" — and let the
 athlete do it before starting the timer.
 
-Rest steps go *between* exercises inside the repeat group. Rest length is
+Set `rest` on each exercise. Rest length is
 the load prescription's other half — 90 s for hypertrophy, 3 min for
 strength.
 
@@ -135,22 +130,21 @@ consideration.
 
 ## Load prescription
 
-Default to **RPE in the step `description`** rather than absolute weight:
+Default to **`rpe`** rather than absolute weight:
 
 ```yaml
-description: "8 reps @ RPE 7"
+reps: 8
+rpe: 7   # or {min: 7, max: 8}
 ```
 
 Absolute loads go stale as the athlete gets stronger, and a plan written in
 August is wrong by October. RPE stays correct. This mirrors the cycling
 convention of prescribing zone + RPE rather than watts.
 
-`weightValue` is supported for cases where a prescribed load is genuinely
-wanted — a percentage-based strength block with known 1RMs. It is sent
-unconverted and rendered in whatever unit the athlete's *Garmin account*
-uses, which is a separate setting from paicer's `units`. If the two
-disagree, a prescribed load reads as the wrong number. RPE has no such
-failure mode.
+`load` is supported for cases where a prescribed weight is genuinely
+wanted — a percentage-based strength block with known 1RMs. Write it in the
+athlete's own unit: `load: {value: 135, unit: lb}`. Sync reads which unit
+the athlete's Garmin account displays and converts to it.
 
 ## Progression across weeks
 

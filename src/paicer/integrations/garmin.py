@@ -1,9 +1,20 @@
 """Garmin Connect integration."""
 
+from itertools import count
 from tempfile import TemporaryDirectory
 from garminconnect import Garmin as GarminAPI, GarminConnectAuthenticationError
 from .base import WorkoutIntegration
-from ..config import _config_path, get_swim_tracking, get_units
+from .garmin_exercises import garmin_exercise
+from ..config import _config_path, get_swim_tracking
+from ..plan_utils import exercise_cue, format_rpe
+from ..units import (
+    KILOGRAMS,
+    speed_from_pace,
+    to_kilograms,
+    to_meters,
+    to_meters_per_second,
+    to_seconds,
+)
 
 
 SPORT_TYPES = {
@@ -25,15 +36,26 @@ SPORT_TYPES = {
 
 # Connect writes this exact dict on every strength step — verified against
 # two user-authored workouts, one created while the Garmin account was set
-# to statute_us and one while it was set to metric. It does *not* track the
-# account's measurement system, and Garmin has never been observed emitting
-# a kilogram unit at all, so it is a constant rather than something derived
-# from paicer's `units` config.
+# to statute_us and one while it was set to metric. Garmin has never been
+# observed emitting a kilogram unit, so it is a constant.
 #
 # It is also required: uploading a step without weightUnit makes Garmin
 # silently drop weightValue. Despite the name, it does not determine how
 # the weight is displayed — the account's measurement system does that.
 WEIGHT_UNIT = {"unitId": 9, "unitKey": "pound", "factor": 453.59237}
+
+# Connect shows a distance in the unit sent with it, not the account's own.
+# Values come from workouts exported from Connect. The factor is centimetres.
+DISTANCE_UNITS = {
+    "m": {"unitId": 1, "unitKey": "meter", "factor": 100.0},
+    "km": {"unitId": 2, "unitKey": "kilometer", "factor": 100000.0},
+    "mi": {"unitId": 4, "unitKey": "mile", "factor": 160934.4},
+    "yd": {"unitId": 230, "unitKey": "yard", "factor": 91.44},
+}
+
+# Garmin's measurementSystem setting. statute_uk is left out because nobody
+# has checked which weight unit Connect shows for it.
+ACCOUNT_WEIGHT_UNITS = {"metric": "kg", "statute_us": "lb"}
 
 STROKE_TYPES = {
     "free": {"strokeTypeId": 6, "strokeTypeKey": "free", "displayOrder": 6},
@@ -51,7 +73,7 @@ DRILL_TYPES = {
 STEP_TYPES = {
     "warmup": 1,
     "cooldown": 2,
-    "interval": 3,
+    "work": 3,
     "recovery": 4,
     "rest": 5,
     "repeat": 6,
@@ -61,42 +83,17 @@ CONDITION_TYPES = {
     "lap.button": 1,
     "time": 2,
     "distance": 3,
-    "calories": 4,
-    "power": 5,
-    "iterations": 7,
     "reps": 10,
 }
 
 TARGET_TYPES = {
-    "no.target": 1,
-    "power.zone": 2,
+    "none": 1,
+    "power": 2,
     "cadence": 3,
-    "heart.rate.zone": 4,
-    "speed.zone": 5,
-    "pace.zone": 6,
-    "grade": 7,
+    "hr_zone": 4,
+    "speed": 5,
+    "pace": 6,
 }
-
-
-def resolve_step_type(value):
-    """Convert step type to ID dict."""
-    if isinstance(value, dict):
-        return value
-    return {"stepTypeId": STEP_TYPES.get(value, value)}
-
-
-def resolve_condition_type(value):
-    """Convert condition type to ID dict."""
-    if isinstance(value, dict):
-        return value
-    return {"conditionTypeId": CONDITION_TYPES.get(value, value)}
-
-
-def resolve_target_type(value):
-    """Convert target type to ID dict."""
-    if isinstance(value, dict):
-        return value
-    return {"workoutTargetTypeId": TARGET_TYPES.get(value, value)}
 
 
 class GarminIntegration(WorkoutIntegration):
@@ -106,179 +103,199 @@ class GarminIntegration(WorkoutIntegration):
         self.client = None
         self.tokenstore = str(_config_path().parent / "garmin-session")
         self.swim_tracking = get_swim_tracking()
-        self.units = get_units()
+        # Only matters for exercises with a load. Sync reads the real one
+        # from the account. Until then this is good enough to check a plan.
+        self.weight_unit = "kg"
 
-    def build_workout(self, workout_def: dict) -> dict:
-        """Build Garmin workout JSON from YAML workout definition."""
-        if workout_def.get("type") == "multisport":
-            return self._build_multisport(workout_def)
-        return self._build_single_sport(workout_def)
+    def build_workout(self, workout: dict) -> dict:
+        """Build Garmin workout JSON from a plan workout."""
+        sport = workout["type"]
+        if sport == "multisport":
+            return self._build_multisport(workout)
+        if sport == "strength":
+            steps = self._strength_steps(workout["exercises"])
+        else:
+            steps = self._convert_steps(workout["steps"], sport)
+        return self._workout(workout, SPORT_TYPES[sport], [(SPORT_TYPES[sport], steps)])
 
-    def _build_single_sport(self, workout_def: dict) -> dict:
-        """Build a single-sport Garmin workout."""
-        garmin_steps = workout_def["garmin"]["steps"]
-        sport = workout_def.get("type", "run")
-        workout_steps, _ = self._convert_steps(garmin_steps, sport)
-
-        sport_type = SPORT_TYPES.get(
-            workout_def.get("type", "run"), SPORT_TYPES["run"]
-        )
+    @staticmethod
+    def _workout(workout, sport_type, segments):
         return {
-            "workoutName": workout_def["name"],
-            "description": workout_def.get("description", ""),
+            "workoutName": workout["name"],
+            "description": workout["description"],
             "sportType": sport_type,
             "workoutSegments": [
-                {
-                    "segmentOrder": 1,
-                    "sportType": sport_type,
-                    "workoutSteps": workout_steps,
-                }
+                {"segmentOrder": i, "sportType": sport, "workoutSteps": steps}
+                for i, (sport, steps) in enumerate(segments, 1)
             ],
         }
 
-    def _build_multisport(self, workout_def: dict) -> dict:
-        """Build a multisport Garmin workout with multiple legs."""
-        legs = workout_def["garmin"]["legs"]
+    def _build_multisport(self, workout: dict) -> dict:
         segments = []
-        global_step_order = 0
-
-        for i, leg in enumerate(legs):
-            sport = leg["sport"]
-            sport_type = SPORT_TYPES.get(sport, SPORT_TYPES["run"])
-            leg_steps, _ = self._convert_steps(
-                leg["steps"], sport, step_offset=global_step_order,
-            )
-            global_step_order += len(leg_steps)
-
-            segments.append({
-                "segmentOrder": i + 1,
-                "sportType": sport_type,
-                "workoutSteps": leg_steps,
-            })
-
+        offset = 0
+        for leg in workout["legs"]:
+            steps = self._convert_steps(leg["steps"], leg["sport"], offset)
+            offset += len(steps)
+            segments.append((SPORT_TYPES[leg["sport"]], steps))
         return {
-            "workoutName": workout_def["name"],
-            "description": workout_def.get("description", ""),
-            "sportType": SPORT_TYPES["multisport"],
-            "workoutSegments": segments,
+            **self._workout(workout, SPORT_TYPES["multisport"], segments),
             "isSessionTransitionEnabled": True,
         }
 
-    def _convert_steps(
-        self, steps_list, sport,
-        parent_child_id=None, step_offset=0,
-    ):
-        """Convert YAML steps to Garmin JSON."""
-        converted = []
-        child_id_counter = parent_child_id or 0
+    def _convert_steps(self, steps, sport, offset=0):
+        groups = count(1)
 
-        for i, step in enumerate(steps_list):
-            step_order = step_offset + i + 1
+        def convert(items, group=None, start=1):
+            for order, step in enumerate(items, start):
+                if "repeat" in step:
+                    child = next(groups)
+                    yield self._repeat(
+                        order, child, step["repeat"], list(convert(step["steps"], child))
+                    )
+                else:
+                    yield self._endurance_step(step, sport, order, group)
 
-            if "numberOfIterations" in step:
-                child_id_counter += 1
-                current_child_id = child_id_counter
+        return list(convert(steps, start=offset + 1))
 
-                nested_steps, child_id_counter = self._convert_steps(
-                    step["steps"], sport, child_id_counter
-                )
-
-                repeat_step = {
-                    "type": "RepeatGroupDTO",
-                    "stepOrder": step_order,
-                    "stepType": resolve_step_type(step["stepType"]),
-                    "childStepId": current_child_id,
-                    "numberOfIterations": step["numberOfIterations"],
-                    "workoutSteps": nested_steps,
-                    "smartRepeat": False,
-                }
-                converted.append(repeat_step)
-            else:
-                exec_step = self._build_exec_step(step, step_order, sport)
-                converted.append(exec_step)
-
-        return converted, child_id_counter
-
-    def _build_exec_step(self, step, step_order, sport):
-        """Build a single executable step."""
-        is_swim = sport == "swim"
-        is_strength = sport == "strength"
-        exec_step = {
-            "type": "ExecutableStepDTO",
-            "stepOrder": step_order,
-            "stepType": resolve_step_type(step["stepType"]),
-            "endCondition": resolve_condition_type(step["endCondition"]),
+    @staticmethod
+    def _repeat(order, child, times, steps):
+        return {
+            "type": "RepeatGroupDTO",
+            "stepOrder": order,
+            "stepType": {"stepTypeId": STEP_TYPES["repeat"]},
+            "childStepId": child,
+            "numberOfIterations": times,
+            "workoutSteps": steps,
+            "smartRepeat": False,
         }
 
-        if "endConditionValue" in step:
-            exec_step["endConditionValue"] = step["endConditionValue"]
-
-        if "description" in step:
-            exec_step["description"] = step["description"]
-
-        exec_step["strokeType"] = STROKE_TYPES["none"]
-        exec_step["equipmentType"] = {"equipmentTypeId": 0, "displayOrder": 0}
-
-        if is_swim:
-            exec_step["targetType"] = None
-            if self.swim_tracking == "drill":
-                exec_step["drillType"] = DRILL_TYPES["drill"]
-        elif is_strength and step.get("stepType") == "rest":
-            # Connect emits null — not no.target — for strength rest steps.
-            # Applied here so plan YAML omits targetType on rest steps.
-            exec_step["targetType"] = None
+    @staticmethod
+    def _step(kind, order, group, *, reps=None, duration=None, distance=None):
+        """Build the fields every executable step shares."""
+        if reps:
+            condition, value = "reps", reps
+        elif duration:
+            condition, value = "time", round(to_seconds(duration), 2)
+        elif distance:
+            condition, value = "distance", round(to_meters(distance), 3)
         else:
-            exec_step["targetType"] = resolve_target_type(
-                step["targetType"]
+            condition, value = "lap.button", None
+        step = {
+            "type": "ExecutableStepDTO",
+            "stepOrder": order,
+            "stepType": {"stepTypeId": STEP_TYPES[kind]},
+            "endCondition": {"conditionTypeId": CONDITION_TYPES[condition]},
+            "targetType": {"workoutTargetTypeId": TARGET_TYPES["none"]},
+            "strokeType": STROKE_TYPES["none"],
+            "equipmentType": {"equipmentTypeId": 0, "displayOrder": 0},
+        }
+        if value is not None:
+            step["endConditionValue"] = value
+        if group is not None:
+            step["childStepId"] = group
+        if condition == "distance":
+            step["preferredEndConditionUnit"] = DISTANCE_UNITS[distance["unit"]]
+        return step
+
+    def _endurance_step(self, step, sport, order, group):
+        result = self._step(
+            step["type"],
+            order,
+            group,
+            duration=step.get("duration"),
+            distance=step.get("distance"),
+        )
+        if "description" in step:
+            result["description"] = step["description"]
+        elif "rpe" in step:
+            result["description"] = format_rpe(step["rpe"])
+        if sport == "swim":
+            # Garmin pool workouts carry no intensity target.
+            result["targetType"] = None
+            if self.swim_tracking == "drill":
+                result["drillType"] = DRILL_TYPES["drill"]
+        elif "target" in step:
+            result.update(self._target(step["target"]))
+        return result
+
+    @staticmethod
+    def _target(target):
+        kind = target["type"]
+        result = {"targetType": {"workoutTargetTypeId": TARGET_TYPES[kind]}}
+        if kind == "hr_zone":
+            return {**result, "zoneNumber": target["zone"]}
+        low, high = target["min"], target["max"]
+        # Garmin stores pace as metres per second with the faster bound
+        # first, which is the smaller number of seconds in the plan.
+        if kind == "pace":
+            low, high = (speed_from_pace(v, target["unit"]) for v in (low, high))
+        elif kind == "speed":
+            low, high = (to_meters_per_second(v, target["unit"]) for v in (low, high))
+        return {
+            **result,
+            "targetValueOne": round(low, 4),
+            "targetValueTwo": round(high, 4),
+        }
+
+    def _strength_steps(self, blocks):
+        """Turn sets into repeat groups. A single set needs no group."""
+        steps = []
+        groups = count(1)
+        for block in blocks:
+            exercises = block.get("superset", [block])
+            if block["sets"] == 1:
+                steps += self._exercise_steps(exercises, None, len(steps) + 1)
+            else:
+                group = next(groups)
+                inner = self._exercise_steps(exercises, group, 1)
+                steps.append(self._repeat(len(steps) + 1, group, block["sets"], inner))
+        return steps
+
+    def _exercise_steps(self, exercises, group, start):
+        steps = []
+        for exercise in exercises:
+            category, name = garmin_exercise(exercise["exercise"])
+            work = self._step(
+                "work",
+                start + len(steps),
+                group,
+                reps=exercise.get("reps"),
+                duration=exercise.get("duration"),
+                distance=exercise.get("distance"),
             )
-            if "targetValueOne" in step:
-                exec_step["targetValueOne"] = step["targetValueOne"]
-            if "targetValueTwo" in step:
-                exec_step["targetValueTwo"] = step["targetValueTwo"]
-            if "zoneNumber" in step:
-                exec_step["zoneNumber"] = step["zoneNumber"]
+            work.update(
+                category=category,
+                exerciseName=name,
+                description=exercise_cue(exercise),
+                weightUnit=WEIGHT_UNIT,
+                weightValue=self._weight(exercise.get("load")),
+            )
+            steps.append(work)
+            if "rest" in exercise:
+                until_ready = "manual" in exercise["rest"]
+                rest = self._step(
+                    "rest",
+                    start + len(steps),
+                    group,
+                    duration=None if until_ready else exercise["rest"],
+                )
+                # Connect emits null, not no.target, on strength rest steps,
+                # and keeps weightUnit on them. Verified by round-tripping an
+                # uploaded workout, 2026-08-18.
+                rest.update(targetType=None, weightUnit=WEIGHT_UNIT, weightValue=None)
+                steps.append(rest)
+        return steps
 
-        if is_strength:
-            self._apply_strength_fields(exec_step, step)
+    def _weight(self, load):
+        """Convert a load to the unit the Garmin account displays.
 
-        if "childStepId" in step:
-            exec_step["childStepId"] = step["childStepId"]
-
-        if step.get("endCondition") == "distance":
-            exec_step["preferredEndConditionUnit"] = {
-                "unitId": 2,
-                "unitKey": "kilometer",
-                "factor": 100000.0,
-            }
-
-        return exec_step
-
-    def _apply_strength_fields(self, exec_step, step):
-        """Attach exercise identity and prescribed load to a strength step.
-
-        Applied to *every* strength step, rest included. That is
-        deliberate and matches Connect: a rest step in a Garmin-authored
-        strength workout carries `weightUnit` (and null `weightValue`)
-        just like a work step — only `category`/`exerciseName` are absent,
-        and those are omitted here because rest steps don't declare them.
-        Verified by round-tripping an uploaded workout, 2026-08-18.
+        Garmin shows weightValue verbatim in the account's own unit. Sending
+        27215.54 renders as "27,215.5 kg", not "60 lb". Confirmed on-screen
+        2026-08-18. Logged sets differ and really are in grams.
         """
-        for field in ("category", "exerciseName"):
-            if field in step:
-                exec_step[field] = step[field].upper() if isinstance(step[field], str) else step[field]
-
-        # weightUnit must be present even though it doesn't drive display:
-        # omitting it makes Garmin silently discard weightValue entirely.
-        exec_step["weightUnit"] = WEIGHT_UNIT
-
-        # Passed through unconverted. Garmin shows weightValue verbatim in
-        # the *account's* display unit — sending 27215.54 renders as
-        # "27,215.5 kg", not "60 lb". Confirmed on-screen 2026-08-18.
-        #
-        # Note this differs from the activity side, where logged weight
-        # really is in grams (a logged set came back as 22687 g = 50.0 lb).
-        # Prescription and measurement use different encodings.
-        exec_step["weightValue"] = step.get("weightValue")
+        if load is None or load["unit"] == self.weight_unit:
+            return load and load["value"]
+        return round(to_kilograms(load) / KILOGRAMS[self.weight_unit], 1)
 
     def login(self, email, password, prompt_mfa):
         """Authenticate afresh. Replace the cached session only after success."""
@@ -297,6 +314,19 @@ class GarminIntegration(WorkoutIntegration):
         except GarminConnectAuthenticationError as exc:
             raise RuntimeError("Run paicer login in your terminal to sign in to Garmin.") from exc
         self.client = client
+
+    def read_account_units(self):
+        """Learn which weight unit the athlete's Garmin account displays.
+
+        Asks Garmin every time, because the athlete can change it in Connect.
+        """
+        settings = self.client.get_userprofile_settings() or {}
+        system = settings.get("measurementSystem")
+        if system not in ACCOUNT_WEIGHT_UNITS:
+            raise ValueError(
+                f"Cannot tell which weight unit your Garmin account uses (got {system!r})."
+            )
+        self.weight_unit = ACCOUNT_WEIGHT_UNITS[system]
 
     def upload_workout(self, workout_data: dict) -> str:
         """Upload workout to Garmin Connect."""

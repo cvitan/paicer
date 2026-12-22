@@ -10,7 +10,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One review and one re-review per pull request. Every review ends with a
+  # comment, so two comments from Claude mean the limit is reached. To get
+  # another look after that, mention @claude in a comment.
+  limit:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      reviews: ${{ steps.count.outputs.reviews }}
+    steps:
+      - id: count
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENTS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
+        run: |
+          ids=$(gh api --paginate "$COMMENTS" --jq '.[] | select(.user.login == "claude[bot]") | .id')
+          reviews=$(printf '%s' "$ids" | grep -c . || true)
+          echo "Claude has commented $reviews times"
+          echo "reviews=$reviews" >> "$GITHUB_OUTPUT"
+
   claude-review:
+    needs: limit
+    if: fromJSON(needs.limit.outputs.reviews) < 2
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

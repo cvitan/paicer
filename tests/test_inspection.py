@@ -2,9 +2,11 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from paicer.cli import cli
+from tests.plans import plan, step, workout
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
 
@@ -28,8 +30,8 @@ def test_same_day_with_yaml_alias(tmp_path):
     assert data["week"] == 6
     swim, run = data["workouts"]
     assert swim["type"] == "swim"
-    assert swim["garmin"]["steps"]
-    assert run["garmin"]["steps"][0]["endConditionValue"] == 8000
+    assert swim["steps"] and swim["garmin_sync"] is True
+    assert run["steps"][0]["distance"] == {"value": 8, "unit": "km"}
     assert swim["date"] == run["date"] == "2026-04-02"
     assert path.read_bytes() == original
     assert list(tmp_path.iterdir()) == [path]
@@ -38,28 +40,14 @@ def test_same_day_with_yaml_alias(tmp_path):
 @pytest.fixture
 def configured(tmp_path):
     path = tmp_path / "plan.yaml"
-    path.write_text("""
-plan: {name: Test, start_date: "2026-01-04", overview: Intro, training_days: [1, 2]}
-phases:
-  - phase: 1
-    name: Build
-    description: Build
-    training_days: [3]
-    weeks:
-      - week: 1
-        description: First
-        workouts:
-          - {day: 1, name: Easy, description: Run, skip_garmin: true,
-             race_strategy: {hr_cap: 155, cap_release_km: 8, one_liner: Hold,
-                             race_date: 2026-05-16, start: 2026-05-16T08:00:00Z}}
-          - day: 2
-            name: Extra
-            optional: true
-            description: |
-              Walk
-              Cool down
-reviews: [{notes: private}]
-""")
+    data = plan(
+        workout(steps=[step()], delivery={"garmin": {"enabled": False}}),
+        workout(day=2, name="Extra", optional=True, description="Walk\nCool down\n"),
+        start_date="2026-01-04",
+    )
+    data["phases"][0]["training_days"] = [3]
+    data["reviews"] = [{"week": 1, "date": "2026-01-12", "notes": "private"}]
+    path.write_text(yaml.safe_dump(data))
     (tmp_path / "config").write_text(f'plan = "{path}"')
     return path
 
@@ -72,21 +60,14 @@ def test_week_uses_phase_schedule(configured):
     assert data["training_days"] == [3]
     easy, extra = data["workouts"]
     assert easy["date"] == "2026-01-07"
-    assert easy["skip_garmin"] and not easy["optional"]
+    assert easy["garmin_sync"] is False and not easy["optional"]
+    assert data["units"] == "metric"
     assert extra["date"] is None and extra["optional"]
     human = show("w1d2")
     assert human.exit_code == 0
     assert "Unscheduled | Extra (optional)" in human.stdout
     assert "Easy" not in human.stdout
     assert human.stdout.endswith("  Walk\n  Cool down\n")
-
-
-def test_nested_dates_as_iso_text(configured):
-    result = show("w1d1", "--json")
-    assert result.exit_code == 0, result.output
-    strategy = json.loads(result.stdout)["workouts"][0]["race_strategy"]
-    assert strategy["race_date"] == "2026-05-16"
-    assert strategy["start"] == "2026-05-16T08:00:00+00:00"
 
 
 @pytest.mark.parametrize(

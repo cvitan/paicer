@@ -1,7 +1,7 @@
 ---
 name: create-plan
 description: Create or edit a Paicer training plan for running, cycling, swimming, triathlon or strength. Use for new training blocks, schedule changes or agreed workout adjustments.
-compatibility: Requires local files, a shell and paicer CLI >=0.3.0 with validate, plan show, plan apply and sync --dry-run. Garmin requires network and user authentication.
+compatibility: Requires local files, a shell and paicer CLI >=0.4.0 with validate, plan show, plan apply and sync --dry-run. Garmin requires network and user authentication.
 ---
 
 # Create or edit a Paicer plan
@@ -20,16 +20,16 @@ Reuse details already supplied. Ask one short question at a time when a choice c
 - **Cycling** — check power meter availability before using watts. Ask about easy effort or known zones otherwise.
 - **Pool swimming** — ask about pool length, units and tracking. Explain automatic stroke counting versus manually marking drill segments.
 - **Strength** — read [Strength coaching](references/strength-coaching.md). Establish goal, equipment, experience and lifting frequency. For mixed plans agree which goal takes priority and separate demanding sessions where possible. A strength-only block needs no race or easy pace.
-- **Device** — ask about Garmin only if structured workouts are relevant. “Don't sync” means leave Garmin untouched. Keep structured steps available for later sync. Use `skip_garmin: true` for deliberate exclusions such as race day or sessions the athlete wants kept off Garmin.
+- **Device** — ask about Garmin only if structured workouts are relevant. “Don't sync” means leave Garmin untouched. Keep structured steps available for later sync. Use `delivery: {garmin: {enabled: false}}` for structured sessions the athlete wants kept off Garmin.
 
 ## Build
 
 1. Summarize the proposed schedule, priorities, duration, units and destination. Get agreement before writing a new file or changing preferences. Offer a new path under the athlete's control. Never overwrite a file as a new plan.
 2. Read [Plan authoring](references/plan-authoring.md) and the relevant [metric](references/reference-metric.yaml) or [imperial](references/reference-imperial.yaml) example. Treat examples as syntax references. Adapt progression, recovery and phase structure to this athlete.
-3. Draft the YAML. Number weeks consecutively. Keep training slots tied to their configured weekdays, even when a slot is empty. Include readable descriptions and structured steps. Resolve every lift with `paicer exercises --search TERM`. Reuse YAML anchors only for truly identical prescriptions.
-4. Check the draft using the shared guide. Confirm days, units, dates, equipment and recovery against the agreement. Save only at the agreed new path. Set `paicer config set plan ABSOLUTE_PATH` only when the athlete wants this as the active plan. Save agreed preferences with `paicer config set units metric` or `imperial` and, for pool swimming, `paicer config set swim_tracking auto` or `drill`.
+3. Draft the YAML. Number weeks consecutively and give every workout a unique id. Keep training slots tied to their configured weekdays, even when a slot is empty. Include readable descriptions and structured steps. Resolve every lift with `paicer exercises --search TERM`. Reuse YAML anchors only for truly identical prescriptions.
+4. Check the draft using the shared guide. Confirm days, units, dates, equipment and recovery against the agreement. Save only at the agreed new path. Set `paicer config set plan ABSOLUTE_PATH` only when the athlete wants this as the active plan. Set `units` in the plan. Save agreed preferences with `paicer config set units metric` or `imperial` and, for pool swimming, `paicer config set swim_tracking auto` or `drill`.
 5. Give a short first-week overview. Offer optional rendering or sync separately. Suggest a progress review after the first week.
 
 ## Edit
 
-Inspect the relevant slots and confirm the intended change. Preserve unrelated weeks, reviews and comments. Follow the candidate, preview and agreement procedure in the shared guide. Explain which scheduled workouts might need resync.
+Inspect the relevant slots and confirm the intended change. Preserve unrelated weeks, reviews, comments and workout ids, including when a workout moves. Follow the candidate, preview and agreement procedure in the shared guide. Explain which scheduled workouts might need resync.

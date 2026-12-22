@@ -32,10 +32,6 @@ def get_plan_path() -> str | None:
     return read_config().get("plan")
 
 
-def get_units() -> str:
-    return read_config().get("units", "metric")
-
-
 def get_garmin_email() -> str | None:
     return read_config().get("garmin_email")
 
@@ -44,12 +40,10 @@ def get_swim_tracking() -> str:
     return read_config().get("swim_tracking", os.getenv("SWIM_TRACKING", "auto"))
 
 
-def get_format(units: str | None = None) -> str:
+def get_format(units: str) -> str:
     stored = read_config().get("format")
     if stored:
         return stored
-    if units is None:
-        units = get_units()
     return "letter" if units == "imperial" else "a4"
 
 

@@ -4,6 +4,8 @@ import yaml
 from click.testing import CliRunner
 from unittest.mock import MagicMock, patch
 
+from tests.plans import plan as make_plan, step, workout
+
 
 @pytest.fixture
 def config_home(tmp_path, monkeypatch):
@@ -31,12 +33,7 @@ def test_render_with_plan_flag(config_home, tmp_path):
     from paicer.cli import cli
     import yaml
 
-    plan = {
-        "plan": {"name": "Test", "start_date": "2026-01-05", "training_days": [1, 3], "overview": "Test overview."},
-        "phases": [{"phase": 1, "name": "Base", "description": "Base phase.", "weeks": [{"week": 1, "description": "Week 1.", "workouts": [
-            {"day": 1, "name": "Easy run", "type": "run", "description": "Easy"},
-        ]}]}]
-    }
+    plan = make_plan(workout(name="Easy run"))
     plan_file = tmp_path / "plan.yaml"
     plan_file.write_text(yaml.dump(plan))
 
@@ -53,12 +50,7 @@ def test_render_html_with_plan_flag(config_home, tmp_path):
     from paicer.cli import cli
     import yaml
 
-    plan = {
-        "plan": {"name": "Test", "start_date": "2026-01-05", "training_days": [1, 3], "overview": "Test overview."},
-        "phases": [{"phase": 1, "name": "Base", "description": "Base phase.", "weeks": [{"week": 1, "description": "Week 1.", "workouts": [
-            {"day": 1, "name": "Easy run", "type": "run", "description": "Easy"},
-        ]}]}]
-    }
+    plan = make_plan(workout(name="Easy run"))
     plan_file = tmp_path / "plan.yaml"
     plan_file.write_text(yaml.dump(plan))
 
@@ -75,12 +67,7 @@ def test_render_output_flag(config_home, tmp_path):
     from paicer.cli import cli
     import yaml
 
-    plan = {
-        "plan": {"name": "Test", "start_date": "2026-01-05", "training_days": [1], "overview": "Test overview."},
-        "phases": [{"phase": 1, "name": "Base", "description": "Base phase.", "weeks": [{"week": 1, "description": "Week 1.", "workouts": [
-            {"day": 1, "name": "Run", "type": "run", "description": "Easy"},
-        ]}]}]
-    }
+    plan = make_plan(workout(name="Easy run"))
     plan_file = tmp_path / "plan.yaml"
     plan_file.write_text(yaml.dump(plan))
     out_file = tmp_path / "out.md"
@@ -89,7 +76,7 @@ def test_render_output_flag(config_home, tmp_path):
     result = runner.invoke(cli, ["render", "--plan", str(plan_file), "-o", str(out_file)])
     assert result.exit_code == 0
     assert out_file.exists()
-    assert "Run" in out_file.read_text()
+    assert "Easy run" in out_file.read_text()
 
 
 def test_sync_missing_scope():
@@ -164,15 +151,10 @@ def test_config_set_plan_nonexistent(config_home):
 
 @pytest.fixture
 def review_plan(tmp_path):
-    plan = {
-        "plan": {"name": "Test", "start_date": "2026-01-05", "training_days": [1, 3], "overview": "Test."},
-        "phases": [{"phase": 1, "name": "Base", "description": "Base.", "weeks": [
-            {"week": 1, "description": "Week 1.", "workouts": [
-                {"day": 1, "name": "Easy Run", "type": "run", "description": "Easy", "garmin": {"steps": [{"stepType": "interval", "endCondition": "lap.button", "targetType": "no.target"}]}},
-                {"day": 2, "name": "Tempo 5km", "type": "run", "description": "Tempo"},
-            ]}
-        ]}]
-    }
+    plan = make_plan(
+        workout(name="Easy Run", steps=[step(manual=True)]),
+        workout(day=2, name="Tempo 5km"),
+    )
     f = tmp_path / "plan.yaml"
     f.write_text(yaml.dump(plan))
     return f
@@ -299,9 +281,13 @@ def test_review_pair_and_failed_details(config_home, review_plan):
     assert second["status"] == "not_synced"
 
 
+def planned(name, day, synced=True):
+    return {"name": name, "day": day, "type": "run", "garmin_sync": synced}
+
+
 def test_duplicate_activity_names_are_ambiguous():
     from paicer.review_data import match_sessions
-    result, = match_sessions(1, [{"name": "Easy Run", "day": 1}],
+    result, = match_sessions(1, [planned("Easy Run", 1)],
                             [MOCK_ACTIVITY, dict(MOCK_ACTIVITY, activityId=2)])
     assert result["status"] == "ambiguous"
     assert result["candidateIds"] == [1234, 2]
@@ -310,11 +296,7 @@ def test_duplicate_activity_names_are_ambiguous():
 
 def test_review_distinguishes_excluded_and_unmatched():
     from paicer.review_data import match_sessions
-    workouts = [
-        {"name": "Rest", "day": 1},
-        {"name": "Easy Run", "day": 2, "skip_garmin": True},
-        {"name": "Tempo", "day": 3, "has_garmin": True},
-    ]
+    workouts = [planned("Rest", 1), planned("Easy Run", 2, False), planned("Tempo", 3)]
     rows = match_sessions(1, workouts, [MOCK_ACTIVITY])
     assert [row["status"] for row in rows] == ["not_synced", "not_synced", "unmatched"]
     assert all(row["activity"] is None for row in rows)
@@ -323,9 +305,30 @@ def test_review_distinguishes_excluded_and_unmatched():
 def test_review_only_counts_syncable_duplicates():
     from paicer.review_data import match_sessions
 
-    run = {"name": "Easy Run", "day": 3, "has_garmin": True}
-    planned = [dict(run, day=1, skip_garmin=True), dict(run, day=2, has_garmin=False), run]
-    rows = match_sessions(1, planned, [MOCK_ACTIVITY])
-    assert [r["status"] for r in rows] == ["not_synced", "not_synced", "matched"]
-    assert rows[2]["activity"] == MOCK_ACTIVITY
-    assert match_sessions(1, planned + [run], [MOCK_ACTIVITY], 3)[0]["status"] == "ambiguous"
+    run = planned("Easy Run", 3)
+    rows = match_sessions(1, [planned("Easy Run", 1, False), run], [MOCK_ACTIVITY])
+    assert [r["status"] for r in rows] == ["not_synced", "matched"]
+    assert rows[1]["activity"] == MOCK_ACTIVITY
+    assert match_sessions(1, [run, run], [MOCK_ACTIVITY], 3)[0]["status"] == "ambiguous"
+
+
+def test_review_reports_sync_state_and_plan_units(config_home, review_plan):
+    from paicer.cli import cli
+    data = yaml.safe_load(review_plan.read_text())
+    data["plan"]["units"] = "imperial"
+    review_plan.write_text(yaml.dump(data))
+    lift = dict(MOCK_ACTIVITY, activityType="strength_training")
+    garmin = _garmin_mock()
+    garmin.client.get_activities_by_date.return_value = [lift]
+    garmin.client.get_activity_exercise_sets.return_value = {"exerciseSets": [
+        {"setType": "ACTIVE", "repetitionCount": 8, "weight": 22687.0,
+         "exercises": [{"category": "SQUAT", "name": "BARBELL_BACK_SQUAT"}]}]}
+    with patch("paicer.integrations.garmin.GarminIntegration", return_value=garmin):
+        result = CliRunner().invoke(cli, ["review", "w1", "--plan", str(review_plan)])
+    output = json.loads(result.stdout)
+    assert [w["garmin_sync"] for w in output["planned"]] == [True, False]
+    ids = ["easy-run", "tempo-5km"]
+    assert [w["id"] for w in output["planned"]] == ids
+    assert [m["id"] for m in output["matches"]] == ids
+    (logged,) = output["activities"][0]["exerciseSets"]
+    assert (logged["weight"], logged["weightUnit"]) == (50.0, "lb")

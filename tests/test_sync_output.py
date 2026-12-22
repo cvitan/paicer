@@ -4,35 +4,16 @@ import pytest
 import yaml
 from unittest.mock import MagicMock, patch
 
-
-def _plan(workouts):
-    return {
-        "plan": {"name": "T", "start_date": "2026-01-05", "overview": "x",
-                 "training_days": [1, 2, 3]},
-        "phases": [{"phase": 1, "name": "P", "description": "d",
-                    "weeks": [{"week": 1, "description": "d",
-                               "workouts": workouts}]}],
-    }
+from tests.plans import m, plan, step, workout
 
 
-RUN = {
-    "day": 3, "type": "run", "name": "Marathon Pace 3x1.5 mi",
-    "description": "d",
-    "garmin": {"steps": [
-        {"stepType": "interval", "endCondition": "distance",
-         "endConditionValue": 5000, "targetType": "heart.rate.zone",
-         "zoneNumber": 2},
-    ]},
-}
-
-LIFT = {
-    "day": 3, "type": "strength", "name": "Upper A 3x8", "description": "d",
-    "garmin": {"steps": [
-        {"stepType": "interval", "endCondition": "reps",
-         "endConditionValue": 8, "targetType": "no.target",
-         "category": "BENCH_PRESS", "exerciseName": "BARBELL_BENCH_PRESS"},
-    ]},
-}
+RUN = workout(
+    day=3, name="Marathon Pace 3x1.5 mi", steps=[step(target={"type": "hr_zone", "zone": 2})]
+)
+LIFT = workout(
+    day=3, name="Upper A 3x8", type="strength",
+    exercises=[{"exercise": "barbell_bench_press", "sets": 3, "reps": 8}],
+)
 
 
 @pytest.fixture
@@ -41,7 +22,7 @@ def run_sync(tmp_path, monkeypatch):
 
     def _go(workouts, scope, no_schedule=False):
         path = tmp_path / "p.yaml"
-        path.write_text(yaml.safe_dump(_plan(workouts)))
+        path.write_text(yaml.safe_dump(plan(*workouts)))
         from paicer.sync import run_sync as rs
         integration = MagicMock()
         integration.build_workout.return_value = {}
@@ -95,7 +76,7 @@ def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate, c
     from paicer.sync import run_sync
 
     path = tmp_path / "plan.yaml"
-    path.write_text(yaml.safe_dump(_plan([RUN, RUN if duplicate else LIFT])))
+    path.write_text(yaml.safe_dump(plan(RUN, dict(RUN, id="again") if duplicate else LIFT)))
     integration = MagicMock()
     if duplicate:
         integration.build_workout.return_value = {}
@@ -121,9 +102,12 @@ def test_offline_preview(tmp_path, monkeypatch, no_schedule):
 
     monkeypatch.setenv("PAICER_HOME", str(tmp_path))
     path = tmp_path / "plan.yaml"
-    path.write_text(yaml.safe_dump(_plan([
-        RUN, dict(LIFT, optional=True), dict(RUN, name="Rest", skip_garmin=True),
-    ])))
+    path.write_text(yaml.safe_dump(plan(
+        RUN,
+        dict(LIFT, optional=True),
+        dict(RUN, id="off", name="Off", delivery={"garmin": {"enabled": False}}),
+        workout(name="Rest"),
+    )))
     args = ["sync", "w1", "--dry-run", "--plan", str(path)]
     if no_schedule:
         args.append("--no-schedule")
@@ -134,7 +118,7 @@ def test_offline_preview(tmp_path, monkeypatch, no_schedule):
     action = "library only" if no_schedule else "schedule for 2026-01-07"
     assert f"Upload W1: {RUN['name']} ({action})" in result.output
     assert f"Upload W1: {LIFT['name']} (library only)" in result.output
-    assert "Skipped: Rest" in result.output
+    assert "Skipped: Off" in result.output and "Skipped: Rest" in result.output
     assert not (tmp_path / "config").exists()
 
 
@@ -145,7 +129,7 @@ def test_replace_by_snapshot_id_only_after_success(tmp_path, failure, monkeypatc
     from paicer.integrations.garmin import GarminIntegration
 
     path = tmp_path / "plan.yaml"
-    path.write_text(yaml.safe_dump(_plan([RUN])))
+    path.write_text(yaml.safe_dump(plan(RUN)))
     integration = GarminIntegration()
     client = integration.client = MagicMock()
     client.get_workouts.side_effect = [[{"workoutId": 11, "workoutName": f"W1: {RUN['name']}"}], []]
@@ -183,3 +167,48 @@ def test_remote_duplicates_across_pages(monkeypatch, tmp_path):
     ]
     with pytest.raises(ValueError, match="IDs: 1, 101"):
         integration.existing_workouts({"1"})
+
+
+def sync_lift(tmp_path, client, settings, load=True):
+    from paicer.config import write_config
+    from paicer.integrations.garmin import GarminIntegration
+    from paicer.sync import run_sync
+
+    # The Paicer setting disagrees with the account and must not matter.
+    write_config({"units": "metric"})
+    exercise = dict(LIFT["exercises"][0], **({"load": m(135, "lb")} if load else {}))
+    path = tmp_path / "plan.yaml"
+    path.write_text(yaml.safe_dump(plan(dict(LIFT, exercises=[exercise]))))
+    integration = GarminIntegration()
+    integration.client = client
+    client.get_workouts.return_value = []
+    client.get_userprofile_settings.side_effect = settings
+    client.upload_workout.return_value = {"workoutId": 12}
+    with patch("paicer.sync._get_integration", return_value=integration), patch.object(integration, "authenticate"):
+        for _ in settings or [None]:
+            run_sync(str(path), "w1")
+    return [
+        call.args[0]["workoutSegments"][0]["workoutSteps"][0]["workoutSteps"][0]["weightValue"]
+        for call in client.upload_workout.call_args_list
+    ]
+
+
+def test_every_sync_reads_the_account_weight_unit(tmp_path, monkeypatch):
+    monkeypatch.setenv("PAICER_HOME", str(tmp_path))
+    settings = [{"measurementSystem": "statute_us"}, {"measurementSystem": "metric"}]
+    assert sync_lift(tmp_path, MagicMock(), settings) == [135, 61.2]
+
+
+def test_unreadable_account_unit_stops_before_upload(tmp_path, monkeypatch):
+    monkeypatch.setenv("PAICER_HOME", str(tmp_path))
+    client = MagicMock()
+    with pytest.raises(SystemExit, match="before upload"):
+        sync_lift(tmp_path, client, [RuntimeError("offline")])
+    client.upload_workout.assert_not_called()
+
+
+def test_sync_without_weights_does_not_need_the_unit(tmp_path, monkeypatch):
+    monkeypatch.setenv("PAICER_HOME", str(tmp_path))
+    client = MagicMock()
+    assert sync_lift(tmp_path, client, [], load=False) == [None]
+    client.get_userprofile_settings.assert_not_called()

@@ -1,6 +1,7 @@
 """The script behind the Claude review workflow."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,9 +13,19 @@ SCRIPT = Path(__file__).parents[1] / ".github/scripts/review_scope.py"
 
 @pytest.fixture
 def repo(tmp_path):
+    # Ignore the developer's own git settings, such as commit signing.
+    env = dict(
+        os.environ,
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_AUTHOR_NAME="t",
+        GIT_AUTHOR_EMAIL="t@example.org",
+        GIT_COMMITTER_NAME="t",
+        GIT_COMMITTER_EMAIL="t@example.org",
+    )
+
     def git(*args):
-        identity = ["-c", "user.name=t", "-c", "user.email=t@example.org"]
-        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True)
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, env=env)
 
     git("init", "-q")
     (tmp_path / "old.py").write_text("removed = 1\n")

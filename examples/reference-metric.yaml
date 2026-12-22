@@ -1,74 +1,53 @@
 # Reference plan — minimal example demonstrating every pattern.
 # NOT a real training plan. Use as a structural reference when creating new plans.
+schema_version: 1
 
-# Reusable swim sessions (YAML anchors must be defined before use)
-swim_sessions:
-  - &swim_drills_garmin
-    steps:
-      - stepType: "warmup"
-        endCondition: "lap.button"
-        targetType: "no.target"
-        description: "200m easy freestyle"
-      - stepType: "rest"
-        endCondition: "lap.button"
-        targetType: "no.target"
-      - stepType: "interval"
-        endCondition: "lap.button"
-        targetType: "no.target"
-        description: "4x50m catch-up drill"
-      - stepType: "rest"
-        endCondition: "lap.button"
-        targetType: "no.target"
-      - numberOfIterations: 4
-        stepType: "repeat"
-        childStepId: 1
-        steps:
-          - stepType: "interval"
-            endCondition: "lap.button"
-            targetType: "no.target"
-            childStepId: 1
-            description: "100m freestyle @ RPE 6"
-          - stepType: "rest"
-            endCondition: "lap.button"
-            targetType: "no.target"
-            childStepId: 1
-      - stepType: "cooldown"
-        endCondition: "lap.button"
-        targetType: "no.target"
-        description: "100m easy"
+# Reusable swim sessions. Top-level x- keys hold YAML anchors, which must be
+# defined before use. manual: true ends a step on a button press.
+x-swim-sessions:
+  - &swim_drills
+    - type: warmup
+      manual: true
+      description: "200m easy freestyle"
+    - type: rest
+      manual: true
+    - type: work
+      manual: true
+      description: "4x50m catch-up drill"
+    - type: rest
+      manual: true
+    - repeat: 4
+      steps:
+        - type: work
+          manual: true
+          description: "100m freestyle @ RPE 6"
+        - type: rest
+          manual: true
+    - type: cooldown
+      manual: true
+      description: "100m easy"
 
 # Reusable track sessions
-track_sessions:
-  - &track_intervals_garmin
-    steps:
-      - stepType: "warmup"
-        endCondition: "distance"
-        endConditionValue: 1000
-        targetType: "no.target"
-        description: "1 km easy jog"
-      - numberOfIterations: 4
-        stepType: "repeat"
-        childStepId: 1
-        steps:
-          - stepType: "interval"
-            endCondition: "distance"
-            endConditionValue: 400
-            targetType: "no.target"
-            childStepId: 1
-            description: "400m fast @ RPE 8-9"
-          - stepType: "recovery"
-            endCondition: "distance"
-            endConditionValue: 200
-            targetType: "no.target"
-            childStepId: 1
-            description: "200m walk/jog recovery"
-      - stepType: "cooldown"
-        endCondition: "distance"
-        endConditionValue: 1000
-        targetType: "no.target"
-        description: "1 km easy jog"
+x-track-sessions:
+  - &track_intervals
+    - type: warmup
+      distance: {value: 1, unit: km}
+      description: "1 km easy jog"
+    - repeat: 4
+      steps:
+        - type: work
+          distance: {value: 400, unit: m}
+          description: "400m fast @ RPE 8-9"
+        - type: recovery
+          distance: {value: 200, unit: m}
+          description: "200m walk/jog recovery"
+    - type: cooldown
+      distance: {value: 1, unit: km}
+      description: "1 km easy jog"
 
 plan:
+  id: reference-plan-sprint-tri
+  units: metric
   name: "Reference Plan (Sprint Tri)"
   start_date: "2026-06-01"
   training_days: [1, 2, 3, 4, 5, 6]  # Mon, Tue, Wed, Thu, Fri, Sat
@@ -83,8 +62,8 @@ plan:
     | Steady bike (HR zone) | W1D3 |
     | Swim session (anchor) | W2D1 |
     | Multisport brick | W2D5 |
-    | Strength (reps + catalog) | W1D6, W2D6 |
-    | Skip Garmin | W1D4 |
+    | Strength (superset, timed) | W1D6, W2D6 |
+    | Optional, not synced | W1D4 |
     | Weekly review | reviews section |
 
 phases:
@@ -98,271 +77,186 @@ phases:
           Introductory week. Easy volume, learn the patterns.
         workouts:
           # Easy run — single step, HR zone target
-          - day: 1
+          - id: w1-easy-5-km
+            day: 1
             type: "run"
             name: "Easy 5 km"
             description: "5 km easy at RPE 4-5. Conversational pace."
-            garmin:
-              steps:
-                - stepType: "interval"
-                  endCondition: "distance"
-                  endConditionValue: 5000  # 5 km
-                  targetType: "heart.rate.zone"
-                  zoneNumber: 2
+            steps:
+              - type: work
+                distance: {value: 5, unit: km}
+                target: {type: hr_zone, zone: 2}
 
           # Tempo run — warmup + repeat group + cooldown, pace targets
-          - day: 2
+          - id: w1-tempo-3x5-min
+            day: 2
             type: "run"
             name: "Tempo 3x5 min"
             description: "7 km with 3x5 min @ tempo pace (RPE 6-7). 2 min easy between."
-            garmin:
-              steps:
-                - stepType: "warmup"
-                  endCondition: "distance"
-                  endConditionValue: 1500
-                  targetType: "heart.rate.zone"
-                  zoneNumber: 2
-                - numberOfIterations: 3
-                  stepType: "repeat"
-                  childStepId: 1
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "time"
-                      endConditionValue: 300
-                      targetType: "pace.zone"
-                      targetValueOne: 295
-                      targetValueTwo: 325
-                      childStepId: 1
-                    - stepType: "recovery"
-                      endCondition: "time"
-                      endConditionValue: 120
-                      targetType: "no.target"
-                      childStepId: 1
-                - stepType: "cooldown"
-                  endCondition: "distance"
-                  endConditionValue: 1500
-                  targetType: "heart.rate.zone"
-                  zoneNumber: 2
+            steps:
+              - type: warmup
+                distance: {value: 1.5, unit: km}
+                target: {type: hr_zone, zone: 2}
+              - repeat: 3
+                steps:
+                  - type: work
+                    duration: {value: 5, unit: min}
+                    target: {type: pace, min: 295, max: 325, unit: sec_per_km}
+                  - type: recovery
+                    duration: {value: 2, unit: min}
+              - type: cooldown
+                distance: {value: 1.5, unit: km}
+                target: {type: hr_zone, zone: 2}
 
           # Bike — steady ride, HR zone target
-          - day: 3
+          - id: w1-steady-15-km
+            day: 3
             type: "bike"
             name: "Steady 15 km"
             description: "15 km steady at RPE 5. HR zone 2."
-            garmin:
-              steps:
-                - stepType: "interval"
-                  endCondition: "distance"
-                  endConditionValue: 15000  # 15 km
-                  targetType: "heart.rate.zone"
-                  zoneNumber: 2
+            steps:
+              - type: work
+                distance: {value: 15, unit: km}
+                target: {type: hr_zone, zone: 2}
 
-          # Optional workout — skip_garmin: no Garmin upload; optional: no calendar date
-          - day: 4
+          # Optional workout — no steps, so nothing syncs. To keep a structured
+          # workout off Garmin, add delivery: {garmin: {enabled: false}}.
+          - id: w1-recovery-jog
+            day: 4
             type: "run"
             name: "Recovery Jog"
             optional: true
-            skip_garmin: true
             description: "20-30 min very easy jog at RPE 3-4. Skip if tired."
 
           # Easy run + strides
-          - day: 5
+          - id: w1-easy-5-km-strides
+            day: 5
             type: "run"
             name: "Easy 5 km + Strides"
             description: "5 km easy + 4x20sec strides with walk recovery."
-            garmin:
-              steps:
-                - stepType: "interval"
-                  endCondition: "distance"
-                  endConditionValue: 5000  # 5 km
-                  targetType: "heart.rate.zone"
-                  zoneNumber: 2
-                - numberOfIterations: 4
-                  stepType: "repeat"
-                  childStepId: 1
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "time"
-                      endConditionValue: 20
-                      targetType: "no.target"
-                      childStepId: 1
-                    - stepType: "recovery"
-                      endCondition: "lap.button"
-                      targetType: "no.target"
-                      childStepId: 1
+            steps:
+              - type: work
+                distance: {value: 5, unit: km}
+                target: {type: hr_zone, zone: 2}
+              - repeat: 4
+                steps:
+                  - type: work
+                    duration: {value: 20, unit: s}
+                  - type: recovery
+                    manual: true
 
-          # Strength — reps end condition + exercise catalog names.
-          # Look up exact strings with: paicer exercises --search <term>
-          - day: 6
+          # Strength — a superset alternates its exercises for each round.
+          # Look up exact ids with: paicer exercises --search <term>
+          # Put warmup guidance in the description. A warmup exercise would become
+          # a phantom set to fill in on the watch.
+          - id: w1-full-body-3x8
+            day: 6
             type: "strength"
             name: "Full Body 3x8"
             description: "Warm up first: 5 min mobility + light cardio. Compound lifts, 3 sets of 8. Leave 2 reps in reserve."
-            garmin:
-              steps:
-                # No warmup step — Garmin's own strength workouts have
-                # none, and one creates a phantom set to fill in on the watch.
-                # Warmup guidance goes in the workout description instead.
-                - numberOfIterations: 3
-                  stepType: "repeat"
-                  childStepId: 1
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "reps"
-                      endConditionValue: 8
-                      targetType: "no.target"
-                      childStepId: 1
-                      category: "SQUAT"
-                      exerciseName: "BARBELL_BACK_SQUAT"
-                      description: "8 reps @ RPE 7"
-                    # Rest steps omit targetType — the builder emits null
-                    - stepType: "rest"
-                      endCondition: "time"
-                      endConditionValue: 90
-                      childStepId: 1
-                    - stepType: "interval"
-                      endCondition: "reps"
-                      endConditionValue: 8
-                      targetType: "no.target"
-                      childStepId: 1
-                      category: "ROW"
-                      exerciseName: "BARBELL_ROW"
-                      description: "8 reps @ RPE 7"
-                    - stepType: "rest"
-                      endCondition: "time"
-                      endConditionValue: 90
-                      childStepId: 1
+            exercises:
+              - superset:
+                  - exercise: barbell_back_squat
+                    reps: 8
+                    rpe: 7
+                    rest: {value: 90, unit: s}
+                  - exercise: barbell_row
+                    reps: 8
+                    rpe: 7
+                    rest: {value: 90, unit: s}
+                sets: 3
 
       - week: 2
         description: |
           Add swim and brick. Small volume increase.
         workouts:
           # Swim — anchor reference
-          - day: 1
+          - id: w2-swim-drills
+            day: 1
             type: "swim"
             name: "Swim Drills"
-            garmin: *swim_drills_garmin
+            steps: *swim_drills
             description: "1 km. Drills and intervals at RPE 5-6."
 
           # Track — anchor reference
-          - day: 2
+          - id: w2-track-4x400m
+            day: 2
             type: "track"
             name: "Track 4x400m"
-            garmin: *track_intervals_garmin
+            steps: *track_intervals
             description: "Track session. 1 km WU, 4x400m @ RPE 8-9, 1 km CD."
 
           # Bike with intervals
-          - day: 3
+          - id: w2-bike-intervals
+            day: 3
             type: "bike"
             name: "Bike Intervals"
             description: "20 km with 4x3 min @ power zone 4. 2 min recovery between."
-            garmin:
-              steps:
-                - stepType: "warmup"
-                  endCondition: "distance"
-                  endConditionValue: 5000  # 5 km
-                  targetType: "no.target"
-                  description: "5 km @ Z2 (RPE 5)"
-                - numberOfIterations: 4
-                  stepType: "repeat"
-                  childStepId: 1
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "time"
-                      endConditionValue: 180
-                      targetType: "no.target"
-                      description: "3 min @ Z4 (RPE 8)"
-                      childStepId: 1
-                    - stepType: "recovery"
-                      endCondition: "time"
-                      endConditionValue: 120
-                      targetType: "no.target"
-                      childStepId: 1
-                - stepType: "cooldown"
-                  endCondition: "distance"
-                  endConditionValue: 5000  # 5 km
-                  targetType: "no.target"
-                  description: "5 km @ Z2 (RPE 5)"
+            steps:
+              - type: warmup
+                distance: {value: 5, unit: km}
+                description: "5 km @ Z2 (RPE 5)"
+              - repeat: 4
+                steps:
+                  - type: work
+                    duration: {value: 3, unit: min}
+                    description: "3 min @ Z4 (RPE 8)"
+                  - type: recovery
+                    duration: {value: 2, unit: min}
+              - type: cooldown
+                distance: {value: 5, unit: km}
+                description: "5 km @ Z2 (RPE 5)"
 
           # Easy run
-          - day: 4
+          - id: w2-easy-6-km
+            day: 4
             type: "run"
             name: "Easy 6 km"
             description: "6 km easy at RPE 4-5."
-            garmin:
-              steps:
-                - stepType: "interval"
-                  endCondition: "distance"
-                  endConditionValue: 6000  # 6 km
-                  targetType: "heart.rate.zone"
-                  zoneNumber: 2
+            steps:
+              - type: work
+                distance: {value: 6, unit: km}
+                target: {type: hr_zone, zone: 2}
 
           # Multisport brick — bike + run legs
-          - day: 5
+          - id: w2-brick-10-km-bike-3-km-run
+            day: 5
             type: "multisport"
             name: "Brick 10 km Bike + 3 km Run"
             description: "10 km bike @ RPE 5-6 → 3 km run @ RPE 6. Focus on smooth transition."
-            garmin:
-              legs:
-                - sport: "bike"
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "distance"
-                      endConditionValue: 10000  # 10 km
-                      targetType: "heart.rate.zone"
-                      zoneNumber: 2
-                - sport: "run"
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "distance"
-                      endConditionValue: 3000  # 3 km
-                      targetType: "heart.rate.zone"
-                      zoneNumber: 2
+            legs:
+              - sport: bike
+                steps:
+                  - type: work
+                    distance: {value: 10, unit: km}
+                    target: {type: hr_zone, zone: 2}
+              - sport: run
+                steps:
+                  - type: work
+                    distance: {value: 3, unit: km}
+                    target: {type: hr_zone, zone: 2}
 
           # Strength — time-based exercise (plank) alongside rep-based work
-          - day: 6
+          - id: w2-upper-core
+            day: 6
             type: "strength"
             name: "Upper + Core"
             description: "Warm up first: 5 min mobility + light cardio. Push/pull pairing plus core. 3 sets, RPE 7."
-            garmin:
-              steps:
-                # No warmup step — Garmin's own strength workouts have
-                # none, and one creates a phantom set to fill in on the watch.
-                # Warmup guidance goes in the workout description instead.
-                - numberOfIterations: 3
-                  stepType: "repeat"
-                  childStepId: 1
-                  steps:
-                    - stepType: "interval"
-                      endCondition: "reps"
-                      endConditionValue: 8
-                      targetType: "no.target"
-                      childStepId: 1
-                      category: "BENCH_PRESS"
-                      exerciseName: "BARBELL_BENCH_PRESS"
-                      description: "8 reps @ RPE 7"
-                    - stepType: "rest"
-                      endCondition: "time"
-                      endConditionValue: 90
-                      childStepId: 1
-                    - stepType: "interval"
-                      endCondition: "reps"
-                      endConditionValue: 8
-                      targetType: "no.target"
-                      childStepId: 1
-                      category: "SHOULDER_PRESS"
-                      exerciseName: "BARBELL_SHOULDER_PRESS"
-                      description: "8 reps @ RPE 7"
-                    - stepType: "rest"
-                      endCondition: "time"
-                      endConditionValue: 90
-                      childStepId: 1
-                # Time-based exercise — endCondition is time, not reps
-                - stepType: "interval"
-                  endCondition: "time"
-                  endConditionValue: 45
-                  targetType: "no.target"
-                  category: "PLANK"
-                  exerciseName: "PLANK"
+            exercises:
+              - superset:
+                  - exercise: barbell_bench_press
+                    reps: 8
+                    rpe: 7
+                    rest: {value: 90, unit: s}
+                  - exercise: barbell_shoulder_press
+                    reps: 8
+                    rpe: 7
+                    rest: {value: 90, unit: s}
+                sets: 3
+              # Timed exercise: duration instead of reps
+              - exercise: plank
+                sets: 1
+                duration: {value: 45, unit: s}
 
 # Weekly reviews — added by /review after comparing Garmin data to plan
 reviews:

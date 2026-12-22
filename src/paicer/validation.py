@@ -1,21 +1,43 @@
-"""Offline plan diagnostics. Paths use zero-based YAML array indexes."""
+"""Offline plan diagnostics. Paths use zero-based YAML array indexes.
 
-from datetime import datetime
+`data/plan-v1.schema.json` defines the format and is shared with other
+consumers. This module turns its errors into short messages and adds the
+rules JSON Schema cannot express.
+"""
+
+import json
+from datetime import date
+from functools import lru_cache
 from math import isfinite
+from pathlib import Path
 
+import jsonschema
 import yaml
 
-from .exercises import validate as validate_exercise
-from .integrations.garmin import CONDITION_TYPES, STEP_TYPES, TARGET_TYPES
-from .plan_utils import SPORT_LABELS, load_plan
+from .exercises import unknown_exercise
+from .plan_utils import iter_exercises, load_plan, syncs_to_garmin
 
-
-def _positive(value):
-    return type(value) is int and value > 0
-
-
-def _text(value):
-    return isinstance(value, str) and bool(value.strip())
+SCHEMA_PATH = Path(__file__).parent / "data" / "plan-v1.schema.json"
+OLD_FORMAT = (
+    "This plan uses the format from Paicer 0.3 and earlier. Convert it with "
+    "scripts/migrate_plan.py from the Paicer repository."
+)
+# No athlete covers a kilometre in a minute, so less means minutes were used.
+MIN_PACE_SECONDS = 60
+PACE_EXAMPLES = {
+    "sec_per_km": "5:10 per km is 310, not 5.1.",
+    "sec_per_mi": "8:00 per mile is 480, not 8.",
+}
+CODES = {
+    "additionalProperties": "unknown_field",
+    "required": "missing_field",
+    "type": "invalid_type",
+    "enum": "invalid_enum",
+    "const": "invalid_enum",
+    "format": "invalid_date",
+}
+# Fields whose schema describes the fix better than the raw error does.
+DESCRIBED = {"oneOf", "not", "enum", "const", "pattern", "format"}
 
 
 def validate_file(path):
@@ -28,9 +50,9 @@ def load_checked_plan(path):
     try:
         data = load_plan(path)
     except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
-        return None, [{"code": "invalid_yaml", "path": "$", "message": str(exc)}]
+        return None, [_error("invalid_yaml", "$", str(exc))]
     except OSError as exc:
-        return None, [{"code": "read_error", "path": "$", "message": str(exc)}]
+        return None, [_error("read_error", "$", str(exc))]
     return data, validate_plan(data)
 
 
@@ -46,277 +68,197 @@ def require_plan(path):
     return data
 
 
-def finite(value):
-    return type(value) is int or (type(value) is float and isfinite(value))
-
-
-class _Checks:
-    def __init__(self):
-        self.errors = []
-        self.last_number = {"phase": 0, "week": 0}
-
-    def error(self, code, path, message):
-        self.errors.append({"code": code, "path": path, "message": message})
-
-    def fields(self, obj, path, *keys):
-        for key in keys:
-            if not _text(obj.get(key)):
-                self.error("invalid_text", f"{path}.{key}", "Expected non-empty text.")
-
-    def items(self, obj, key, path, *, include_invalid=False):
-        values = obj.get(key)
-        if not isinstance(values, list) or not values:
-            self.error("invalid_list", f"{path}.{key}", "Expected a non-empty list.")
-            return
-        for index, value in enumerate(values):
-            location = f"{path}.{key}[{index}]"
-            if isinstance(value, dict):
-                yield value, location
-            else:
-                self.error("invalid_object", location, "Expected a mapping.")
-                if include_invalid:
-                    yield None, location
-
-    def numbered(self, obj, field, path):
-        for item, loc in self.items(obj, field + "s", path, include_invalid=True):
-            expected = self.last_number[field] + 1
-            self.last_number[field] = expected
-            if item is None:
-                continue
-            actual = item.get(field)
-            if not _positive(actual) or actual != expected:
-                self.error(
-                    f"invalid_{field}",
-                    f"{loc}.{field}",
-                    f"Expected {field} {expected}.",
-                )
-            if _positive(actual) and actual >= expected:
-                self.last_number[field] = actual
-            yield item, loc
-
-    def number(self, obj, path, key):
-        value = obj.get(key)
-        if not (
-            _positive(value) or (type(value) is float and isfinite(value) and value > 0)
-        ):
-            self.error(
-                "invalid_number", f"{path}.{key}", "Expected a positive finite number."
-            )
-
-    def strategy(self, strategy, path):
-        if strategy is None:
-            return
-        if not isinstance(strategy, dict):
-            self.error("invalid_object", path, "Expected a race strategy mapping.")
-            return
-        self.fields(strategy, path, "one_liner")
-        self.number(strategy, path, "hr_cap")
-        self.number(strategy, path, "cap_release_km")
-        if "notes" in strategy and not isinstance(strategy["notes"], str):
-            self.error("invalid_text", path + ".notes", "Expected text.")
-
-    def days(self, obj, path, default):
-        days = obj.get("training_days", default)
-        if (
-            not isinstance(days, list)
-            or not days
-            or not all(_positive(day) and day <= 7 for day in days)
-            or len(set(days)) != len(days)
-        ):
-            self.error(
-                "invalid_training_days",
-                path + ".training_days",
-                "Use distinct weekdays from 1 to 7.",
-            )
-            return default
-        return days
-
-    def target(self, step, loc):
-        target = self.enum(step, loc, "targetType", TARGET_TYPES, "workoutTargetTypeId")
-        if target is None:
-            return
-        hr = target == TARGET_TYPES["heart.rate.zone"]
-        if hr:
-            zone = step.get("zoneNumber")
-            if not _positive(zone) or zone > 5:
-                self.error(
-                    "invalid_zone",
-                    loc + ".zoneNumber",
-                    "Use a heart rate zone from 1 to 5.",
-                )
-        elif step.get("zoneNumber") is not None:
-            self.error(
-                "invalid_zone",
-                loc + ".zoneNumber",
-                "Only heart rate targets use zoneNumber.",
-            )
-        for key in ("targetValueOne", "targetValueTwo"):
-            value = step.get(key)
-            if hr or target == TARGET_TYPES["no.target"]:
-                if value is not None:
-                    self.error(
-                        "invalid_target",
-                        f"{loc}.{key}",
-                        "Omit range values for this target.",
-                    )
-            elif target == TARGET_TYPES["grade"]:
-                if not finite(value):
-                    self.error(
-                        "invalid_target", f"{loc}.{key}", "Expected a finite grade."
-                    )
-            else:
-                self.number(step, loc, key)
-
-    def steps(self, obj, path, sport, ancestors=()):
-        if id(obj) in ancestors or len(ancestors) >= 64:
-            self.error(
-                "invalid_repeat", path, "Recursive or excessively nested repeat."
-            )
-            return
-        for step, loc in self.items(obj, "steps", path):
-            if "description" in step and not isinstance(step["description"], str):
-                self.error(
-                    "invalid_text",
-                    loc + ".description",
-                    "Quote the step description as text.",
-                )
-            weight = step.get("weightValue")
-            if weight is not None and (not finite(weight) or weight < 0):
-                self.error(
-                    "invalid_number",
-                    loc + ".weightValue",
-                    "Expected a non-negative weight.",
-                )
-            kind = step.get("stepType")
-            self.enum(step, loc, "stepType", STEP_TYPES, "stepTypeId")
-            kind_id = kind.get("stepTypeId") if isinstance(kind, dict) else kind
-            repeat = kind_id in ("repeat", STEP_TYPES["repeat"])
-            if repeat or "numberOfIterations" in step or "steps" in step:
-                if not repeat:
-                    self.error(
-                        "invalid_repeat",
-                        loc + ".stepType",
-                        "Use repeat for a group of steps.",
-                    )
-                if not _positive(step.get("numberOfIterations")):
-                    self.error(
-                        "invalid_repeat",
-                        loc + ".numberOfIterations",
-                        "Expected a positive repetition count.",
-                    )
-                self.steps(step, loc, sport, (*ancestors, id(obj)))
-                continue
-            condition = self.enum(
-                step, loc, "endCondition", CONDITION_TYPES, "conditionTypeId"
-            )
-            if condition is not None and condition != CONDITION_TYPES["lap.button"]:
-                self.number(step, loc, "endConditionValue")
-            if sport == "swim" or (sport == "strength" and kind == "rest"):
-                continue
-            self.target(step, loc)
-            if sport == "strength":
-                category, name = step.get("category"), step.get("exerciseName")
-                problem = (
-                    validate_exercise(category, name)
-                    if _text(category) and _text(name)
-                    else "Provide category and exerciseName."
-                )
-                if problem:
-                    self.error("invalid_exercise", loc, problem)
-
-    def enum(self, obj, path, key, options, id_key):
-        value = obj.get(key)
-        if isinstance(value, dict):
-            value = value.get(id_key)
-        elif _text(value) and value in options:
-            return options[value]
-        if _positive(value) and value in options.values():
-            return value
-        self.error(
-            "invalid_enum",
-            f"{path}.{key}",
-            f"Expected one of {', '.join(options)} or its Garmin ID.",
-        )
-
-    def workouts(self, week, path, days):
-        names = set()
-        for workout, loc in self.items(week, "workouts", path):
-            self.fields(workout, loc, "name", "description")
-            self.strategy(workout.get("race_strategy"), loc + ".race_strategy")
-            day = workout.get("day")
-            if not _positive(day) or (day > len(days) and not workout.get("optional")):
-                self.error(
-                    "invalid_day",
-                    loc + ".day",
-                    f"Expected a training slot from 1 to {len(days)}.",
-                )
-            for flag in ("optional", "skip_garmin"):
-                if flag in workout and type(workout[flag]) is not bool:
-                    self.error(
-                        "invalid_flag", f"{loc}.{flag}", "Expected true or false."
-                    )
-            sport = workout.get("type", "run")
-            if not _text(sport) or sport not in SPORT_LABELS:
-                self.error("invalid_sport", loc + ".type", "Unknown workout type.")
-            if (
-                sport == "race"
-                and "garmin" in workout
-                and not workout.get("skip_garmin")
-            ):
-                self.error(
-                    "invalid_sport",
-                    loc + ".type",
-                    "Use skip_garmin for race placeholders.",
-                )
-            if "garmin" not in workout:
-                continue
-            name = workout.get("name")
-            if _text(name) and not workout.get("skip_garmin"):
-                if name in names:
-                    self.error(
-                        "duplicate_name",
-                        loc + ".name",
-                        "Duplicate Garmin workout name in this week.",
-                    )
-                names.add(name)
-            garmin = workout["garmin"]
-            if not isinstance(garmin, dict):
-                self.error("invalid_object", loc + ".garmin", "Expected a mapping.")
-            elif sport == "multisport":
-                for leg, leg_path in self.items(garmin, "legs", loc + ".garmin"):
-                    if leg.get("sport") not in (
-                        "run",
-                        "track",
-                        "bike",
-                        "swim",
-                        "strength",
-                    ):
-                        self.error(
-                            "invalid_sport", leg_path + ".sport", "Unknown leg sport."
-                        )
-                    self.steps(leg, leg_path, leg.get("sport"))
-            else:
-                self.steps(garmin, loc + ".garmin", sport)
-
-
 def validate_plan(data):
-    checks = _Checks()
-    if not isinstance(data, dict) or not isinstance(data.get("plan"), dict):
-        checks.error("invalid_object", "$.plan", "Expected a plan mapping.")
-        return checks.errors
-    plan = data["plan"]
-    checks.fields(plan, "$.plan", "name", "overview")
+    """Return a list of {code, path, message}. Empty means valid."""
+    if isinstance(data, dict) and isinstance(data.get("plan"), dict):
+        if "schema_version" not in data:
+            if _looks_old(data):
+                return [_error("old_format", "$", OLD_FORMAT)]
     try:
-        datetime.strptime(plan.get("start_date"), "%Y-%m-%d")
-    except (TypeError, ValueError):
-        checks.error(
-            "invalid_date", "$.plan.start_date", 'Use a quoted date like "2026-01-05".'
-        )
-    days = checks.days(plan, "$.plan", list(range(1, 8)))
-    for phase, path in checks.numbered(data, "phase", "$"):
-        checks.fields(phase, path, "name", "description")
-        phase_days = checks.days(phase, path, days)
-        for week, loc in checks.numbered(phase, "week", path):
-            checks.fields(week, loc, "description")
-            checks.workouts(week, loc, phase_days)
-    return checks.errors
+        problem = _structure_error(data)
+        if problem:
+            return [problem]
+        return _schema_errors(data) or list(_plan_errors(data))
+    except RecursionError:
+        return [_error("too_deep", "$", "The plan is nested too deeply.")]
+
+
+def _looks_old(data):
+    """Tell a 0.3 plan from a new one that only forgot its version."""
+
+    def rows(parent, key):
+        values = parent.get(key)
+        values = values if isinstance(values, list) else []
+        return [value for value in values if isinstance(value, dict)]
+
+    workouts = [
+        workout
+        for phase in rows(data, "phases")
+        for week in rows(phase, "weeks")
+        for workout in rows(week, "workouts")
+    ]
+    if any("garmin" in w or "skip_garmin" in w for w in workouts):
+        return True
+    # 0.3 had no ids at all.
+    return "id" not in data["plan"] and not any("id" in w for w in workouts)
+
+
+def _error(code, path, message):
+    return {"code": code, "path": path, "message": message}
+
+
+def _structure_error(data):
+    """Find YAML shapes that JSON cannot represent."""
+    done = set()
+
+    def walk(node, path, parents):
+        if not isinstance(node, (dict, list)) or id(node) in done:
+            return None
+        if id(node) in parents:
+            return _error("recursive_alias", path, "This YAML alias contains itself.")
+        parents = parents | {id(node)}
+        if isinstance(node, dict):
+            for key in node:
+                if not isinstance(key, str):
+                    return _error("invalid_key", path, f"Quote the key {key!r}.")
+        rows = node.items() if isinstance(node, dict) else enumerate(node)
+        for key, value in rows:
+            found = walk(value, path + _part(key), parents)
+            if found:
+                return found
+        done.add(id(node))
+        return None
+
+    return walk(data, "$", frozenset())
+
+
+def _part(key):
+    return f"[{key}]" if isinstance(key, int) else f".{key}"
+
+
+@lru_cache(maxsize=1)
+def _validator():
+    base = jsonschema.Draft202012Validator
+    # JSON Schema counts 1.0 as an integer and YAML allows .inf and .nan.
+    types = base.TYPE_CHECKER.redefine_many(
+        {
+            "integer": lambda _, value: type(value) is int,
+            "number": lambda _, value: (
+                type(value) is int or (type(value) is float and isfinite(value))
+            ),
+        }
+    )
+    return jsonschema.validators.extend(base, type_checker=types)(
+        json.loads(SCHEMA_PATH.read_text(encoding="utf-8")),
+        format_checker=base.FORMAT_CHECKER,
+    )
+
+
+def _schema_errors(data):
+    errors = []
+    for error in _validator().iter_errors(data):
+        message = error.message
+        if len(message) > 300:
+            # The default text repeats the whole value.
+            message = f"Invalid value ({error.validator})."
+        if error.validator == "required" and "'schema_version'" in message:
+            message = "Add schema_version: 1 at the top."
+        elif error.validator == "pattern" and error.absolute_path[-1] == "exercise":
+            # Usually a Garmin name. The catalog can suggest the right id.
+            message = unknown_exercise(error.instance)
+        elif error.validator in DESCRIBED and "description" in error.schema:
+            message = error.schema["description"]
+        elif error.validator == "type" and isinstance(error.instance, date):
+            message = 'YAML read this as a date. Use quoted text like "2026-01-05".'
+        elif error.validator == "type":
+            kind = {"object": "a mapping (object)", "array": "a list"}.get(
+                error.validator_value, f"type {error.validator_value!r}"
+            )
+            message = f"Expected {kind}, got {str(error.instance)[:60]!r}."
+        elif error.validator == "minItems":
+            message = f"Expected at least {error.validator_value} item(s)."
+        path = "$" + "".join(_part(key) for key in error.absolute_path)
+        code = CODES.get(error.validator, "invalid_value")
+        if error.validator == "pattern" and path.endswith(".exercise"):
+            code = "invalid_exercise"
+        errors.append(_error(code, path, message))
+    return errors
+
+
+def _plan_errors(data):
+    """Check numbering, training slots, ids, ranges and exercise names."""
+    expected_phase = expected_week = 1
+    ids = set()
+    for p, phase in enumerate(data["phases"]):
+        path = f"$.phases[{p}]"
+        if phase["phase"] != expected_phase:
+            yield _error(
+                "invalid_phase", f"{path}.phase", f"Expected phase {expected_phase}."
+            )
+        expected_phase = max(expected_phase, phase["phase"]) + 1
+        slots = len(phase.get("training_days", data["plan"]["training_days"]))
+        for w, week in enumerate(phase["weeks"]):
+            loc = f"{path}.weeks[{w}]"
+            if week["week"] != expected_week:
+                yield _error(
+                    "invalid_week", f"{loc}.week", f"Expected week {expected_week}."
+                )
+            expected_week = max(expected_week, week["week"]) + 1
+            yield from _workout_errors(week, loc, slots, ids)
+
+
+def _workout_errors(week, path, slots, ids):
+    names = set()
+    for index, workout in enumerate(week["workouts"]):
+        loc = f"{path}.workouts[{index}]"
+        if workout["id"] in ids:
+            yield _error(
+                "duplicate_id",
+                f"{loc}.id",
+                f"Another workout already uses {workout['id']!r}. Ids are unique across the plan.",
+            )
+        ids.add(workout["id"])
+        if workout["day"] > slots and not workout.get("optional"):
+            yield _error(
+                "invalid_day",
+                f"{loc}.day",
+                f"Expected a training slot from 1 to {slots}.",
+            )
+        if syncs_to_garmin(workout):
+            if workout["name"] in names:
+                yield _error(
+                    "duplicate_name",
+                    f"{loc}.name",
+                    "Duplicate Garmin workout name in this week.",
+                )
+            names.add(workout["name"])
+        yield from _range_errors(workout, loc)
+        for exercise, part in iter_exercises(workout):
+            problem = unknown_exercise(exercise["exercise"])
+            if problem:
+                yield _error("invalid_exercise", f"{loc}.{part}.exercise", problem)
+
+
+def _range_errors(node, path):
+    """A min above its max is always a mistake, wherever it appears."""
+    if isinstance(node, dict):
+        if "min" in node and "max" in node and node["min"] > node["max"]:
+            hint = (
+                " A faster pace is the smaller number."
+                if node.get("type") == "pace"
+                else ""
+            )
+            yield _error("invalid_range", path, f"min is greater than max.{hint}")
+        if node.get("type") == "pace" and node["min"] < MIN_PACE_SECONDS:
+            yield _error(
+                "invalid_range",
+                path,
+                f"Write pace in seconds. {PACE_EXAMPLES[node['unit']]}",
+            )
+        rows = node.items()
+    elif isinstance(node, list):
+        rows = enumerate(node)
+    else:
+        return
+    for key, value in rows:
+        yield from _range_errors(value, path + _part(key))

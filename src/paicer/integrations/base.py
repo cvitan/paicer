@@ -8,6 +8,10 @@ class WorkoutIntegration:
         """Authenticate with the service."""
         raise NotImplementedError
 
+    def read_account_units(self):
+        """Load the units the athlete's account displays weights in."""
+        raise NotImplementedError
+
     def upload_workout(self, workout_data: dict) -> str:
         """Upload a workout.
 

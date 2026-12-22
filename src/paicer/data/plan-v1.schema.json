@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paicer plan v1",
+  "description": "A provider-independent training plan. Top-level x- keys hold YAML anchors and private notes. Consumers ignore them.",
+  "type": "object",
+  "patternProperties": {"^x-": true},
+  "additionalProperties": false,
+  "required": ["schema_version", "plan", "phases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "plan": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "start_date", "training_days", "units", "overview"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"$ref": "#/$defs/text"},
+        "start_date": {"$ref": "#/$defs/date"},
+        "training_days": {"$ref": "#/$defs/days"},
+        "units": {"enum": ["metric", "imperial"]},
+        "overview": {"$ref": "#/$defs/text"}
+      }
+    },
+    "phases": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/phase"}},
+    "reviews": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["week", "date", "notes"],
+      "properties": {
+        "week": {"$ref": "#/$defs/count"},
+        "date": {"$ref": "#/$defs/date"},
+        "notes": {"$ref": "#/$defs/text"},
+        "adjustments": {"type": "array", "items": {"$ref": "#/$defs/text"}}
+      }
+    }}
+  },
+  "$defs": {
+    "id": {
+      "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "description": "Use lowercase letters, digits, hyphens and underscores. An id never changes, even when the workout moves."
+    },
+    "date": {
+      "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "Use a quoted date like \"2026-01-05\"."
+    },
+    "text": {"type": "string", "pattern": "\\S", "description": "Expected non-empty text."},
+    "count": {"type": "integer", "minimum": 1},
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "rpe": {
+      "if": {"type": "object"},
+      "then": {
+        "additionalProperties": false, "required": ["min", "max"],
+        "properties": {
+          "min": {"type": "number", "minimum": 1, "maximum": 10},
+          "max": {"type": "number", "minimum": 1, "maximum": 10}
+        }
+      },
+      "else": {"type": "number", "minimum": 1, "maximum": 10}
+    },
+    "days": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1, "maximum": 7}
+    },
+    "phase": {
+      "type": "object", "additionalProperties": false,
+      "required": ["phase", "name", "description", "weeks"],
+      "properties": {
+        "phase": {"$ref": "#/$defs/count"},
+        "name": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "training_days": {"$ref": "#/$defs/days"},
+        "weeks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/week"}}
+      }
+    },
+    "week": {
+      "type": "object", "additionalProperties": false,
+      "required": ["week", "description", "workouts"],
+      "properties": {
+        "week": {"$ref": "#/$defs/count"},
+        "description": {"$ref": "#/$defs/text"},
+        "workouts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/workout"}}
+      }
+    },
+    "workout": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "day", "name", "description", "type"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "day": {"$ref": "#/$defs/count"},
+        "name": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "optional": {"type": "boolean"},
+        "type": {"enum": ["run", "bike", "swim", "track", "strength", "multisport", "race"]},
+        "steps": {"$ref": "#/$defs/steps"},
+        "exercises": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/exercise_block"}},
+        "legs": {"type": "array", "minItems": 2, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["sport", "steps"],
+          "properties": {
+            "sport": {"enum": ["run", "bike", "track", "swim"]},
+            "steps": {"$ref": "#/$defs/steps"}
+          }
+        }},
+        "race_strategy": {
+          "type": "object", "additionalProperties": false,
+          "required": ["hr_cap", "cap_release", "one_liner"],
+          "properties": {
+            "hr_cap": {"$ref": "#/$defs/positive"},
+            "cap_release": {"$ref": "#/$defs/distance"},
+            "one_liner": {"$ref": "#/$defs/text"},
+            "notes": {"type": "string"},
+            "target_time": {"type": "string"},
+            "target_pace": {"type": "string"}
+          }
+        },
+        "delivery": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"garmin": {
+            "type": "object", "additionalProperties": false,
+            "required": ["enabled"], "properties": {"enabled": {"type": "boolean"}}
+          }}
+        }
+      },
+      "dependentSchemas": {
+        "steps": {"properties": {"type": {
+          "enum": ["run", "bike", "swim", "track"],
+          "description": "Only run, bike, swim and track workouts have steps. Use exercises for strength and legs for multisport."
+        }}},
+        "exercises": {"properties": {"type": {
+          "const": "strength", "description": "Only strength workouts have exercises."
+        }}},
+        "legs": {"properties": {"type": {
+          "const": "multisport", "description": "Only multisport workouts have legs."
+        }}}
+      }
+    },
+    "duration": {
+      "type": "object", "additionalProperties": false, "required": ["value", "unit"],
+      "properties": {"value": {"$ref": "#/$defs/positive"}, "unit": {"enum": ["s", "min", "h"]}}
+    },
+    "distance": {
+      "type": "object", "additionalProperties": false, "required": ["value", "unit"],
+      "properties": {"value": {"$ref": "#/$defs/positive"}, "unit": {"enum": ["m", "km", "mi", "yd"]}}
+    },
+    "target": {
+      "type": "object", "additionalProperties": false, "required": ["type"],
+      "properties": {
+        "type": {"enum": ["hr_zone", "pace", "power", "speed", "cadence"]},
+        "zone": {"type": "integer", "minimum": 1, "maximum": 5},
+        "min": {"$ref": "#/$defs/positive"},
+        "max": {"$ref": "#/$defs/positive"},
+        "unit": {"type": "string"}
+      },
+      "if": {"properties": {"type": {"const": "hr_zone"}}},
+      "then": {
+        "required": ["zone"],
+        "properties": {
+          "min": {"not": {}, "description": "An hr_zone target takes only a zone."},
+          "max": {"not": {}, "description": "An hr_zone target takes only a zone."},
+          "unit": {"not": {}, "description": "An hr_zone target takes only a zone."}
+        }
+      },
+      "else": {
+        "required": ["min", "max", "unit"],
+        "properties": {
+          "zone": {"not": {}, "description": "Only hr_zone targets take a zone."}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "pace"}}},
+          "then": {"properties": {"unit": {"enum": ["sec_per_km", "sec_per_mi"]}}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "power"}}},
+          "then": {"properties": {"unit": {"enum": ["W"]}}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "speed"}}},
+          "then": {"properties": {"unit": {"enum": ["m_per_s", "km_per_h", "mi_per_h"]}}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "cadence"}}},
+          "then": {"properties": {"unit": {"enum": ["rpm"]}}}
+        }
+      ]
+    },
+    "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}},
+    "step": {
+      "type": "object",
+      "if": {"required": ["repeat"]},
+      "then": {
+        "additionalProperties": false, "required": ["repeat", "steps"],
+        "properties": {"repeat": {"$ref": "#/$defs/count"}, "steps": {"$ref": "#/$defs/steps"}}
+      },
+      "else": {
+        "description": "A step ends on exactly one of duration, distance or manual: true (the athlete presses a button).",
+        "additionalProperties": false, "required": ["type"],
+        "properties": {
+          "type": {"enum": ["warmup", "work", "recovery", "rest", "cooldown"]},
+          "duration": {"$ref": "#/$defs/duration"},
+          "distance": {"$ref": "#/$defs/distance"},
+          "manual": {"const": true},
+          "description": {"$ref": "#/$defs/text"},
+          "target": {"$ref": "#/$defs/target"},
+          "rpe": {"$ref": "#/$defs/rpe"}
+        },
+        "oneOf": [{"required": ["duration"]}, {"required": ["distance"]}, {"required": ["manual"]}]
+      }
+    },
+    "exercise_id": {
+      "type": "string", "pattern": "^[a-z0-9][a-z0-9_]*$",
+      "description": "Use an exact exercise id from the Paicer catalog, such as barbell_back_squat."
+    },
+    "exercise_block": {
+      "type": "object",
+      "if": {"required": ["superset"]},
+      "then": {
+        "additionalProperties": false, "required": ["sets", "superset"],
+        "properties": {
+          "sets": {"$ref": "#/$defs/count"},
+          "superset": {"type": "array", "minItems": 2, "items": {
+            "$ref": "#/$defs/exercise",
+            "properties": {"sets": {"not": {}, "description": "Set the number of rounds on the superset, not on its exercises."}}
+          }}
+        }
+      },
+      "else": {"required": ["sets"], "$ref": "#/$defs/exercise"}
+    },
+    "exercise": {
+      "description": "An exercise ends on exactly one of reps, duration, distance or manual: true (the athlete presses a button).",
+      "type": "object", "additionalProperties": false, "required": ["exercise"],
+      "properties": {
+        "exercise": {"$ref": "#/$defs/exercise_id"},
+        "sets": {"$ref": "#/$defs/count"},
+        "reps": {"$ref": "#/$defs/count"},
+        "duration": {"$ref": "#/$defs/duration"},
+        "distance": {"$ref": "#/$defs/distance"},
+        "manual": {"const": true},
+        "rest": {
+          "if": {"required": ["manual"]},
+          "then": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"manual": {"const": true}}
+          },
+          "else": {"$ref": "#/$defs/duration"}
+        },
+        "load": {
+          "type": "object", "additionalProperties": false, "required": ["value", "unit"],
+          "properties": {"value": {"$ref": "#/$defs/positive"}, "unit": {"enum": ["kg", "lb"]}}
+        },
+        "rpe": {"$ref": "#/$defs/rpe"},
+        "description": {"$ref": "#/$defs/text"}
+      },
+      "oneOf": [{"required": ["reps"]}, {"required": ["duration"]}, {"required": ["distance"]}, {"required": ["manual"]}]
+    }
+  }
+}

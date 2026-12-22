@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 (2026-12-22)
+
+Your training plan is now independent of Garmin. Plans describe workouts in Paicer's own terms, and Garmin is one place to send them.
+
+### What's new
+
+- **A readable workout format.** Steps, targets, sets and supersets in plain terms, with no Garmin codes.
+- **Explicit units.** Write miles, kilometers, yards, pounds or kilograms, and mix them. Paicer converts when it syncs.
+- **Stable workout ids.** A workout keeps its identity when it moves to another day.
+- **A published format.** Other apps can read plans using the included JSON Schema.
+- **Paicer's own exercise catalog.** Plans use ids such as `barbell_back_squat`, mapped to Garmin separately.
+
+### Fixed
+
+- **Pace targets on Garmin.** Plans with pace in seconds per kilometer, including the reference examples, sent Garmin a target it reads as meters per second. Paicer now sends the right value. Sync upcoming paced workouts again.
+- **Distances in your own unit.** A 1 mile warmup now shows as 1 mi in Garmin Connect, not 1.61 km.
+- **Weights in the right unit.** Sync checks which unit your Garmin account uses and converts prescribed weights to it.
+
+### Upgrading from 0.3
+
+1. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it.
+2. [Convert your plan](https://github.com/cvitan/paicer#convert-an-older-plan). Plans in the old format no longer load. The script in the repository writes a new file and keeps the original.
+3. Update the Codex or Claude Code plugin so its skills write the new format.
+
 ## 0.3.0 (2026-12-22)
 
 Paicer now works with both Codex and Claude Code. Create a training plan around your schedule, review how the week went, and decide what to change before anything is saved.

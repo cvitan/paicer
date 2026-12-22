@@ -11,13 +11,16 @@ src/paicer/
   sync.py               — YAML → Garmin workouts with filtering
   review_data.py        — Garmin activity data for weekly review
   plan_utils.py         — Dates, YAML loading, validation, sport maps, step lines
-  exercises.py          — Garmin strength exercise catalog (lookup + validation)
-  data/exercises.json   — Vendored catalog, generated (see scripts/)
+  units.py              — Unit conversions shared by every consumer
+  exercises.py          — Paicer exercise catalog (lookup + validation)
+  data/plan-v1.schema.json — Plan format, shared with other apps
+  data/exercises.json   — Exercise ids, generated (see scripts/)
+  data/garmin-exercises.json — Exercise id → Garmin name, generated
   formatters/           — Base class + MarkdownFormatter + HTMLFormatter
-  integrations/         — Base class + GarminIntegration
+  integrations/         — Base class + GarminIntegration (all Garmin specifics live here)
 plugins/paicer/         — shared Codex and Claude Code plugin, including both skills
 guides/                 — canonical coaching references
-scripts/                — Build-time generators
+scripts/                — Build-time generators, plan migration
 examples/               — Example training plans
 docs/                   — Garmin API reference, other docs
 ```
@@ -32,17 +35,17 @@ paicer render --html --plan <path> # Generate HTML
 paicer sync w7 --plan <path>       # Sync week 7 to Garmin
 paicer sync w7d2 --plan <path>     # Sync week 7 day 2
 paicer sync p2 --plan <path>       # Sync phase 2
-paicer exercises --search bench    # Look up Garmin strength exercise names
+paicer exercises --search bench    # Look up strength exercise ids
 uv run pytest                      # Run tests
 ```
 
 Regenerate the strength exercise catalog (only when Garmin adds exercises):
 
 ```bash
-uv run --with garmin-fit-sdk python scripts/generate_exercises.py
+uv run python scripts/generate_exercises.py
 ```
 
-Plan path and units are stored in `~/.paicer/config` (TOML). Set once via `paicer render` prompt or pass `--plan` directly.
+Plan path and default units are stored in `~/.paicer/config` (TOML). Each plan states its own units. Set once via `paicer render` prompt or pass `--plan` directly.
 
 ## Working on agent workflows
 
@@ -62,7 +65,9 @@ isolate configuration and Garmin tokens. Live sync replaces workouts.
 
 ## Plan Authoring
 
-Read `guides/plan-authoring.md` for YAML structure rules, workout types, Garmin patterns, unit conventions, and periodization principles.
+Read `guides/plan-authoring.md` for YAML structure rules, workout types, step patterns, unit conventions, and periodization principles.
+
+Plans are provider-independent. Keep Garmin field names, IDs and unit rules inside `integrations/`. A future iOS app reads the same schema, so treat a schema change as a change to a public contract.
 
 Strength programming — splits, set/rep schemes, equipment substitutions, interaction with endurance training — lives in `guides/strength-coaching.md`.
 
@@ -70,6 +75,6 @@ Reference plans: `examples/reference-metric.yaml` and `examples/reference-imperi
 
 Real-world examples: `examples/hm-tri-combo.yaml` (endurance) and `examples/strength-8week.yaml` (strength-primary, shows progression and deload across 8 weeks).
 
-Garmin API: `docs/garmin-api.md` for step types, end conditions, target types, pace conversions, and the strength step shape.
+Garmin API: `docs/garmin-api.md` for how the adapter maps plans to Garmin workout JSON.
 
-**Strength exercise names** are exact uppercase enum strings from a vendored catalog (51 categories, 1,846 exercises). Never guess them — use `paicer exercises --search`. Plausible names are frequently wrong (`AIR_SQUAT`, not `BODYWEIGHT_SQUAT`). `paicer render` validates every pair.
+**Strength exercise ids** are exact strings from Paicer's catalog (1,846 exercises). Never guess them — use `paicer exercises --search`. Plausible ids are frequently wrong (`air_squat`, not `bodyweight_squat`). Validation checks every id. Ids are stored in plans, so never rename one.
