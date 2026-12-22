@@ -14,6 +14,12 @@ SCRIPT = Path(__file__).parents[1] / "scripts/migrate_plan.py"
 module = runpy.run_path(str(SCRIPT))
 migrate, MigrationError = module["migrate"], module["MigrationError"]
 
+
+
+def convert(text, units, load_unit="lb"):
+    return migrate(text, units, load_unit)
+
+
 OLD = """\
 # My plan
 
@@ -125,7 +131,7 @@ phases:
 
 @pytest.fixture(scope="module")
 def result():
-    text, notes = migrate(OLD, "imperial")
+    text, notes = convert(OLD, "imperial")
     return text, notes, yaml.safe_load(text)
 
 
@@ -189,7 +195,7 @@ def test_units_follow_the_plan(result):
 @pytest.mark.parametrize("values", [(295, 325), (3.3898, 3.0769), (3.0769, 3.3898)])
 def test_both_old_pace_conventions(values):
     old = OLD.replace("280", str(values[0])).replace("317", str(values[1]))
-    data = yaml.safe_load(migrate(old, "metric")[0])
+    data = yaml.safe_load(convert(old, "metric")[0])
     target = workouts(data)[0]["steps"][1]["steps"][0]["target"]
     assert target == {"type": "pace", "min": 295, "max": 325, "unit": "sec_per_km"}
 
@@ -261,11 +267,11 @@ def test_ids_are_unique(result):
 )
 def test_unsupported_input_names_the_line(old, new, message):
     with pytest.raises(MigrationError, match=rf"[Ll]ine \d+.*{message}"):
-        migrate(OLD.replace(old, new, 1), "metric")
+        convert(OLD.replace(old, new, 1), "metric")
 
 
 def run(*args):
-    command = [sys.executable, str(SCRIPT), *map(str, args)]
+    command = [sys.executable, str(SCRIPT), "--load-unit", "lb", *map(str, args)]
     return subprocess.run(command, capture_output=True, text=True)
 
 
@@ -295,7 +301,7 @@ def test_command_writes_nothing_when_the_result_is_invalid(tmp_path):
 
 def test_already_migrated(tmp_path, result):
     with pytest.raises(MigrationError, match="already"):
-        migrate(result[0], "metric")
+        convert(result[0], "metric")
 
 
 SMALL = """\
@@ -319,7 +325,7 @@ BODY"""
 
 
 def small(body, sport="run", units="metric"):
-    text, notes = migrate(SMALL.replace("SPORT", sport).replace("BODY", body), units)
+    text, notes = convert(SMALL.replace("SPORT", sport).replace("BODY", body), units)
     data = yaml.safe_load(text)
     assert validate_plan(data) == []
     return workouts(data)[0], notes
@@ -373,7 +379,7 @@ def test_every_personal_comment_is_reported():
 
 def test_comment_beside_kept_skip_flag_survives():
     body = "            skip_garmin: true  # travelling\n" + garmin(RUN)
-    text, notes = migrate(SMALL.replace("SPORT", "run").replace("BODY", body), "metric")
+    text, notes = convert(SMALL.replace("SPORT", "run").replace("BODY", body), "metric")
     assert "garmin: {enabled: false}  # travelling" in text and notes == []
 
 
@@ -419,6 +425,54 @@ def test_metric_distances_keep_every_meter(meters):
     step = f"stepType: interval, endCondition: distance, endConditionValue: {meters}, targetType: no.target"
     workout, _ = small(garmin(step))
     assert workout["steps"][0]["distance"] == {"value": meters / 1000, "unit": "km"}
+
+
+LOADED = "stepType: interval, endCondition: reps, endConditionValue: 5, targetType: no.target, category: SQUAT, exerciseName: LEG_PRESS, weightValue: 135"
+
+
+def loaded_plan():
+    return SMALL.replace("SPORT", "strength").replace("BODY", garmin(LOADED))
+
+
+@pytest.mark.parametrize("unit", ["lb", "kg"])
+def test_weight_unit_is_the_one_given_not_the_plan_units(unit):
+    """0.3 sent the bare number, shown in the Garmin account's own unit."""
+    data = yaml.safe_load(convert(loaded_plan(), "metric", unit)[0])
+    load = workouts(data)[0]["exercises"][0]["load"]
+    assert load == {"value": 135, "unit": unit}
+
+
+def test_weight_unit_is_never_guessed():
+    with pytest.raises(MigrationError, match=r"^Line \d+: .*--load-unit"):
+        convert(loaded_plan(), "metric", None)
+    convert(SMALL.replace("SPORT", "run").replace("BODY", garmin(RUN)), "metric", None)
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        "garmin: *easy",
+        "garmin:\n              *easy",
+        "garmin: {steps: *inner}",
+        "garmin: { steps: *inner }  # same again",
+        "garmin:\n              steps: *inner",
+        "garmin:\n              steps:\n                *inner",
+    ],
+)
+def test_alias_layouts(layout):
+    anchor = "&inner" if "inner" in layout else ""
+    outer = "" if anchor else "&easy"
+    shared = (
+        f"sessions:\n  - {outer}\n    steps: {anchor}\n"
+        f"      - {{{RUN}}}\n"
+    )
+    body = f"            {layout}\n            optional: false\n"
+    text = shared + SMALL.replace("SPORT", "run").replace("BODY", body)
+    data = yaml.safe_load(convert(text, "metric")[0])
+    assert validate_plan(data) == []
+    (session,) = workouts(data)
+    assert session["steps"][0]["duration"] == {"value": 1, "unit": "min"}
+    assert session["optional"] is False
 
 
 def test_byte_order_mark(tmp_path):

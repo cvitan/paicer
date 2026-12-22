@@ -1,4 +1,4 @@
-"""Translate Paicer exercise ids to Garmin's category and exercise name."""
+"""Translate between Paicer exercise ids and Garmin's category and name."""
 
 import json
 from functools import lru_cache
@@ -15,3 +15,13 @@ def garmin_mapping():
 def garmin_exercise(key: str) -> tuple[str, str]:
     category, name = garmin_mapping()[key]
     return category, name
+
+
+@lru_cache(maxsize=1)
+def _reverse():
+    return {tuple(pair): key for key, pair in garmin_mapping().items()}
+
+
+def paicer_exercise(category, name) -> str | None:
+    """Return the id for a Garmin pair, or None for one the catalog lacks."""
+    return _reverse().get((str(category).upper(), str(name).upper()))

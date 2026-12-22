@@ -3,6 +3,7 @@
 import sys
 from datetime import datetime, timedelta
 
+from .integrations.garmin_exercises import paicer_exercise
 from .plan_utils import first_monday_on_or_after, syncs_to_garmin
 
 
@@ -166,6 +167,7 @@ def normalize_exercise_sets(data, units="metric"):
 
         result.append(
             {
+                "exercise": paicer_exercise(category, name),
                 "category": category,
                 "exerciseName": name,
                 "reps": raw.get("repetitionCount"),

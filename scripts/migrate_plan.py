@@ -23,7 +23,7 @@ import yaml
 
 from paicer.config import read_config
 from paicer.exercises import catalog
-from paicer.integrations.garmin_exercises import garmin_mapping
+from paicer.integrations.garmin_exercises import paicer_exercise
 from paicer.units import KILOGRAMS, METERS, SECONDS
 from paicer.validation import validate_plan
 
@@ -122,10 +122,10 @@ def pace(first, second, units):
 class Converter:
     """Turn old step nodes into plain data in the new format."""
 
-    def __init__(self, units):
+    def __init__(self, units, load_unit):
         self.units = units
+        self.load_unit = load_unit
         self.construct = yaml.SafeLoader("").construct_object
-        self.exercises = {tuple(pair): key for key, pair in garmin_mapping().items()}
 
     def value(self, node):
         return self.construct(node, deep=True)
@@ -273,12 +273,20 @@ class Converter:
 
     def exercise(self, node, old):
         pair = tuple(str(old.get(k)).upper() for k in ("category", "exerciseName"))
-        if pair not in self.exercises:
+        exercise = paicer_exercise(*pair)
+        if exercise is None:
             fail(node, f"unknown exercise {'/'.join(pair)}.")
-        new = {"exercise": self.exercises[pair], **self.ending(node, old)}
+        new = {"exercise": exercise, **self.ending(node, old)}
         if old.get("weightValue"):
-            unit = "lb" if self.units == "imperial" else "kg"
-            new["load"] = measure(old["weightValue"], unit)
+            if self.load_unit is None:
+                # 0.3 sent the bare number, which Garmin showed in the account's
+                # own unit. A wrong guess would change the prescribed weight.
+                fail(
+                    node,
+                    f"is weightValue {old['weightValue']} in lb or kg? Pass "
+                    "--load-unit with the unit your Garmin account shows.",
+                )
+            new["load"] = measure(old["weightValue"], self.load_unit)
         text = old.get("description")
         cue = CUE.fullmatch(text or "")
         if cue and int(cue[1]) == new.get("reps"):
@@ -324,13 +332,13 @@ def slug(text):
 
 
 class Migration:
-    def __init__(self, text, units):
+    def __init__(self, text, units, load_unit):
         self.text = text
         self.units = units
         self.edits = []
         self.notes = []
         self.ids = set()
-        self.converter = Converter(units)
+        self.converter = Converter(units, load_unit)
         self.sports = {}
         self.converted = set()
 
@@ -430,7 +438,9 @@ class Migration:
         if self.is_alias(inner_key, inner):
             if anchor:
                 fail(value, "an anchor around another alias is not supported.")
-            self.alias(inner_key, inner, sport, field, start=key.start_mark.index)
+            self.remember(inner, sport)
+            name = self.anchor(inner)
+            self.swap(key.start_mark.index, value, f"{field}: *{name}")
             return
         inner_anchor = self.anchor(inner)
         if anchor and inner_anchor:
@@ -444,13 +454,15 @@ class Migration:
         head = f"{field}: &{name}" if name else f"{field}:"
         self.swap(key.start_mark.index, value, f"{head}\n{body}")
 
-    def alias(self, key, value, sport, field, start=None):
+    def alias(self, key, value, sport, field):
         self.remember(value, sport)
-        match = re.compile(r"[^\n*]*(\*[^\s,}\]]+)").match(
+        # The alias may follow on a later line, after comments.
+        match = re.compile(r"\s*:(?:\s|#[^\n]*)*(\*[^\s,}\]]+)").match(
             self.text, key.end_mark.index
         )
-        begin = key.start_mark.index if start is None else start
-        self.replace(begin, match.end(), f"{field}: {match[1]}")
+        if not match:
+            fail(key, "cannot read this alias. Write it as garmin: *name.")
+        self.replace(key.start_mark.index, match.end(), f"{field}: {match[1]}")
 
     def remember(self, node, sport):
         field = FIELDS.get(sport, "steps")
@@ -475,6 +487,15 @@ class Migration:
         sport = self.sports.get(id(node))
         mapping = isinstance(node, yaml.MappingNode)
         fields = pairs(node) if mapping else {}
+        anchor = self.anchor(node)
+        for key, inner in fields.values():
+            if key.value not in ("steps", "legs") or self.is_alias(key, inner):
+                continue
+            # The name can sit on the list inside: `steps: &name`.
+            sport = sport or self.sports.get(id(inner))
+            if anchor and self.anchor(inner):
+                fail(node, "two anchors on one session are not supported.")
+            anchor = anchor or self.anchor(inner)
         if mapping and sport is None:
             if "legs" in fields:
                 sport = "multisport"
@@ -494,7 +515,6 @@ class Migration:
                 else self.converter.steps(node, sport)
             )
             column = node.value[0].start_mark.column - 2
-        anchor = self.anchor(node)
         head = f"&{anchor}\n" if anchor else "\n"
         self.swap(node.start_mark.index, node, head + dump(content, column))
 
@@ -556,9 +576,9 @@ class Migration:
             )
 
 
-def migrate(text, units):
+def migrate(text, units, load_unit=None):
     """Return (new text, notes about anything worth checking)."""
-    return Migration(text, units).run()
+    return Migration(text, units, load_unit).run()
 
 
 def main():
@@ -571,10 +591,16 @@ def main():
         default=read_config().get("units", "metric"),
         help="units to write distances and paces in (default: your Paicer setting)",
     )
+    parser.add_argument(
+        "--load-unit",
+        choices=["kg", "lb"],
+        help="unit of weightValue numbers, if the plan has any: what your Garmin account shows",
+    )
     args = parser.parse_args()
     output = args.output or args.plan.with_suffix(".v1.yaml")
     try:
-        text, notes = migrate(args.plan.read_text(encoding="utf-8-sig"), args.units)
+        old = args.plan.read_text(encoding="utf-8-sig")
+        text, notes = migrate(old, args.units, args.load_unit)
         errors = validate_plan(yaml.safe_load(text))
         if errors:
             lines = [f"{e['path']}: {e['message']}" for e in errors]

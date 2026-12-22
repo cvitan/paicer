@@ -1,5 +1,7 @@
 """Strength sets logged on the watch, normalized for review."""
 
+import pytest
+
 
 # --- review normalization --------------------------------------------------
 # Fixture captured verbatim from a real Garmin response on 2026-08-18
@@ -131,3 +133,20 @@ def test_unknown_units_falls_back_to_metric_consistently():
     out = normalize_exercise_sets(data, "nonsense")[0]
     assert out["weight"] == 22.7
     assert out["weightUnit"] == "kg"
+
+
+@pytest.mark.parametrize(
+    "category,name,exercise",
+    [
+        ("SQUAT", "BARBELL_BACK_SQUAT", "barbell_back_squat"),
+        ("SUSPENSION", "PLANK", "suspension_plank"),
+        ("SQUAT", "SOMETHING_NEW", None),
+    ],
+)
+def test_logged_sets_carry_the_plan_exercise_id(category, name, exercise):
+    from paicer.review_data import normalize_exercise_sets
+
+    logged = {"setType": "ACTIVE", "exercises": [{"category": category, "name": name}]}
+    (row,) = normalize_exercise_sets({"exerciseSets": [logged]})
+    assert row["exercise"] == exercise
+    assert row["exerciseName"] == name
