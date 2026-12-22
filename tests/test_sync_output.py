@@ -87,3 +87,51 @@ def test_week_scope_still_prints_one_header(run_sync, capsys):
     assert out.count("Syncing Week 5") == 1
     assert "Syncing W5: Upper A 3x8" not in out
     assert "✓ Synced 2 workouts to Garmin Connect" in out
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate, capsys):
+    from paicer.sync import run_sync
+
+    path = tmp_path / "plan.yaml"
+    path.write_text(yaml.safe_dump(_plan([RUN, RUN if duplicate else LIFT])))
+    integration = MagicMock()
+    if duplicate:
+        integration.build_workout.return_value = {}
+        expected_error = "Duplicate Garmin workout name"
+    else:
+        integration.build_workout.side_effect = [{}, ValueError("bad steps")]
+        expected_error = "bad steps"
+    with patch("paicer.sync._get_integration", return_value=integration):
+        with pytest.raises(SystemExit) as exc:
+            run_sync(str(path), "w5")
+    assert exc.value.code == 1
+    assert expected_error in capsys.readouterr().out
+    integration.authenticate.assert_not_called()
+    integration.delete_workout.assert_not_called()
+    integration.upload_workout.assert_not_called()
+    integration.schedule_workout.assert_not_called()
+
+
+@pytest.mark.parametrize("no_schedule", [False, True])
+def test_offline_preview(tmp_path, monkeypatch, no_schedule):
+    from click.testing import CliRunner
+    from paicer.cli import cli
+
+    monkeypatch.setenv("PAICER_HOME", str(tmp_path))
+    path = tmp_path / "plan.yaml"
+    path.write_text(yaml.safe_dump(_plan([
+        RUN, dict(LIFT, optional=True), dict(RUN, name="Rest", skip_garmin=True),
+    ])))
+    args = ["sync", "w5", "--dry-run", "--plan", str(path)]
+    if no_schedule:
+        args.append("--no-schedule")
+    with patch("paicer.integrations.garmin.GarminIntegration.authenticate") as auth:
+        result = CliRunner().invoke(cli, args)
+    auth.assert_not_called()
+    assert result.exit_code == 0, result.output
+    action = "library only" if no_schedule else "schedule for 2026-02-04"
+    assert f"Upload W5: {RUN['name']} ({action})" in result.output
+    assert f"Upload W5: {LIFT['name']} (library only)" in result.output
+    assert "Skipped: Rest" in result.output
+    assert not (tmp_path / "config").exists()
