@@ -6,19 +6,29 @@ AI-powered training plan manager for runtimes that support Agent Skills. Provide
 
 ## Get Started
 
-These skills require **Paicer CLI 0.3.0 or later** and Python 3.12 or later. Run `paicer version` to check your installation. Until 0.3.0 is published, install the CLI and skills from the same checkout. After upgrading from 0.2.x, run `paicer validate --plan PATH` and sign in again with `paicer login` before using Garmin.
+Install the CLI with Python 3.12 or later. Both plugins require **Paicer CLI 0.3.0 or later**.
 
-### Portable Agent Skills suite
+```sh
+uv tool install 'paicer>=0.3.0'
+paicer version
+```
 
-From the repository root, install the CLI with `uv tool install .`. Then run `python3 scripts/build_skills.py ~/.agents/skills` for Codex or substitute your runtime’s skills directory. This installs both workflows with local guides and examples. Restart your runtime and ask it to create a Paicer plan or review training progress. The runtime needs local file and shell access.
+Until 0.3.0 is on PyPI, use `uv tool install git+https://github.com/cvitan/paicer.git` instead. After upgrading from 0.2.x, run `paicer validate --plan PATH` and sign in again with `paicer login` before using Garmin.
 
-For upgrades, move the previous `create-plan` and `review-progress` folders aside first. The installer refuses to overwrite them. The source templates in `skills/` require assembly before use.
+Choose one installation method per runtime. GitHub supplies both skills and their references. If you installed standalone copies before, move those aside to avoid duplicate skills.
 
-For repeatable checks across runtimes, see the [skill evaluation guide](evals/README.md).
+### Codex
 
-### Claude Code plugin
+Run in your terminal, then start a new local session and ask Paicer to create a plan or review a training week.
 
-Install the published suite via the marketplace:
+```sh
+codex plugin marketplace add cvitan/paicer
+codex plugin add paicer@paicer
+```
+
+### Claude Code
+
+Run inside Claude Code. If you already added the Paicer marketplace, use `/plugin marketplace update paicer` and `/plugin update paicer@paicer` to switch from npm to GitHub.
 
 ```
 /plugin marketplace add cvitan/paicer
@@ -28,6 +38,12 @@ Install the published suite via the marketplace:
 Then run `/paicer:create-plan` to create a training plan through a guided conversation. The interview adapts to your goals, including strength blocks without a race.
 
 After each week of training, run `/paicer:review-progress` to review your plan progress and make any tweaks if needed. Review is read-only by default. Decide whether to keep training unchanged, save a review note or adjust future sessions. Garmin sync is a separate request.
+
+### Other Agent Skills runtimes
+
+The runtime needs local file and shell access. From a checkout, run `python3 scripts/build_skills.py PATH_TO_SKILLS_DIRECTORY`. Move previous `create-plan` and `review-progress` folders aside first. The installer refuses to overwrite them.
+
+For repeatable checks across runtimes, see the [skill evaluation guide](evals/README.md).
 
 ### Plan output options
 - **Markdown**
@@ -103,7 +119,9 @@ Plans that include lifting get coaching guidance on splits, set and rep schemes,
 
 ## Release checks
 
-1. Run `uv sync --locked --group dev`, `uv run --locked pytest` and `uv run --locked ruff check src tests scripts evals`. CI checks the source archive against tracked CLI files, installs the built wheel in a clean Python 3.12 environment and checks the packed npm archive against the sources.
+Both marketplaces serve `plugins/paicer` directly from the default branch. Merging changes makes them available to new installs. After editing `guides/` or the reference examples, run `python3 scripts/build_skills.py --refresh` and commit the updated copies. Bump both plugin manifest versions together for plugin updates. Keep the minimum CLI version in both skills aligned with the commands they use.
+
+1. Run `uv sync --locked --group dev`, `uv run --locked pytest` and `uv run --locked ruff check src tests scripts evals`. CI checks the source archive against tracked CLI files, installs the built wheel in a clean Python 3.12 environment and checks both marketplace entries and the bundled skills.
 2. Before publishing, run the [five trial scenarios](evals/README.md) with the assembled suite in each intended runtime. Record the runtime, model, commit and outcomes. Synthetic replays only test the grader.
 3. On an authorized test account with a fresh session, verify sign-in, upload, scheduling, replacement and cleanup with a uniquely named throwaway workout. Confirm the calendar and library after each operation. Never use an athlete’s active plan for this check.
-4. Publish the CLI release first (tag `0.3.0`). Verify that the CLI installs from PyPI. Then publish the plugin release (tag `plugin-0.3.0`). The plugin workflow checks the minimum CLI from PyPI before publishing the verified tarball.
+4. Publish one GitHub release with a tag matching the CLI version in `pyproject.toml` (e.g. `0.3.0`). The release workflow tests and publishes the CLI to PyPI. Verify installation from PyPI. Plugin updates require no additional release or registry. For future CLI dependencies, release the CLI before merging skills that require it.

@@ -15,8 +15,8 @@ src/paicer/
   data/exercises.json   — Vendored catalog, generated (see scripts/)
   formatters/           — Base class + MarkdownFormatter + HTMLFormatter
   integrations/         — Base class + GarminIntegration
-skills/ and guides/     — Agent Skills sources and coaching references
-claude-plugin/          — Claude Code distribution metadata
+plugins/paicer/         — shared Codex and Claude Code plugin, including both skills
+guides/                 — canonical coaching references
 scripts/                — Build-time generators
 examples/               — Example training plans
 docs/                   — Garmin API reference, other docs
@@ -48,7 +48,9 @@ Plan path and units are stored in `~/.paicer/config` (TOML). Set once via `paice
 
 Use branch names like `feat/garmin-preflight` or `chore/portable-instructions`.
 
-The athlete-facing workflows currently live in `skills/*/SKILL.md`.
+The athlete-facing workflows currently live in `plugins/paicer/skills/*/SKILL.md`.
+Edit the guides and reference examples at the repository root, then run
+`python3 scripts/build_skills.py --refresh` and commit the bundled copies.
 Load the guides below directly for repository work. Build installable folders with `python3 scripts/build_skills.py <destination>`.
 Keep coaching instructions independent of the agent runtime. Confine runtime-specific
 installation and invocation details to distribution files and documentation.

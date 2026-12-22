@@ -62,3 +62,54 @@ def test_repository_guide_paths():
         "examples/reference-imperial.yaml",
     ]:
         assert f"`{path}`" in instructions and (ROOT / path).is_file()
+
+
+def test_marketplaces_ship_same_portable_suite(tmp_path):
+    import json
+    import tomllib
+
+    plugin = ROOT / "plugins/paicer"
+    claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
+    codex = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
+    assert claude["name"] == codex["name"] == "paicer"
+    (entry,) = claude["plugins"]
+    (other,) = codex["plugins"]
+    assert entry["name"] == other["name"] == "paicer"
+    assert entry["source"] == "./plugins/paicer"
+    assert other["source"] == {"source": "local", "path": entry["source"]}
+    assert other["policy"]["installation"] == "AVAILABLE"
+    versions = set()
+    for runtime in ("claude", "codex"):
+        manifest = json.loads((plugin / f".{runtime}-plugin/plugin.json").read_text())
+        assert manifest["name"] == "paicer"
+        versions.add(manifest["version"])
+        if runtime == "codex":
+            assert manifest["skills"] == "./skills/"
+    assert len(versions) == 1
+
+    subprocess.run(
+        [sys.executable, ROOT / "scripts/build_skills.py", tmp_path], check=True
+    )
+
+    def files(folder):
+        return {
+            p.relative_to(folder): p.read_bytes()
+            for p in folder.rglob("*")
+            if p.is_file()
+        }
+
+    assert files(plugin / "skills") == files(tmp_path), (
+        "Run scripts/build_skills.py --refresh"
+    )
+    minimum = set()
+    for skill in tmp_path.glob("*/SKILL.md"):
+        match = re.search(
+            r"^compatibility: .*paicer CLI >=(\d+\.\d+\.\d+)\b", skill.read_text(), re.M
+        )
+        assert match
+        minimum.add(match[1])
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    assert len(minimum) == 1
+    assert tuple(map(int, minimum.pop().split("."))) <= tuple(
+        map(int, version.split("."))
+    )

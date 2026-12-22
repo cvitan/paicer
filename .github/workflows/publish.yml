@@ -7,7 +7,6 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    if: "!startsWith(github.event.release.tag_name, 'plugin-')"
     environment: pypi
     permissions:
       id-token: write
@@ -17,7 +16,7 @@ jobs:
 
       - name: Verify tag matches pyproject.toml version
         run: |
-          TAG="${{ github.event.release.tag_name }}"
+          TAG="$GITHUB_REF_NAME"
           VERSION=$(grep '^version' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
           if [ "$TAG" != "$VERSION" ]; then
             echo "Release tag '$TAG' does not match pyproject.toml version '$VERSION'"

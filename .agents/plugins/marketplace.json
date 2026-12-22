@@ -1,0 +1,12 @@
+{
+  "name": "paicer",
+  "interface": { "displayName": "Paicer" },
+  "plugins": [
+    {
+      "name": "paicer",
+      "source": { "source": "local", "path": "./plugins/paicer" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
