@@ -1,0 +1,10 @@
+{
+  "name": "paicer",
+  "version": "0.3.0",
+  "description": "Create training plans and review progress with the Paicer CLI.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Paicer",
+    "shortDescription": "Create and review training plans"
+  }
+}

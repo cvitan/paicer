@@ -16,11 +16,11 @@ Reuse details already supplied. Ask one short question at a time when a choice c
 
 - **Race goal** — establish event date, distance, previous experience and recent results. Explain feasible duration and start date. Count from a Monday and verify the race lands in the intended week. If time is short, discuss a smaller goal instead of compressing training.
 - **No event** — agree a block length, start date and measurable goal. Omit race questions and taper unless relevant.
-- **Running** — ask about the usual easy effort or pace and longest recent run. Convert known results yourself.
+- **Running** — ask about the usual easy effort or pace and longest recent run. Convert known results yourself. If the athlete isn't running yet, ask how long they can comfortably walk and whether they've tried short jogs recently. Use that baseline to agree on walking or run/walk sessions for week one.
 - **Cycling** — check power meter availability before using watts. Ask about easy effort or known zones otherwise.
 - **Pool swimming** — ask about pool length, units and tracking. Explain automatic stroke counting versus manually marking drill segments.
 - **Strength** — read [Strength coaching](references/strength-coaching.md). Establish goal, equipment, experience and lifting frequency. For mixed plans agree which goal takes priority and separate demanding sessions where possible. A strength-only block needs no race or easy pace.
-- **Device** — ask about Garmin only if structured workouts are relevant. A plan can be used entirely offline.
+- **Device** — ask about Garmin only if structured workouts are relevant. “Don't sync” means leave Garmin untouched. Keep structured steps available for later sync. Use `skip_garmin: true` for deliberate exclusions such as race day or sessions the athlete wants kept off Garmin.
 
 ## Build
 

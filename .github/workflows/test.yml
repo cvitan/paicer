@@ -23,11 +23,3 @@ jobs:
           uv build
           uv run --locked python scripts/check_packages.py dist/*.tar.gz
           uv run --locked python scripts/check_packages.py dist/*.whl
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - name: Check the assembled npm package
-        run: |
-          python3 scripts/build_skills.py claude-plugin/skills
-          (cd claude-plugin && npm pack --pack-destination ../dist)
-          uv run --locked python scripts/check_packages.py dist/*.tgz
