@@ -1,31 +1,9 @@
-"""Pull Garmin activity data for a plan week and output as JSON.
+"""Normalize Garmin data and reconcile planned sessions for paicer review."""
 
-Usage: python src/review_data.py <plan_file> [week_number]
-
-If week_number is omitted, uses the most recently completed week.
-
-Output JSON structure:
-{
-  "week": 2,
-  "week_dates": {"start": "2026-01-12", "end": "2026-01-18"},
-  "planned": [
-    {"name": "Easy 8km", "type": "run", ...}
-  ],
-  "activities": [
-    {"activityName": "W2: Easy 8km", "distance": 8123.4, "intervals": [
-      {"type": "INTERVAL_ACTIVE", "paceSecPerKm": 321.0, "averageHR": 165, ...}
-    ], ...}
-  ]
-}
-"""
-
-import json
 import sys
 from datetime import datetime, timedelta
 
-from .config import get_units
-from .integrations.garmin import GarminIntegration
-from .plan_utils import first_monday_on_or_after, load_plan
+from .plan_utils import first_monday_on_or_after
 
 
 def find_current_week(start_date, today=None):
@@ -90,7 +68,7 @@ def get_activity_intervals(garmin, activity_id):
     except Exception as e:
         print(f"Warning: failed to fetch intervals for activity {activity_id}: {e}",
               file=sys.stderr)
-        return []
+        return None
 
     intervals = []
     for split in data.get("splits", []):
@@ -98,7 +76,7 @@ def get_activity_intervals(garmin, activity_id):
         if not split_type.startswith("INTERVAL_"):
             continue
 
-        speed = split.get("averageSpeed", 0)
+        speed = split.get("averageSpeed") or 0
         pace_sec_per_km = (1000 / speed) if speed > 0 else 0
         intervals.append({
             "type": split_type,
@@ -194,7 +172,7 @@ def normalize_exercise_sets(data, units="metric"):
 def get_activity_exercise_sets(garmin, activity_id, units="metric"):
     """Pull per-exercise sets for a strength activity.
 
-    Returns [] when the activity has no set data or the call fails —
+    Returns [] for no set data and None for a failed call —
     strength activities recorded without exercise detection are normal.
     """
     try:
@@ -205,7 +183,7 @@ def get_activity_exercise_sets(garmin, activity_id, units="metric"):
             f"{activity_id}: {e}",
             file=sys.stderr,
         )
-        return []
+        return None
 
     return normalize_exercise_sets(data, units)
 
@@ -288,117 +266,25 @@ def extract_training_status(status):
     return result
 
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python src/review_data.py <plan_file> [week]",
-              file=sys.stderr)
-        sys.exit(1)
-
-    plan_file = sys.argv[1]
-    plan_data = load_plan(plan_file)
-    start_date = plan_data["plan"]["start_date"]
-
-    if len(sys.argv) > 2:
-        try:
-            week_num = int(sys.argv[2])
-        except ValueError:
-            print(f"Error: '{sys.argv[2]}' is not a valid week number",
-                  file=sys.stderr)
-            sys.exit(1)
-        if week_num < 1:
-            print(f"Error: week must be >= 1, got {week_num}",
-                  file=sys.stderr)
-            sys.exit(1)
-    else:
-        week_num = find_current_week(start_date)
-
-    week_start, week_end, search_start, search_end = get_week_dates(
-        start_date, week_num,
-    )
-
-    # Get planned workouts
-    planned = get_planned_workouts(plan_data, week_num)
-
-    # Pull Garmin activities
-    try:
-        garmin = GarminIntegration()
-        garmin.authenticate()
-        activities = garmin.client.get_activities_by_date(
-            search_start.strftime("%Y-%m-%d"),
-            search_end.strftime("%Y-%m-%d"),
-        )
-    except Exception as exc:
-        print(f"Error: failed to fetch activities from Garmin: {exc}",
-              file=sys.stderr)
-        sys.exit(1)
-
-    # Extract relevant fields from each activity, including laps
-    activity_data = []
-    for a in activities:
-        activity_id = a.get("activityId")
-        entry = {
-            "activityName": a.get("activityName"),
-            "activityType": a.get("activityType", {}).get(
-                "typeKey", "unknown",
-            ),
-            "startTimeLocal": a.get("startTimeLocal"),
-            "distance": a.get("distance"),
-            "duration": a.get("duration"),
-            "averageSpeed": a.get("averageSpeed"),
-            "averageHR": a.get("averageHR"),
-            "maxHR": a.get("maxHR"),
-            "averagePower": a.get("averagePower"),
-            "maxPower": a.get("maxPower"),
-            "elevationGain": a.get("elevationGain"),
-            "elevationLoss": a.get("elevationLoss"),
-            "aerobicTrainingEffect": a.get("aerobicTrainingEffect"),
-            "hrTimeInZones": {
-                f"zone{i}": a.get(f"hrTimeInZone_{i}")
-                for i in range(1, 6)
-                if a.get(f"hrTimeInZone_{i}") is not None
-            },
-        }
-
-        # Strength activities carry per-exercise sets instead of intervals
-        if activity_id:
-            if entry["activityType"] == "strength_training":
-                entry["exerciseSets"] = get_activity_exercise_sets(
-                    garmin, activity_id, get_units(),
-                )
-            else:
-                entry["intervals"] = get_activity_intervals(
-                    garmin, activity_id,
-                )
-
-        activity_data.append(entry)
-
-    # Pull training status (load balance, acute/chronic ratio, VO2max)
-    training_status = {}
-    try:
-        status = garmin.client.get_training_status(
-            week_end.strftime("%Y-%m-%d"),
-        )
-        training_status = extract_training_status(status)
-    except Exception as e:
-        print(
-            f"Warning: failed to fetch training status: {e}",
-            file=sys.stderr,
-        )
-
-    output = {
-        "week": week_num,
-        "week_dates": {
-            "start": week_start.strftime("%Y-%m-%d"),
-            "end": week_end.strftime("%Y-%m-%d"),
-        },
-        "planned": planned,
-        "activities": activity_data,
-        "trainingStatus": training_status,
-    }
-
-    json.dump(output, sys.stdout, indent=2)
-    print()
-
-
-if __name__ == "__main__":
-    main()
+def match_sessions(week, planned, activities, day=None):
+    """Never choose silently between multiple activities or prescriptions."""
+    sessions = []
+    for workout in planned:
+        if day is not None and workout["day"] != day:
+            continue
+        name = workout["name"]
+        candidates = [a for a in activities if a.get("activityName") == f"W{week}: {name}"]
+        duplicate = sum(w["name"] == name for w in planned) > 1
+        if duplicate or len(candidates) > 1:
+            status = "ambiguous"
+        elif candidates:
+            status = "matched"
+        else:
+            status = "unmatched"
+        sessions.append({
+            "planned": workout,
+            "status": status,
+            "activity": candidates[0] if status == "matched" else None,
+            "candidateIds": [a.get("activityId") for a in candidates],
+        })
+    return sessions

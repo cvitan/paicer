@@ -59,6 +59,16 @@ Use `paicer validate --json` for automation. Exit code 0 means all checks passed
 {"valid":false,"errors":[{"code":"invalid_week","path":"$.phases[0].weeks[0].week","message":"Expected week 1."}]}
 ```
 
+### Preview and save an edit
+
+Copy the active plan to a separate candidate and edit only the copy. Run `paicer plan apply candidate.yaml` for validation, a diff and a preview token. After agreement, run `paicer plan apply candidate.yaml --commit TOKEN`. Both commands accept `--plan`. If either file changed, preview again. The command saves a unique sibling `.bak` before atomic replacement. To restore, preview the backup as a candidate. Backups contain personal data. Keep them private.
+
+### Garmin replacement and review
+
+Sync checks the workout library for exact week-prefixed names and stops on ambiguous matches. It uploads and schedules before deleting the previous ID. Renaming a workout creates a new identity. A network failure can leave both copies. Check the reported IDs and calendar before retrying. The offline preview cannot check the remote library.
+
+Week reviews include `matches`. Day reviews include every session in `sessions` and retain the original fields for single sessions. Ambiguous matches list candidate activity IDs. Inspect `intervalsStatus` or `exerciseSetsStatus` before interpreting empty details. A failed fetch does not imply missed training.
+
 ## Supported Sports
 
 Running, cycling, swimming (pool and open water), track sessions, strength training, and multisport/brick workouts (bike + run with transition tracking). Requires a Garmin watch — multisport needs a compatible model (Fenix, Forerunner 570/970, Enduro).

@@ -179,7 +179,7 @@ def review(scope, plan_path):
     from .review_data import (
         find_current_week, get_week_dates, get_planned_workouts,
         get_activity_intervals, get_activity_exercise_sets,
-        extract_training_status,
+        extract_training_status, match_sessions,
     )
     from .config import get_units
     from .plan_utils import load_plan
@@ -209,6 +209,8 @@ def review(scope, plan_path):
 
     week_start, week_end, search_start, search_end = get_week_dates(start_date, week_num)
     planned = get_planned_workouts(plan_data, week_num)
+    if not planned or (day_num is not None and not any(w["day"] == day_num for w in planned)):
+        raise click.BadParameter("No workouts in the selected week or training slot.")
 
     try:
         garmin = GarminIntegration()
@@ -226,6 +228,7 @@ def review(scope, plan_path):
         activity_id = a.get("activityId")
         activity_type = a.get("activityType", {}).get("typeKey", "unknown")
         entry = {
+            "activityId": activity_id,
             "activityName": a.get("activityName"),
             "activityType": activity_type,
             "startTimeLocal": a.get("startTimeLocal"),
@@ -245,15 +248,17 @@ def review(scope, plan_path):
                 if a.get(f"hrTimeInZone_{i}") is not None
             },
         }
+        strength = activity_type == "strength_training"
+        field = "exerciseSets" if strength else "intervals"
+        details = None
         if activity_id:
-            if activity_type == "strength_training":
-                entry["exerciseSets"] = get_activity_exercise_sets(
-                    garmin, activity_id, units,
-                )
-            else:
-                entry["intervals"] = get_activity_intervals(
-                    garmin, activity_id,
-                )
+            details = (get_activity_exercise_sets(garmin, activity_id, units)
+                       if strength else get_activity_intervals(garmin, activity_id))
+        entry[field] = details or []
+        entry[field + "Status"] = (
+            "unavailable" if not activity_id else "fetch_failed" if details is None
+            else "available" if details else "not_recorded"
+        )
         activity_data.append(entry)
 
     training_status = {}
@@ -274,19 +279,19 @@ def review(scope, plan_path):
         "trainingStatus": training_status,
     }
 
+    sessions = match_sessions(week_num, planned, activity_data, day_num)
     if day_num is not None:
-        matching = [w for w in planned if w.get("day") == day_num]
-        if not matching:
-            raise click.BadParameter(f"No workout found for day {day_num} in week {week_num}.")
-        target = matching[0]
-        prefix = f"W{week_num}: {target['name']}"
-        matched = next((a for a in activity_data if a.get("activityName") == prefix), None)
-        output = {
-            "week": week_num,
-            "day": day_num,
-            "planned": target,
-            "activity": matched,
-        }
+        output = {"week": week_num, "day": day_num}
+        if len(sessions) == 1:
+            # Keep legacy single-session fields for existing clients.
+            output.update(planned=sessions[0]["planned"], activity=sessions[0]["activity"])
+        output["sessions"] = sessions
+    else:
+        output["matches"] = [
+            {"day": s["planned"]["day"], "name": s["planned"]["name"],
+             "status": s["status"], "candidateIds": s["candidateIds"]}
+            for s in sessions
+        ]
 
     click.echo(json.dumps(output, indent=2))
 
@@ -422,3 +427,22 @@ def show(scope, plan_path, as_json):
             f"Day {workout['day']} | {workout['date'] or 'Unscheduled'} | {workout['name']}{optional}"
         )
         click.echo(textwrap.indent(workout["description"].rstrip(), "  "))
+
+
+@plan.command("apply")
+@click.argument("candidate", type=click.Path(exists=True, dir_okay=False))
+@click.option("--plan", "plan_path", type=click.Path(exists=True, dir_okay=False))
+@click.option("--commit", "approval", metavar="TOKEN", help="Apply the exact preview after agreement.")
+def apply_plan(candidate, plan_path, approval):
+    """Validate and preview a separate candidate. Only --commit writes the plan."""
+    import yaml
+    from .config import get_plan_path
+    from .edits import update_plan
+
+    try:
+        path = plan_path if plan_path is not None else get_plan_path()
+        if not path:
+            raise ValueError("Pass --plan or configure a plan.")
+        click.echo(update_plan(path, candidate, approval))
+    except (OSError, ValueError, TypeError, OverflowError, RecursionError, yaml.YAMLError) as exc:
+        raise click.ClickException(str(exc)) from exc

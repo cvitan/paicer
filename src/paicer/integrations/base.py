@@ -8,11 +8,10 @@ class WorkoutIntegration:
         """Authenticate with the service."""
         raise NotImplementedError
 
-    def upload_workout(self, workout_name: str, workout_data: dict) -> str:
+    def upload_workout(self, workout_data: dict) -> str:
         """Upload a workout.
 
         Args:
-            workout_name: Name of the workout
             workout_data: Provider-specific workout structure
 
         Returns:
@@ -29,13 +28,10 @@ class WorkoutIntegration:
         """
         raise NotImplementedError
 
-    def delete_workout(self, workout_name: str) -> bool:
-        """Delete a workout by name if it exists.
+    def existing_workouts(self, names):
+        """Return unique existing IDs indexed by requested name."""
+        raise NotImplementedError
 
-        Args:
-            workout_name: Name of the workout to delete
-
-        Returns:
-            True if deleted, False if not found
-        """
+    def delete_by_id(self, workout_id):
+        """Delete one previously identified workout."""
         raise NotImplementedError

@@ -281,3 +281,28 @@ def test_review_day_field_lookup(config_home, review_plan):
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)
     assert data["planned"]["day"] == 1
+
+
+def test_review_pair_and_failed_details(config_home, review_plan):
+    import yaml
+    from paicer.cli import cli
+
+    plan = yaml.safe_load(review_plan.read_text())
+    plan["phases"][0]["weeks"][0]["workouts"][1]["day"] = 1
+    review_plan.write_text(yaml.safe_dump(plan))
+    garmin = _garmin_mock()
+    garmin.client.get_activity_typed_splits.side_effect = RuntimeError("offline")
+    with patch("paicer.integrations.garmin.GarminIntegration", return_value=garmin):
+        result = CliRunner().invoke(cli, ["review", "w1d1", "--plan", str(review_plan)])
+    first, second = json.loads(result.stdout)["sessions"]
+    assert first["activity"]["intervalsStatus"] == "fetch_failed"
+    assert second["status"] == "unmatched"
+
+
+def test_duplicate_activity_names_are_ambiguous():
+    from paicer.review_data import match_sessions
+    result, = match_sessions(1, [{"name": "Easy Run", "day": 1}],
+                            [MOCK_ACTIVITY, dict(MOCK_ACTIVITY, activityId=2)])
+    assert result["status"] == "ambiguous"
+    assert result["candidateIds"] == [1234, 2]
+    assert result["activity"] is None
