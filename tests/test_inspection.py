@@ -49,8 +49,15 @@ phases:
       - week: 1
         description: First
         workouts:
-          - {day: 1, name: Easy, description: Run, skip_garmin: true}
-          - {day: 2, name: Extra, description: Walk, optional: true}
+          - {day: 1, name: Easy, description: Run, skip_garmin: true,
+             race_strategy: {hr_cap: 155, cap_release_km: 8, one_liner: Hold,
+                             race_date: 2026-05-16, start: 2026-05-16T08:00:00Z}}
+          - day: 2
+            name: Extra
+            optional: true
+            description: |
+              Walk
+              Cool down
 reviews: [{notes: private}]
 """)
     (tmp_path / "config").write_text(f'plan = "{path}"')
@@ -71,6 +78,15 @@ def test_week_uses_phase_schedule(configured):
     assert human.exit_code == 0
     assert "Unscheduled | Extra (optional)" in human.stdout
     assert "Easy" not in human.stdout
+    assert human.stdout.endswith("  Walk\n  Cool down\n")
+
+
+def test_nested_dates_as_iso_text(configured):
+    result = show("w1d1", "--json")
+    assert result.exit_code == 0, result.output
+    strategy = json.loads(result.stdout)["workouts"][0]["race_strategy"]
+    assert strategy["race_date"] == "2026-05-16"
+    assert strategy["start"] == "2026-05-16T08:00:00+00:00"
 
 
 @pytest.mark.parametrize(
@@ -86,6 +102,7 @@ def test_week_uses_phase_schedule(configured):
 def test_bad_scope(configured, scope, code):
     result = show(scope, "--json")
     assert result.exit_code == 1
+    assert "valid" not in json.loads(result.stdout)
     assert json.loads(result.stdout)["errors"][0]["code"] == code
 
 

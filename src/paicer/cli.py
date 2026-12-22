@@ -308,11 +308,14 @@ def validate(plan_path, as_json):
     )
 
 
-def _fail_plan(errors, as_json):
+def _fail_plan(errors, as_json, *, scope_error=False):
     import json
 
     if as_json:
-        click.echo(json.dumps({"valid": False, "errors": errors}))
+        payload = {"errors": errors}
+        if not scope_error:
+            payload["valid"] = False
+        click.echo(json.dumps(payload))
     else:
         for error in errors:
             click.echo(f"{error['path']}: {error['message']}", err=True)
@@ -351,6 +354,14 @@ def plan():
     """Inspect the local training plan."""
 
 
+def _json_date(value):
+    from datetime import date
+
+    if isinstance(value, date):  # Includes datetime timestamps.
+        return value.isoformat()
+    raise TypeError(f"Cannot encode {type(value).__name__} as JSON")
+
+
 @plan.command()
 @click.argument("scope")
 @click.option(
@@ -363,6 +374,7 @@ def show(scope, plan_path, as_json):
     """Show a week (w3) or all sessions in a training slot (w3d2) offline."""
     import json
     import re
+    import textwrap
     from .inspection import select_workouts
 
     match = re.fullmatch(r"w([1-9][0-9]*)(?:d([1-9][0-9]*))?", scope, re.IGNORECASE)
@@ -376,6 +388,7 @@ def show(scope, plan_path, as_json):
                 }
             ],
             as_json,
+            scope_error=True,
         )
     data = _checked_plan(plan_path, as_json)
     try:
@@ -391,9 +404,12 @@ def show(scope, plan_path, as_json):
                     }
                 ],
                 as_json,
+                scope_error=True,
             )
         if as_json:
-            click.echo(json.dumps(result, indent=2, allow_nan=False))
+            click.echo(
+                json.dumps(result, indent=2, allow_nan=False, default=_json_date)
+            )
             return
     except (ValueError, TypeError, OverflowError, RecursionError) as exc:
         _fail_plan(
@@ -405,4 +421,4 @@ def show(scope, plan_path, as_json):
         click.echo(
             f"Day {workout['day']} | {workout['date'] or 'Unscheduled'} | {workout['name']}{optional}"
         )
-        click.echo(f"  {workout['description']}")
+        click.echo(textwrap.indent(workout["description"].rstrip(), "  "))
