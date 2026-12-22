@@ -1,6 +1,7 @@
 ---
 name: create-plan
 description: Create or edit a paicer training plan YAML — interviews user, builds plan, syncs to Garmin
+compatibility: Requires a local shell, filesystem access and the paicer CLI. Garmin operations need network access and user authentication.
 ---
 
 # Create or Edit Training Plan
@@ -110,7 +111,7 @@ prescribed at all. Ask one at a time.
 These are context for building the plan, not persisted to config.
 
 Before programming anything, read
-`../../guides/strength-coaching.md` relative to this skill's base
+`references/strength-coaching.md` relative to this skill's base
 directory. Resolve every exercise name with `paicer exercises --search
 <term>` — plan YAML needs exact enum strings, and plausible-sounding
 guesses are usually wrong.
@@ -133,7 +134,7 @@ Present: "You have N weeks until race day. I'd recommend an X-week plan starting
 
 ## Building the Plan
 
-1. Read the plan-authoring guide at `../../guides/plan-authoring.md` relative to this skill's base directory. Read the relevant reference example from `../../guides/examples/reference-metric.yaml` or `../../guides/examples/reference-imperial.yaml`.
+1. Read the plan-authoring guide at `references/plan-authoring.md` relative to this skill's base directory. Read the relevant reference example from `references/reference-metric.yaml` or `references/reference-imperial.yaml`.
 2. Create plan file at a path the user chooses (suggest `~/Documents/paicer/my-plan.yaml`)
 3. Design phase structure (Base -> Build -> Peak -> Taper)
 4. Build week-by-week with progressive volume
@@ -150,11 +151,11 @@ Present: "You have N weeks until race day. I'd recommend an X-week plan starting
    - **HTML:** `paicer render --html -o my-plan.html` — print-ready, one week per page. Good for putting on the fridge or taking to a race. Defaults to A4 for metric users, Letter for imperial. (Override with `paicer config set format a4` or `letter`.)
    - **Garmin sync:** uploads structured workouts to Garmin Connect so they appear on the watch with step-by-step targets. See below.
 10. If they have a Garmin watch, explain Garmin sync (see below) and offer: `paicer sync w1`
-11. Suggest `/paicer:review-progress` after the first week of training
+11. Suggest `review-progress` after the first week of training
 
 ## Garmin Sync
 
-**Important: run `paicer sync` in a terminal outside Claude Code** — it requires interactive input for credentials and MFA.
+**Important: run `paicer sync` in a terminal under the user’s control** — it requires interactive input for credentials and MFA.
 
 On first run, paicer will prompt for:
 - **Garmin email and password** — stored securely in your system keychain (Keychain Access on Mac, Credential Manager on Windows). You won't be asked again on subsequent syncs.
@@ -171,7 +172,7 @@ paicer sync p2      # entire phase 2
 
 ## Modifying an Existing Plan
 
-1. Read plan path from `~/.paicer/config` (key: `plan` in TOML format)
+1. Read plan path using `paicer config show`
 2. Back up: `cp <plan_path> <plan_path>.backup`
 3. Make edits, preserving sequential numbering and naming conventions
 4. Preview: `paicer render` to confirm the YAML is valid

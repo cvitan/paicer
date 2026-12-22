@@ -1,13 +1,13 @@
 
 # Plan Authoring
 
-Reference for writing correct training plan YAML. Used by `/paicer:create-plan`, `/paicer:review-progress`, and ad-hoc plan edits.
+Reference for writing correct training plan YAML. Used by `create-plan`, `review-progress`, and ad-hoc plan edits.
 
 > For full real-world examples, see [`examples/hm-tri-combo.yaml`](https://github.com/cvitan/paicer/blob/main/examples/hm-tri-combo.yaml) (half marathon + triathlon) and [`examples/strength-8week.yaml`](https://github.com/cvitan/paicer/blob/main/examples/strength-8week.yaml) (strength-primary block) in the paicer repo.
 
 ## Unit System
 
-Read `units` from `~/.paicer/config` (default: `metric`). Use for all text fields (`name`, `description`) and YAML comments on Garmin values.
+Read `units` using `paicer config show` (default: `metric`). Use for all text fields (`name`, `description`) and YAML comments on Garmin values.
 
 Garmin steps always use metric (meters, sec/km). Add comments in the user's system: `endConditionValue: 6437  # 4 mi`.
 

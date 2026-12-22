@@ -593,8 +593,6 @@ def test_no_strength_workout_has_a_warmup_step():
         "examples/strength-8week.yaml",
         "examples/reference-metric.yaml",
         "examples/reference-imperial.yaml",
-        "claude-plugin/guides/examples/reference-metric.yaml",
-        "claude-plugin/guides/examples/reference-imperial.yaml",
     ]
     checked = 0
     for rel in plans:
@@ -609,7 +607,7 @@ def test_no_strength_workout_has_a_warmup_step():
                         assert step.get("stepType") != "warmup", (
                             f"{rel} '{workout['name']}' has a warmup step"
                         )
-    assert checked == 40
+    assert checked == 36
 
 
 def test_unknown_units_falls_back_to_metric_consistently():

@@ -1,12 +1,20 @@
 # p**ai**cer
 
-AI-powered training plan manager for Claude Code. Provide your race goals, schedule, and fitness level to create a plan, with structured workouts that sync to your Garmin watch. After each training week, review your Garmin activity data against the plan and adjust targets based on how your body is responding — all through conversation.
+AI-powered training plan manager for runtimes that support Agent Skills. Provide your race goals, schedule, and fitness level to create a plan, with structured workouts that sync to your Garmin watch. After each training week, review your Garmin activity data against the plan and adjust targets based on how your body is responding — all through conversation.
 
 **Disclaimer:** This tool is not a substitute for professional coaching or medical advice. Always listen to your body and consult a qualified professional for health or injury concerns.
 
 ## Get Started
 
-Install the Claude Code plugin:
+### Portable Agent Skills suite
+
+From the repository root, install the CLI with `uv tool install .`. Then run `python3 scripts/build_skills.py ~/.agents/skills` for Codex or substitute your runtime’s skills directory. This installs both workflows with local guides and examples. Restart your runtime and ask it to create a Paicer plan or review training progress. The runtime needs local file and shell access.
+
+For upgrades, move the previous `create-plan` and `review-progress` folders aside first. The installer refuses to overwrite them. The source templates in `skills/` require assembly before use.
+
+### Claude Code plugin
+
+Install the published suite via the marketplace:
 
 ```
 /plugin marketplace add cvitan/paicer
@@ -30,7 +38,7 @@ See [`strava-enricher/`](strava-enricher/README.md) for setup.
 
 ## CLI Commands
 
-If you prefer to run paicer directly rather than through the Claude plugin:
+If you prefer to run paicer directly without an agent:
 
 ```bash
 paicer validate --plan my-plan.yaml            # Check a complete plan offline

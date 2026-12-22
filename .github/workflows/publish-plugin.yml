@@ -40,6 +40,9 @@ jobs:
             exit 1
           fi
 
+      - name: Assemble the portable suite
+        run: python3 scripts/build_skills.py claude-plugin/skills
+
       - name: Publish to npm
         run: npm publish
         working-directory: claude-plugin
