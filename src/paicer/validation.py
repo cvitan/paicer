@@ -1,6 +1,7 @@
 """Offline plan diagnostics. Paths use zero-based YAML array indexes."""
 
 from datetime import datetime
+from math import isfinite
 
 import yaml
 
@@ -20,7 +21,7 @@ def _text(value):
 def validate_file(path):
     try:
         data = load_plan(path)
-    except (yaml.YAMLError, UnicodeError, RecursionError) as exc:
+    except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
         return [{"code": "invalid_yaml", "path": "$", "message": str(exc)}]
     except OSError as exc:
         return [{"code": "read_error", "path": "$", "message": str(exc)}]
@@ -30,6 +31,7 @@ def validate_file(path):
 class _Checks:
     def __init__(self):
         self.errors = []
+        self.last_number = {"phase": 0, "week": 0}
 
     def error(self, code, path, message):
         self.errors.append({"code": code, "path": path, "message": message})
@@ -39,7 +41,7 @@ class _Checks:
             if not _text(obj.get(key)):
                 self.error("invalid_text", f"{path}.{key}", "Expected non-empty text.")
 
-    def items(self, obj, key, path):
+    def items(self, obj, key, path, *, include_invalid=False):
         values = obj.get(key)
         if not isinstance(values, list) or not values:
             self.error("invalid_list", f"{path}.{key}", "Expected a non-empty list.")
@@ -50,6 +52,46 @@ class _Checks:
                 yield value, location
             else:
                 self.error("invalid_object", location, "Expected a mapping.")
+                if include_invalid:
+                    yield None, location
+
+    def numbered(self, obj, field, path):
+        for item, loc in self.items(obj, field + "s", path, include_invalid=True):
+            expected = self.last_number[field] + 1
+            self.last_number[field] = expected
+            if item is None:
+                continue
+            actual = item.get(field)
+            if not _positive(actual) or actual != expected:
+                self.error(
+                    f"invalid_{field}",
+                    f"{loc}.{field}",
+                    f"Expected {field} {expected}.",
+                )
+            if _positive(actual) and actual >= expected:
+                self.last_number[field] = actual
+            yield item, loc
+
+    def number(self, obj, path, key):
+        value = obj.get(key)
+        if not (
+            _positive(value) or (type(value) is float and isfinite(value) and value > 0)
+        ):
+            self.error(
+                "invalid_number", f"{path}.{key}", "Expected a positive finite number."
+            )
+
+    def strategy(self, strategy, path):
+        if strategy is None:
+            return
+        if not isinstance(strategy, dict):
+            self.error("invalid_object", path, "Expected a race strategy mapping.")
+            return
+        self.fields(strategy, path, "one_liner")
+        self.number(strategy, path, "hr_cap")
+        self.number(strategy, path, "cap_release_km")
+        if "notes" in strategy and not isinstance(strategy["notes"], str):
+            self.error("invalid_text", path + ".notes", "Expected text.")
 
     def days(self, obj, path, default):
         days = obj.get("training_days", default)
@@ -93,7 +135,11 @@ class _Checks:
                     )
                 self.steps(step, loc, sport, (*ancestors, id(obj)))
                 continue
-            self.enum(step, loc, "endCondition", CONDITION_TYPES, "conditionTypeId")
+            condition = self.enum(
+                step, loc, "endCondition", CONDITION_TYPES, "conditionTypeId"
+            )
+            if condition is not None and condition != CONDITION_TYPES["lap.button"]:
+                self.number(step, loc, "endConditionValue")
             if sport == "swim" or (sport == "strength" and kind == "rest"):
                 continue
             self.enum(step, loc, "targetType", TARGET_TYPES, "workoutTargetTypeId")
@@ -111,17 +157,21 @@ class _Checks:
         value = obj.get(key)
         if isinstance(value, dict):
             value = value.get(id_key)
-        if not (_positive(value) or (_text(value) and value in options)):
-            self.error(
-                "invalid_enum",
-                f"{path}.{key}",
-                f"Expected one of {', '.join(options)} or a Garmin ID.",
-            )
+        elif _text(value) and value in options:
+            return options[value]
+        if _positive(value) and value in options.values():
+            return value
+        self.error(
+            "invalid_enum",
+            f"{path}.{key}",
+            f"Expected one of {', '.join(options)} or its Garmin ID.",
+        )
 
     def workouts(self, week, path, days):
         names = set()
         for workout, loc in self.items(week, "workouts", path):
             self.fields(workout, loc, "name", "description")
+            self.strategy(workout.get("race_strategy"), loc + ".race_strategy")
             day = workout.get("day")
             if not _positive(day) or (day > len(days) and not workout.get("optional")):
                 self.error(
@@ -182,16 +232,10 @@ def validate_plan(data):
             "invalid_date", "$.plan.start_date", 'Use a quoted date like "2026-01-05".'
         )
     days = checks.days(plan, "$.plan", list(range(1, 8)))
-    number = 0
-    for index, (phase, path) in enumerate(checks.items(data, "phases", "$"), 1):
+    for phase, path in checks.numbered(data, "phase", "$"):
         checks.fields(phase, path, "name", "description")
-        if not _positive(phase.get("phase")) or phase["phase"] != index:
-            checks.error("invalid_phase", path + ".phase", f"Expected phase {index}.")
         phase_days = checks.days(phase, path, days)
-        for week, loc in checks.items(phase, "weeks", path):
-            number += 1
+        for week, loc in checks.numbered(phase, "week", path):
             checks.fields(week, loc, "description")
-            if not _positive(week.get("week")) or week["week"] != number:
-                checks.error("invalid_week", loc + ".week", f"Expected week {number}.")
             checks.workouts(week, loc, phase_days)
     return checks.errors

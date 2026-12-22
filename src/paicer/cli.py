@@ -305,7 +305,7 @@ def validate(plan_path, as_json):
     from .validation import validate_file
 
     try:
-        path = plan_path or get_plan_path()
+        path = plan_path if plan_path is not None else get_plan_path()
     except (ValueError, OSError) as exc:
         errors = [{"code": "config_error", "path": "$", "message": str(exc)}]
     else:
