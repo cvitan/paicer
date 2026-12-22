@@ -296,3 +296,107 @@ def test_command_writes_nothing_when_the_result_is_invalid(tmp_path):
 def test_already_migrated(tmp_path, result):
     with pytest.raises(MigrationError, match="already"):
         migrate(result[0], "metric")
+
+
+SMALL = """\
+plan:
+  name: Small
+  start_date: "2026-01-05"
+  overview: x
+phases:
+  - phase: 1
+    name: Base
+    description: Base
+    weeks:
+      - week: 1
+        description: First
+        workouts:
+          - day: 1
+            type: SPORT
+            name: A
+            description: d
+BODY"""
+
+
+def small(body, sport="run", units="metric"):
+    text, notes = migrate(SMALL.replace("SPORT", sport).replace("BODY", body), units)
+    data = yaml.safe_load(text)
+    assert validate_plan(data) == []
+    return workouts(data)[0], notes
+
+
+def garmin(*steps):
+    lines = "".join(f"                - {{{step}}}\n" for step in steps)
+    return "            garmin:\n              steps:\n" + lines
+
+
+RUN = "stepType: interval, endCondition: time, endConditionValue: 60, targetType: no.target"
+CARRY = "stepType: interval, targetType: no.target, category: CARRY, exerciseName: FARMERS_WALK"
+
+
+def test_lap_button_and_distance_strength_steps():
+    body = garmin(
+        CARRY + ", endCondition: distance, endConditionValue: 40",
+        "stepType: rest, endCondition: lap.button",
+        CARRY + ", endCondition: lap.button",
+    )
+    first, second = small(body, "strength")[0]["exercises"]
+    assert first["distance"] == {"value": 40, "unit": "m"}
+    assert first["rest"] == {"manual": True}
+    assert second["manual"] is True
+
+
+@pytest.mark.parametrize("word", ["Yes", "no", "null", "On"])
+def test_notes_that_are_yaml_keywords(word):
+    workout, _ = small(garmin(f'{RUN}, description: "{word}"'))
+    assert workout["steps"][0]["description"] == word
+
+
+def test_every_personal_comment_is_reported():
+    body = (
+        "            skip_garmin: true  # travelling\n"
+        "            garmin:\n"
+        "              steps:\n"
+        "                - stepType: interval  # sore knee\n"
+        "                  endCondition: distance\n"
+        "                  endConditionValue: 5000  # 5 km\n"
+        "                  targetType: pace.zone\n"
+        "                  targetValueOne: 3.2258  # 5:10/km in m/s (faster)\n"
+        "                  targetValueTwo: 2.9412  # 5:40/km\n"
+        '                  description: "Rep #1"\n'
+    )
+    _, notes = small(body)
+    assert [n.split("comment ")[1] for n in notes] == ["# sore knee"]
+    _, notes = small("            skip_garmin: true  # travelling\n")
+    assert [n.split("comment ")[1] for n in notes] == ["# travelling"]
+
+
+def test_comment_beside_kept_skip_flag_survives():
+    body = "            skip_garmin: true  # travelling\n" + garmin(RUN)
+    text, notes = migrate(SMALL.replace("SPORT", "run").replace("BODY", body), "metric")
+    assert "garmin: {enabled: false}  # travelling" in text and notes == []
+
+
+@pytest.mark.parametrize(
+    "body,sport,message",
+    [
+        (garmin(RUN.replace(", endConditionValue: 60", "")), "run", "endConditionValue"),
+        ("            skip_garmin: true\n" + garmin(RUN), "race", "race"),
+    ],
+)
+def test_problems_in_the_original_name_the_line(body, sport, message):
+    with pytest.raises(MigrationError, match=rf"^Line \d+: .*{message}"):
+        small(body, sport)
+
+
+@pytest.mark.parametrize("meters,km", [(14000, 14), (5000, 5), (1500, 1.5)])
+def test_round_metric_distances_stay_metric_in_imperial_plans(meters, km):
+    step = f"stepType: interval, endCondition: distance, endConditionValue: {meters}, targetType: no.target"
+    workout, _ = small(garmin(step), units="imperial")
+    assert workout["steps"][0]["distance"] == {"value": km, "unit": "km"}
+
+
+def test_byte_order_mark(tmp_path):
+    source = tmp_path / "plan.yaml"
+    source.write_text(OLD, encoding="utf-8-sig")
+    assert run(source, "--units", "metric").returncode == 0

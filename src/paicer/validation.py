@@ -6,6 +6,7 @@ rules JSON Schema cannot express.
 """
 
 import json
+from datetime import date
 from functools import lru_cache
 from math import isfinite
 from pathlib import Path
@@ -21,6 +22,8 @@ OLD_FORMAT = (
     "This plan uses the format from Paicer 0.3 and earlier. Convert it with "
     "scripts/migrate_plan.py from the Paicer repository."
 )
+# No athlete covers a kilometre in a minute, so less means minutes were used.
+MIN_PACE_SECONDS = 60
 CODES = {
     "additionalProperties": "unknown_field",
     "required": "missing_field",
@@ -65,7 +68,10 @@ def validate_plan(data):
     """Return a list of {code, path, message}. Empty means valid."""
     if isinstance(data, dict) and isinstance(data.get("plan"), dict):
         if "schema_version" not in data:
-            return [_error("old_format", "$", OLD_FORMAT)]
+            # Plans from 0.3 and earlier never had a plan id.
+            if "id" not in data["plan"]:
+                return [_error("old_format", "$", OLD_FORMAT)]
+            return [_error("missing_field", "$", "Add schema_version: 1 at the top.")]
     try:
         problem = _structure_error(data)
         if problem:
@@ -135,6 +141,8 @@ def _schema_errors(data):
             message = f"Invalid value ({error.validator})."
         if error.validator in DESCRIBED and "description" in error.schema:
             message = error.schema["description"]
+        elif error.validator == "type" and isinstance(error.instance, date):
+            message = 'YAML read this as a date. Use quoted text like "2026-01-05".'
         elif error.validator == "type":
             kind = {"object": "a mapping (object)", "array": "a list"}.get(
                 error.validator_value, f"type {error.validator_value!r}"
@@ -213,6 +221,12 @@ def _range_errors(node, path):
                 else ""
             )
             yield _error("invalid_range", path, f"min is greater than max.{hint}")
+        if node.get("type") == "pace" and node["min"] < MIN_PACE_SECONDS:
+            yield _error(
+                "invalid_range",
+                path,
+                "Write pace in seconds. 5:10 per km is 310, not 5.1.",
+            )
         rows = node.items()
     elif isinstance(node, list):
         rows = enumerate(node)

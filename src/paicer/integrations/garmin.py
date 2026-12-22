@@ -261,6 +261,7 @@ class GarminIntegration(WorkoutIntegration):
                 group,
                 reps=exercise.get("reps"),
                 duration=exercise.get("duration"),
+                distance=exercise.get("distance"),
             )
             work.update(
                 category=category,
@@ -271,8 +272,12 @@ class GarminIntegration(WorkoutIntegration):
             )
             steps.append(work)
             if "rest" in exercise:
+                until_ready = "manual" in exercise["rest"]
                 rest = self._step(
-                    "rest", start + len(steps), group, duration=exercise["rest"]
+                    "rest",
+                    start + len(steps),
+                    group,
+                    duration=None if until_ready else exercise["rest"],
                 )
                 # Connect emits null, not no.target, on strength rest steps,
                 # and keeps weightUnit on them. Verified by round-tripping an

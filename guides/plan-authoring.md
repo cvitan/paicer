@@ -164,8 +164,10 @@ includes `type: strength`.
 
 1. `exercise` is an exact id. Never guess one — run
    `paicer exercises --search <term>`. Validation rejects unknown ids.
-2. Give each exercise `reps`, or `duration` for planks and carries.
-3. `rest` follows every set. In a superset it follows that exercise, and
+2. Each exercise ends on exactly one of `reps`, `duration`, `distance` or
+   `manual: true`, which waits for the lap button.
+3. `rest` follows every set. Use a duration, or `{manual: true}` to rest
+   until ready. In a superset it follows that exercise, and
    the superset's `sets`, written below it, counts the rounds.
 4. Prescribe effort as `rpe`. Use `load` only when a known weight is
    genuinely wanted.

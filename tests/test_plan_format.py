@@ -1,6 +1,7 @@
 """The portable plan contract, exercised through validate_plan."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 import jsonschema
@@ -172,6 +173,38 @@ def test_rejects_with_location_and_hint(session, path, hint):
     assert hint in error["message"]
 
 
+@pytest.mark.parametrize("ending", [{"distance": m(40, "m")}, {"manual": True}])
+@pytest.mark.parametrize("rest", [m(90, "s"), {"manual": True}])
+def test_strength_endings(ending, rest):
+    lift = {"exercise": "plank", "sets": 3, "rest": rest, **ending}
+    assert errors(workout(type="strength", exercises=[lift])) == []
+
+
+@pytest.mark.parametrize("rest", [{}, {"manual": False}, dict(m(90, "s"), manual=True)])
+def test_strength_rest_needs_one_ending(rest):
+    lift = {"exercise": "plank", "sets": 3, "reps": 5, "rest": rest}
+    assert errors(workout(type="strength", exercises=[lift]))
+
+
+@pytest.mark.parametrize("unit", ["sec_per_km", "sec_per_mi"])
+def test_pace_in_minutes_is_rejected(unit):
+    target = {"type": "pace", "min": 5.1, "max": 5.4, "unit": unit}
+    (error,) = errors(workout(steps=[step(target=target)]))
+    assert error["path"].endswith(".target") and "seconds" in error["message"]
+
+
+def test_unquoted_date_says_to_quote_it():
+    (error,) = errors(start_date=date(2026, 1, 5))
+    assert "quoted" in error["message"]
+
+
+def test_missing_version_on_a_new_plan_is_not_called_old():
+    data = plan(workout(steps=[step()]))
+    del data["schema_version"]
+    (error,) = validate_plan(data)
+    assert error["code"] == "missing_field" and "schema_version: 1" in error["message"]
+
+
 def test_superset_exercises_are_checked():
     group = {"sets": 3, "superset": [{"exercise": "nope", "reps": 5}] * 2}
     found = errors(workout(type="strength", exercises=[group]))
@@ -222,8 +255,8 @@ def test_shared_sessions_live_under_x_keys():
 
 
 def test_old_format_points_to_the_migration_script():
-    data = plan()
-    del data["schema_version"]
+    data = plan(workout(garmin={"steps": []}))
+    del data["schema_version"], data["plan"]["id"]
     (error,) = validate_plan(data)
     assert error["code"] == "old_format"
     assert "migrate_plan.py" in error["message"]

@@ -22,8 +22,9 @@ from pathlib import Path
 import yaml
 
 from paicer.config import read_config
+from paicer.exercises import catalog
 from paicer.integrations.garmin_exercises import garmin_mapping
-from paicer.units import METERS
+from paicer.units import KILOGRAMS, METERS, SECONDS
 from paicer.validation import validate_plan
 
 STEP_TYPES = {
@@ -44,11 +45,33 @@ TARGETS = {
     6: "pace.zone",
 }
 FIELDS = {"strength": "exercises", "multisport": "legs"}
+# Comments that only repeat a value in other units, such as "# 5 mi".
+UNIT_NOTE = re.compile(r"#\s*~?[\d:.,–-]+\s*/?(?:km|mi|miles?|m|yds?|min|sec|s|lb|kg)\b")
 CUE = re.compile(r"(\d+) reps?(?: @ RPE (\d+(?:\.\d+)?)(?:[-–](\d+(?:\.\d+)?))?)?")
+
+
+# Text safe to write without quotes. A note such as "Yes" is not.
+PLAIN = {
+    *STEP_TYPES.values(),
+    *METERS,
+    *SECONDS,
+    *KILOGRAMS,
+    *("hr_zone", "pace", "power", "speed", "cadence"),
+    *("sec_per_km", "sec_per_mi", "W", "m_per_s", "rpm"),
+    *("run", "bike", "swim", "track"),
+    *catalog(),
+}
 
 
 class MigrationError(ValueError):
     pass
+
+
+def comment_in(line):
+    """Return the comment on a line of YAML, ignoring # inside quotes."""
+    blank = re.sub(r"\"(?:\\.|[^\"])*\"|'[^']*'", lambda m: "_" * len(m[0]), line)
+    found = re.search(r"(?:^|\s)(#.*)", blank)
+    return found and line[found.start(1) :].strip()
 
 
 def fail(node, message):
@@ -72,7 +95,7 @@ def duration(seconds):
 
 def distance(meters, units):
     """Recover the distance the athlete meant, such as 1609 -> 1 mi."""
-    if units == "imperial":
+    if units == "imperial" and meters % 500:
         for grid in (1, 0.25, 0.1):
             miles = round(meters / METERS["mi"] / grid) * grid
             if miles and abs(miles * METERS["mi"] - meters) <= 2:
@@ -159,6 +182,8 @@ class Converter:
         amount = old.get("endConditionValue")
         if kind == "lap.button":
             return {"manual": True}
+        if not isinstance(amount, (int, float)):
+            fail(node, "endConditionValue is missing or is not a number.")
         if kind == "time":
             return {"duration": duration(amount)}
         if kind == "distance":
@@ -222,13 +247,11 @@ class Converter:
                 fail(node, "a repeat inside a strength repeat has no equivalent.")
             if kind == "rest":
                 rest = self.ending(node, old)
-                if (
-                    not exercises
-                    or "rest" in exercises[-1]
-                    or set(rest) != {"duration"}
-                ):
-                    fail(node, "a strength rest needs a duration and follows one set.")
-                exercises[-1]["rest"] = rest["duration"]
+                if not exercises or "rest" in exercises[-1]:
+                    fail(node, "a strength rest has to follow a set.")
+                if "manual" not in rest and "duration" not in rest:
+                    fail(node, "a strength rest ends on time or the lap button.")
+                exercises[-1]["rest"] = rest.get("duration", rest)
             else:
                 exercises.append(self.exercise(node, old))
         return exercises
@@ -256,9 +279,9 @@ class Converter:
 
 
 def scalar(value):
-    if isinstance(value, str) and not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", value):
-        return json.dumps(value, ensure_ascii=False)
-    return value if isinstance(value, str) else json.dumps(value)
+    if isinstance(value, str) and value in PLAIN:
+        return value
+    return json.dumps(value, ensure_ascii=False)
 
 
 def dump(items, indent):
@@ -371,6 +394,8 @@ class Migration:
             lines.append("type: run")
         self.insert(node, lines)
         if "garmin" in fields:
+            if sport == "race":
+                fail(fields["garmin"][0], "a race cannot have steps. Remove them.")
             self.garmin(*fields["garmin"], sport)
         if "skip_garmin" in fields:
             self.skip(*fields["skip_garmin"], "garmin" in fields)
@@ -475,11 +500,13 @@ class Migration:
         end = self.end(node)
         line = self.text.count("\n", 0, start) + 1
         for offset, text in enumerate(self.text[start:end].split("\n")):
-            if text.lstrip().startswith("#"):
-                self.notes.append(
-                    f"Line {line + offset}: dropped comment {text.strip()}"
-                )
+            self.note(line + offset, text)
         self.replace(start, end, new)
+
+    def note(self, line, text):
+        comment = comment_in(text)
+        if comment and not UNIT_NOTE.match(comment):
+            self.notes.append(f"Line {line}: dropped comment {comment}")
 
     def skip(self, key, value, structured):
         off = self.converter.value(value) is True
@@ -496,6 +523,8 @@ class Migration:
         if self.text[start : key.start_mark.index].strip():
             fail(key, "move skip_garmin below the first key of the workout.")
         stop = self.text.find("\n", value.end_mark.index)
+        rest = self.text[value.end_mark.index : None if stop < 0 else stop]
+        self.note(value.end_mark.line + 1, rest)
         self.replace(start, len(self.text) if stop < 0 else stop + 1, "")
 
     def strategy(self, node):
@@ -530,7 +559,7 @@ def main():
     args = parser.parse_args()
     output = args.output or args.plan.with_suffix(".v1.yaml")
     try:
-        text, notes = migrate(args.plan.read_text(encoding="utf-8"), args.units)
+        text, notes = migrate(args.plan.read_text(encoding="utf-8-sig"), args.units)
         errors = validate_plan(yaml.safe_load(text))
         if errors:
             lines = [f"{e['path']}: {e['message']}" for e in errors]

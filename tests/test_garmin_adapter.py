@@ -170,6 +170,22 @@ def test_strength_sets():
     assert "category" not in rest
 
 
+def test_strength_by_distance_and_until_ready():
+    carry = {"exercise": "farmers_walk", "sets": 2, "distance": m(40, "yd")}
+    (group, last) = lift(
+        dict(carry, rest={"manual": True}), {"exercise": "push_up", "sets": 1, "manual": True}
+    )
+    work, rest = group["workoutSteps"]
+    assert work["endCondition"]["conditionTypeId"] == 3
+    assert work["endConditionValue"] == 36.576
+    assert work["preferredEndConditionUnit"]["unitKey"] == "yard"
+    assert work["description"] == "40 yd"
+    assert rest["endCondition"]["conditionTypeId"] == 1
+    assert rest["targetType"] is None and "endConditionValue" not in rest
+    assert last["endCondition"]["conditionTypeId"] == 1
+    assert last["description"] == "Until done"
+
+
 def test_superset_and_single_timed_set():
     a = {"exercise": "dumbbell_row", "reps": 10, "rest": m(30, "s")}
     b = {"exercise": "push_up", "reps": 12}

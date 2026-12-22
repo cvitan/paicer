@@ -222,14 +222,23 @@
       "else": {"required": ["sets"], "$ref": "#/$defs/exercise"}
     },
     "exercise": {
-      "description": "An exercise has exactly one of reps or duration.",
+      "description": "An exercise ends on exactly one of reps, duration, distance or manual: true (the athlete presses a button).",
       "type": "object", "additionalProperties": false, "required": ["exercise"],
       "properties": {
         "exercise": {"$ref": "#/$defs/id"},
         "sets": {"$ref": "#/$defs/count"},
         "reps": {"$ref": "#/$defs/count"},
         "duration": {"$ref": "#/$defs/duration"},
-        "rest": {"$ref": "#/$defs/duration"},
+        "distance": {"$ref": "#/$defs/distance"},
+        "manual": {"const": true},
+        "rest": {
+          "if": {"required": ["manual"]},
+          "then": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"manual": {"const": true}}
+          },
+          "else": {"$ref": "#/$defs/duration"}
+        },
         "load": {
           "type": "object", "additionalProperties": false, "required": ["value", "unit"],
           "properties": {"value": {"$ref": "#/$defs/positive"}, "unit": {"enum": ["kg", "lb"]}}
@@ -237,7 +246,7 @@
         "rpe": {"$ref": "#/$defs/rpe"},
         "description": {"$ref": "#/$defs/text"}
       },
-      "oneOf": [{"required": ["reps"]}, {"required": ["duration"]}]
+      "oneOf": [{"required": ["reps"]}, {"required": ["duration"]}, {"required": ["distance"]}, {"required": ["manual"]}]
     }
   }
 }

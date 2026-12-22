@@ -158,8 +158,10 @@ def exercise_cue(exercise: Dict) -> str:
     if "reps" in exercise:
         count = exercise["reps"]
         amount = f"{count} rep{'' if count == 1 else 's'}"
+    elif "manual" in exercise:
+        amount = "Until done"
     else:
-        amount = format_measure(exercise["duration"])
+        amount = format_measure(exercise.get("duration") or exercise["distance"])
     effort = []
     if "load" in exercise:
         effort.append(format_measure(exercise["load"]))
