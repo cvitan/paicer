@@ -46,7 +46,7 @@ SQUAT = {
 @pytest.mark.parametrize(
     "fields,condition,value",
     [
-        ({"distance": m(5, "mi")}, 3, 8046.72),
+        ({"distance": m(1, "mi")}, 3, 1609.344),
         ({"distance": m(400, "m")}, 3, 400),
         ({"duration": m(8, "min")}, 2, 480),
         ({"manual": True}, 1, None),
@@ -64,6 +64,20 @@ def test_step_endings(fields, condition, value):
 )
 def test_step_types(kind, number):
     assert one(type=kind)["stepType"]["stepTypeId"] == number
+
+
+@pytest.mark.parametrize(
+    "unit,expected",
+    [
+        ("m", {"unitId": 1, "unitKey": "meter", "factor": 100.0}),
+        ("km", {"unitId": 2, "unitKey": "kilometer", "factor": 100000.0}),
+        ("mi", {"unitId": 4, "unitKey": "mile", "factor": 160934.4}),
+        ("yd", {"unitId": 230, "unitKey": "yard", "factor": 91.44}),
+    ],
+)
+def test_distance_is_shown_in_the_plan_unit(unit, expected):
+    """A 1 mi warmup once appeared as 1.61 km on an imperial account."""
+    assert one(distance=m(1, unit))["preferredEndConditionUnit"] == expected
 
 
 def test_heart_rate_zone():

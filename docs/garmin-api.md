@@ -32,6 +32,8 @@ Technical reference for Garmin Connect workout JSON. Use when changing the Garmi
 | `distance` | `distance` | 3 | meters |
 | `reps` | `reps` | 10 | count (strength only) |
 
+Distances also carry `preferredEndConditionUnit`, which sets the unit Connect shows. It overrides the account setting, so the adapter sends the unit the plan uses: `meter` (1), `kilometer` (2), `mile` (4) or `yard` (230).
+
 Garmin also has `calories` (4), `power` (5) and `iterations` (7), which Paicer does not use.
 
 ## Targets

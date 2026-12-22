@@ -44,6 +44,15 @@ SPORT_TYPES = {
 # the weight is displayed — the account's measurement system does that.
 WEIGHT_UNIT = {"unitId": 9, "unitKey": "pound", "factor": 453.59237}
 
+# Connect shows a distance in the unit sent with it, not the account's own.
+# Values come from workouts exported from Connect. The factor is centimetres.
+DISTANCE_UNITS = {
+    "m": {"unitId": 1, "unitKey": "meter", "factor": 100.0},
+    "km": {"unitId": 2, "unitKey": "kilometer", "factor": 100000.0},
+    "mi": {"unitId": 4, "unitKey": "mile", "factor": 160934.4},
+    "yd": {"unitId": 230, "unitKey": "yard", "factor": 91.44},
+}
+
 # Garmin's measurementSystem setting. statute_uk is left out because nobody
 # has checked which weight unit Connect shows for it.
 ACCOUNT_WEIGHT_UNITS = {"metric": "kg", "statute_us": "lb"}
@@ -168,7 +177,7 @@ class GarminIntegration(WorkoutIntegration):
         elif duration:
             condition, value = "time", round(to_seconds(duration), 2)
         elif distance:
-            condition, value = "distance", round(to_meters(distance), 2)
+            condition, value = "distance", round(to_meters(distance), 3)
         else:
             condition, value = "lap.button", None
         step = {
@@ -185,11 +194,7 @@ class GarminIntegration(WorkoutIntegration):
         if group is not None:
             step["childStepId"] = group
         if condition == "distance":
-            step["preferredEndConditionUnit"] = {
-                "unitId": 2,
-                "unitKey": "kilometer",
-                "factor": 100000.0,
-            }
+            step["preferredEndConditionUnit"] = DISTANCE_UNITS[distance["unit"]]
         return step
 
     def _endurance_step(self, step, sport, order, group):
