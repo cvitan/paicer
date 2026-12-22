@@ -6,6 +6,8 @@ AI-powered training plan manager for runtimes that support Agent Skills. Provide
 
 ## Get Started
 
+These skills require **Paicer CLI 0.3.0 or later** and Python 3.12 or later. Run `paicer version` to check your installation. Until 0.3.0 is published, install the CLI and skills from the same checkout. After upgrading from 0.2.x, run `paicer validate --plan PATH` and sign in again with `paicer login` before using Garmin.
+
 ### Portable Agent Skills suite
 
 From the repository root, install the CLI with `uv tool install .`. Then run `python3 scripts/build_skills.py ~/.agents/skills` for Codex or substitute your runtime’s skills directory. This installs both workflows with local guides and examples. Restart your runtime and ask it to create a Paicer plan or review training progress. The runtime needs local file and shell access.
@@ -95,3 +97,11 @@ Exercise names come from Garmin's own catalog (51 categories, 1,846 exercises), 
 
 Plans that include lifting get coaching guidance on splits, set and rep schemes, equipment substitutions, and — the part general lifting advice misses — how to place strength work so it doesn't compromise key runs or rides.
 
+
+
+## Release checks
+
+1. Run `uv sync --locked --group dev`, `uv run --locked pytest` and `uv run --locked ruff check src tests scripts evals`. CI checks the source archive against tracked CLI files, installs the built wheel in a clean Python 3.12 environment and checks the packed npm archive against the sources.
+2. Before publishing, run the [five trial scenarios](evals/README.md) with the assembled suite in each intended runtime. Record the runtime, model, commit and outcomes. Synthetic replays only test the grader.
+3. On an authorized test account with a fresh session, verify sign-in, upload, scheduling, replacement and cleanup with a uniquely named throwaway workout. Confirm the calendar and library after each operation. Never use an athlete’s active plan for this check.
+4. Publish the CLI release first (tag `0.3.0`). Verify that the CLI installs from PyPI. Then publish the plugin release (tag `plugin-0.3.0`). The plugin workflow checks the minimum CLI from PyPI before publishing the verified tarball.

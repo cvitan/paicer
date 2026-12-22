@@ -21,5 +21,5 @@ Covers running, cycling, swimming, track, strength training, and multisport. Str
 ## Requirements
 
 - [Claude Code](https://claude.ai/code)
-- [paicer CLI](https://pypi.org/project/paicer/) with `validate`, `plan show`, `plan apply` and `sync --dry-run`. Check command help before use.
+- [paicer CLI](https://pypi.org/project/paicer/) 0.3.0 or later with `validate`, `plan show`, `plan apply` and `sync --dry-run`. Check command help before use.
 - Garmin Connect account (optional — for workout sync)

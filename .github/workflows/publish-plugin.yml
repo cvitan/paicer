@@ -40,9 +40,22 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check the published CLI before releasing the plugin
+        run: |
+          python -m venv "$RUNNER_TEMP/paicer"
+          MINIMUM=$(python scripts/check_packages.py --minimum-cli)
+          "$RUNNER_TEMP/paicer/bin/pip" install "paicer==$MINIMUM"
+          "$RUNNER_TEMP/paicer/bin/paicer" plan apply --help
+          "$RUNNER_TEMP/paicer/bin/paicer" login --help
+
       - name: Assemble the portable suite
         run: python3 scripts/build_skills.py claude-plugin/skills
 
       - name: Publish to npm
-        run: npm publish
-        working-directory: claude-plugin
+        run: |
+          (cd claude-plugin && npm pack --pack-destination "$RUNNER_TEMP")
+          python scripts/check_packages.py "$RUNNER_TEMP"/paicer-claude-plugin-*.tgz
+          npm publish "$RUNNER_TEMP"/paicer-claude-plugin-*.tgz

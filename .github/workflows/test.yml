@@ -15,5 +15,19 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - run: uv sync --group dev
-      - run: uv run pytest
+      - run: uv sync --locked --group dev
+      - run: uv run --locked ruff check src tests scripts evals
+      - run: uv run --locked pytest
+      - name: Install and exercise the wheel
+        run: |
+          uv build
+          uv run --locked python scripts/check_packages.py dist/*.tar.gz
+          uv run --locked python scripts/check_packages.py dist/*.whl
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check the assembled npm package
+        run: |
+          python3 scripts/build_skills.py claude-plugin/skills
+          (cd claude-plugin && npm pack --pack-destination ../dist)
+          uv run --locked python scripts/check_packages.py dist/*.tgz

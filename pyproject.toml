@@ -1,6 +1,6 @@
 [project]
 name = "paicer"
-version = "0.2.1"
+version = "0.3.0"
 description = "Training plan tool: YAML to Garmin workouts and readable documents"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,3 +30,14 @@ artifacts = ["src/paicer/data/*.json"]
 
 [project.scripts]
 paicer = "paicer.cli:main"
+
+# Build the CLI from its own sources only. Local agent settings, athlete
+# plans and other projects in this checkout must never enter the sdist.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/paicer/**/*.py",
+    "/src/paicer/data/exercises.json",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
