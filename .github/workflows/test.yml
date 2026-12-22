@@ -21,6 +21,7 @@ jobs:
       - name: Install and exercise the wheel
         run: |
           uv build
+          uv run --locked python scripts/check_packages.py dist/*.tar.gz
           uv run --locked python scripts/check_packages.py dist/*.whl
       - uses: actions/setup-node@v6
         with:

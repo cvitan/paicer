@@ -101,7 +101,7 @@ Plans that include lifting get coaching guidance on splits, set and rep schemes,
 
 ## Release checks
 
-1. Run `uv sync --locked --group dev`, `uv run --locked pytest` and `uv run --locked ruff check src tests scripts evals`. CI also installs the built wheel in a clean Python 3.12 environment and checks the packed npm archive against the sources.
+1. Run `uv sync --locked --group dev`, `uv run --locked pytest` and `uv run --locked ruff check src tests scripts evals`. CI checks the source archive against tracked CLI files, installs the built wheel in a clean Python 3.12 environment and checks the packed npm archive against the sources.
 2. Before publishing, run the [five trial scenarios](evals/README.md) with the assembled suite in each intended runtime. Record the runtime, model, commit and outcomes. Synthetic replays only test the grader.
 3. On an authorized test account with a fresh session, verify sign-in, upload, scheduling, replacement and cleanup with a uniquely named throwaway workout. Confirm the calendar and library after each operation. Never use an athlete’s active plan for this check.
 4. Publish the CLI release first (tag `0.3.0`). Verify that the CLI installs from PyPI. Then publish the plugin release (tag `plugin-0.3.0`). The plugin workflow checks the minimum CLI from PyPI before publishing the verified tarball.

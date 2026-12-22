@@ -30,3 +30,14 @@ artifacts = ["src/paicer/data/*.json"]
 
 [project.scripts]
 paicer = "paicer.cli:main"
+
+# Build the CLI from its own sources only. Local agent settings, athlete
+# plans and other projects in this checkout must never enter the sdist.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/paicer/**/*.py",
+    "/src/paicer/data/exercises.json",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]

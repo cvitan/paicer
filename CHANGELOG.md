@@ -10,6 +10,7 @@
 - **Sign in again** with `paicer login` after upgrading. Garmin sessions replace Garth tokens and password storage.
 - Preview sync offline with `--dry-run`. Upload and schedule before replacing existing workouts by ID. A failed remote operation can still require manual cleanup.
 - Match reviews by sport and name. Day reviews include all sessions and missing interval pace is null.
+- Limit Python source archives to CLI code, the exercise catalog and package metadata.
 - Add five evaluation scenarios and distribution smoke tests.
 
 ## 2026-03-15

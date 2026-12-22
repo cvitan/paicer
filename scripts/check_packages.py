@@ -13,6 +13,34 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_sdist(package):
+    """Require a clean, tracked CLI source tree and the packaging metadata."""
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "--", "src/paicer"], cwd=ROOT, text=True
+    ).splitlines()
+    allowed = {path for path in tracked if path.endswith(".py")}
+    allowed.update(
+        {
+            ".gitignore",
+            "LICENSE",
+            "README.md",
+            "pyproject.toml",
+            "PKG-INFO",
+            "src/paicer/data/exercises.json",
+        }
+    )
+    expected = {f"paicer-{version}/{path}" for path in allowed}
+    with tarfile.open(package, "r:gz") as archive:
+        files = [member.name for member in archive if member.isfile()]
+        if any(not member.isfile() and not member.isdir() for member in archive):
+            raise ValueError("Unexpected link or special file in source archive")
+    if set(files) != expected or len(files) != len(expected):
+        raise ValueError(
+            f"Unexpected or missing source files: {sorted(set(files) ^ expected)}"
+        )
+
+
 def check_wheel(wheel):
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     with tempfile.TemporaryDirectory() as tmp:
@@ -90,11 +118,13 @@ if __name__ == "__main__":
     if args.minimum_cli:
         print(minimum_cli())
     elif args.artifact is None:
-        parser.error("Expected one wheel or npm tarball")
+        parser.error("Expected one sdist, wheel or npm tarball")
+    elif args.artifact.name.endswith(".tar.gz"):
+        check_sdist(args.artifact)
     elif args.artifact.suffix == ".whl":
         check_wheel(args.artifact)
     elif args.artifact.suffix == ".tgz":
         minimum_cli()
         check_plugin(args.artifact)
     else:
-        parser.error("Expected one wheel or npm tarball")
+        parser.error("Expected one sdist, wheel or npm tarball")
