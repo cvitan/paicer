@@ -108,7 +108,7 @@ def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate, c
     assert exc.value.code == 1
     assert expected_error in capsys.readouterr().out
     integration.authenticate.assert_not_called()
-    integration.delete_workout.assert_not_called()
+    integration.delete_by_id.assert_not_called()
     integration.upload_workout.assert_not_called()
     integration.schedule_workout.assert_not_called()
 
@@ -135,3 +135,49 @@ def test_offline_preview(tmp_path, monkeypatch, no_schedule):
     assert f"Upload W5: {LIFT['name']} (library only)" in result.output
     assert "Skipped: Rest" in result.output
     assert not (tmp_path / "config").exists()
+
+
+@pytest.mark.parametrize("failure", ["upload", "schedule", "delete", None])
+def test_replace_by_snapshot_id_only_after_success(tmp_path, failure, monkeypatch):
+    monkeypatch.setenv("PAICER_HOME", str(tmp_path))
+    from paicer.sync import run_sync
+    from paicer.integrations.garmin import GarminIntegration
+
+    path = tmp_path / "plan.yaml"
+    path.write_text(yaml.safe_dump(_plan([RUN])))
+    integration = GarminIntegration()
+    client = integration.client = MagicMock()
+    client.get_workouts.return_value = [{"workoutId": 11, "workoutName": f"W5: {RUN['name']}"}]
+    client.upload_workout.return_value = {"workoutId": 12}
+    if failure == "upload":
+        client.upload_workout.return_value = {}
+    if failure == "schedule":
+        client.connectapi.side_effect = RuntimeError("offline")
+    if failure == "delete":
+        client.connectapi.side_effect = [None, RuntimeError("offline")]
+    with patch("paicer.sync._get_integration", return_value=integration), patch.object(integration, "authenticate"):
+        if failure:
+            with pytest.raises(SystemExit, match="Check Garmin"):
+                run_sync(str(path), "w5")
+        else:
+            run_sync(str(path), "w5")
+    calls = client.connectapi.call_args_list
+    assert [c.kwargs["method"] for c in calls] == {
+        "upload": [], "schedule": ["POST"], "delete": ["POST", "DELETE"], None: ["POST", "DELETE"]
+    }[failure]
+    if len(calls) == 2:
+        assert calls[0].args[0].endswith("/12")
+        assert calls[1].args[0].endswith("/11")
+
+
+def test_remote_duplicates_across_pages(monkeypatch, tmp_path):
+    from paicer.integrations.garmin import GarminIntegration
+    monkeypatch.setenv("PAICER_HOME", str(tmp_path))
+    integration = GarminIntegration()
+    integration.client = MagicMock()
+    integration.client.get_workouts.side_effect = [
+        [{"workoutName": str(i), "workoutId": i} for i in range(1, 101)],
+        [{"workoutName": "1", "workoutId": 101}],
+    ]
+    with pytest.raises(ValueError, match="Multiple Garmin"):
+        integration.existing_workouts({"1"})

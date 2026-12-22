@@ -115,7 +115,11 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
             print(f"Skipped: {workout['name']}")
         return
 
-    integration.authenticate()
+    try:
+        integration.authenticate()
+        existing = integration.existing_workouts(prepared)
+    except Exception as exc:
+        raise SystemExit(f"Error before upload: {exc}") from exc
     for garmin_name, (workout_json, workout_date) in prepared.items():
         # A single day can hold more than one session — a run and a
         # lift, say — so name each one. Wider scopes print a header
@@ -130,15 +134,24 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
             else:
                 print("Syncing all workouts...")
 
+        previous = existing.get(garmin_name)
+        workout_id = None
+        stage = "upload"
         try:
-            integration.delete_workout(garmin_name)
             workout_id = integration.upload_workout(workout_json)
-
             if workout_date:
+                stage = "schedule"
                 integration.schedule_workout(workout_id, workout_date)
-        except Exception as e:
-            print(f"Error syncing {garmin_name}: {e}")
-            raise SystemExit(1)
+            if previous and previous != workout_id:
+                stage = "remove previous workout"
+                integration.delete_by_id(previous)
+        except Exception as exc:
+            # Never auto-delete on an uncertain network result.
+            raise SystemExit(
+                f"Failed to {stage} {garmin_name}: {exc}. "
+                f"Completed: {len(uploaded_names)}. Check Garmin before retrying "
+                f"(previous ID: {previous or 'none'}, upload ID: {workout_id or 'unknown'})."
+            ) from exc
 
         if workout_date:
             uploaded_dates.append(workout_date)

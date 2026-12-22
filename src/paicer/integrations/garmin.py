@@ -310,7 +310,7 @@ class GarminIntegration(WorkoutIntegration):
     def upload_workout(self, workout_data: dict) -> str:
         """Upload workout to Garmin Connect."""
         result = self.client.upload_workout(workout_data)
-        return str(result.get("workoutId"))
+        return self._workout_id(result)
 
     def schedule_workout(self, workout_id: str, date: str):
         """Schedule workout to Garmin calendar."""
@@ -318,16 +318,33 @@ class GarminIntegration(WorkoutIntegration):
         data = {"date": date}
         self.client.connectapi(url, method="POST", json=data)
 
-    def delete_workout(self, workout_name: str) -> bool:
-        """Delete Garmin workout by name."""
-        try:
-            workouts = self.client.get_workouts()
-            for workout in workouts:
-                if workout.get("workoutName") == workout_name:
-                    workout_id = workout.get("workoutId")
-                    url = f"/workout-service/workout/{workout_id}"
-                    self.client.connectapi(url, method="DELETE")
-                    return True
-            return False
-        except Exception:
-            return False
+    @staticmethod
+    def _workout_id(row):
+        value = str(row.get("workoutId"))
+        if not value.isascii() or not value.isdecimal() or int(value) < 1:
+            raise ValueError("Missing or invalid Garmin workout ID")
+        return value
+
+    def existing_workouts(self, names):
+        """Snapshot exact matches before any remote writes."""
+        existing = {}
+        seen = set()
+        while True:
+            rows = self.client.get_workouts(start=len(seen), limit=100)
+            if not isinstance(rows, list):
+                raise ValueError("Unexpected Garmin workout list")
+            for row in rows:
+                workout_id = self._workout_id(row)
+                if workout_id in seen:
+                    raise ValueError("Garmin returned overlapping pages. Retry sync.")
+                seen.add(workout_id)
+                name = row.get("workoutName")
+                if name in names:
+                    if name in existing:
+                        raise ValueError(f"Multiple Garmin workouts named {name}. Resolve duplicates before syncing.")
+                    existing[name] = workout_id
+            if len(rows) < 100:
+                return existing
+
+    def delete_by_id(self, workout_id):
+        self.client.connectapi(f"/workout-service/workout/{workout_id}", method="DELETE")

@@ -168,7 +168,7 @@ def review_plan(tmp_path):
         "plan": {"name": "Test", "start_date": "2026-01-05", "training_days": [1, 3], "overview": "Test."},
         "phases": [{"phase": 1, "name": "Base", "description": "Base.", "weeks": [
             {"week": 1, "description": "Week 1.", "workouts": [
-                {"day": 1, "name": "Easy Run", "type": "run", "description": "Easy"},
+                {"day": 1, "name": "Easy Run", "type": "run", "description": "Easy", "garmin": {"steps": [{"stepType": "interval", "endCondition": "lap.button", "targetType": "no.target"}]}},
                 {"day": 2, "name": "Tempo 5km", "type": "run", "description": "Tempo"},
             ]}
         ]}]
@@ -281,3 +281,51 @@ def test_review_day_field_lookup(config_home, review_plan):
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)
     assert data["planned"]["day"] == 1
+
+
+def test_review_pair_and_failed_details(config_home, review_plan):
+    import yaml
+    from paicer.cli import cli
+
+    plan = yaml.safe_load(review_plan.read_text())
+    plan["phases"][0]["weeks"][0]["workouts"][1]["day"] = 1
+    review_plan.write_text(yaml.safe_dump(plan))
+    garmin = _garmin_mock()
+    garmin.client.get_activity_typed_splits.side_effect = RuntimeError("offline")
+    with patch("paicer.integrations.garmin.GarminIntegration", return_value=garmin):
+        result = CliRunner().invoke(cli, ["review", "w1d1", "--plan", str(review_plan)])
+    first, second = json.loads(result.stdout)["sessions"]
+    assert first["activity"]["intervalsStatus"] == "fetch_failed"
+    assert second["status"] == "not_synced"
+
+
+def test_duplicate_activity_names_are_ambiguous():
+    from paicer.review_data import match_sessions
+    result, = match_sessions(1, [{"name": "Easy Run", "day": 1}],
+                            [MOCK_ACTIVITY, dict(MOCK_ACTIVITY, activityId=2)])
+    assert result["status"] == "ambiguous"
+    assert result["candidateIds"] == [1234, 2]
+    assert result["activity"] is None
+
+
+def test_review_distinguishes_excluded_and_unmatched():
+    from paicer.review_data import match_sessions
+    workouts = [
+        {"name": "Rest", "day": 1},
+        {"name": "Easy Run", "day": 2, "skip_garmin": True},
+        {"name": "Tempo", "day": 3, "has_garmin": True},
+    ]
+    rows = match_sessions(1, workouts, [MOCK_ACTIVITY])
+    assert [row["status"] for row in rows] == ["not_synced", "not_synced", "unmatched"]
+    assert all(row["activity"] is None for row in rows)
+
+
+def test_review_only_counts_syncable_duplicates():
+    from paicer.review_data import match_sessions
+
+    run = {"name": "Easy Run", "day": 3, "has_garmin": True}
+    planned = [dict(run, day=1, skip_garmin=True), dict(run, day=2, has_garmin=False), run]
+    rows = match_sessions(1, planned, [MOCK_ACTIVITY])
+    assert [r["status"] for r in rows] == ["not_synced", "not_synced", "matched"]
+    assert rows[2]["activity"] == MOCK_ACTIVITY
+    assert match_sessions(1, planned + [run], [MOCK_ACTIVITY], 3)[0]["status"] == "ambiguous"
