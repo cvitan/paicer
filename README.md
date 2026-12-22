@@ -61,7 +61,7 @@ Use `paicer validate --json` for automation. Exit code 0 means all checks passed
 
 ### Preview and save an edit
 
-Copy the active plan to a separate candidate and edit only the copy. Run `paicer plan apply candidate.yaml` for validation, a diff and a preview token. After agreement, run `paicer plan apply candidate.yaml --commit TOKEN`. Both commands accept `--plan`. If either file changed, preview again. The command saves a unique sibling `.bak` before atomic replacement. To restore, preview the backup as a candidate. Backups contain personal data. Keep them private.
+Copy the active plan to a separate candidate and edit only the copy. Run `paicer plan apply candidate.yaml` for validation, a diff and a preview token. After agreement, run `paicer plan apply candidate.yaml --commit TOKEN`. Both commands accept `--plan`. If either file changed, preview again. The command saves a unique sibling `.bak` before atomic replacement. To restore, preview the backup as a candidate. The replacement preserves standard permission bits. Backups are owner-only on POSIX and contain personal data. Keep them private.
 
 ### Garmin replacement and review
 

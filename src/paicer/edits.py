@@ -72,6 +72,7 @@ def update_plan(plan, candidate, approval=None):
                 backup.write(before)
                 backup.flush()
                 os.fsync(backup.fileno())
+            staged.chmod(target.stat().st_mode & 0o777)
             os.replace(staged, target)
     finally:
         lock.unlink()
