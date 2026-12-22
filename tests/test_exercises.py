@@ -2,6 +2,7 @@
 
 import json
 import re
+import runpy
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,8 @@ from paicer.cli import cli
 from paicer.exercises import catalog, exercise_name, search, unknown_exercise
 from paicer.integrations.garmin_exercises import garmin_exercise
 
-DATA = Path(__file__).parents[1] / "src/paicer/data"
+ROOT = Path(__file__).parents[1]
+DATA = ROOT / "src/paicer/data"
 
 
 def test_every_exercise_maps_to_one_garmin_entry():
@@ -71,3 +73,19 @@ def test_command():
     assert run("--category", "squatt").exit_code == 1
     assert run("--search", "zzz").exit_code == 1
     assert run("--search", "a", "--category", "squat").exit_code != 0
+
+
+def test_catalog_refresh_cannot_change_an_existing_id():
+    """Plans store ids, so losing one variant must not rename another."""
+    generator = runpy.run_path(str(ROOT / "scripts/generate_exercises.py"))
+    assign, check = generator["assign_ids"], generator["check_stable"]
+    published = assign([("PLANK", "PLANK"), ("SUSPENSION", "PLANK")])
+    assert set(published) == {"plank", "suspension_plank"}
+    with pytest.raises(SystemExit, match="suspension_plank"):
+        check(published, assign([("SUSPENSION", "PLANK")]))
+    with pytest.raises(SystemExit, match="plank"):
+        check(published, {**published, "plank": ("POSE", "PLANK")})
+    grown = assign([("PLANK", "PLANK"), ("SUSPENSION", "PLANK"), ("SQUAT", "NEW_ONE")])
+    check(published, grown)
+    # JSON stores each pair as a list.
+    check({key: list(pair) for key, pair in published.items()}, published)

@@ -327,5 +327,8 @@ def test_review_reports_sync_state_and_plan_units(config_home, review_plan):
         result = CliRunner().invoke(cli, ["review", "w1", "--plan", str(review_plan)])
     output = json.loads(result.stdout)
     assert [w["garmin_sync"] for w in output["planned"]] == [True, False]
+    ids = ["easy-run", "tempo-5km"]
+    assert [w["id"] for w in output["planned"]] == ids
+    assert [m["id"] for m in output["matches"]] == ids
     (logged,) = output["activities"][0]["exerciseSets"]
     assert (logged["weight"], logged["weightUnit"]) == (50.0, "lb")

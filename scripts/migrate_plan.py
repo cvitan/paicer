@@ -45,8 +45,12 @@ TARGETS = {
     6: "pace.zone",
 }
 FIELDS = {"strength": "exercises", "multisport": "legs"}
-# Comments that only repeat a value in other units, such as "# 5 mi".
-UNIT_NOTE = re.compile(r"#\s*~?[\d:.,–-]+\s*/?(?:km|mi|miles?|m|yds?|min|sec|s|lb|kg)\b")
+# Comments that only repeat a value in other units, such as "# 5 mi" or
+# "# 5:10/km in m/s (faster)". Anything more is the athlete's own note.
+UNIT_NOTE = re.compile(
+    r"#\s*~?[\d:.,–-]+\s*/?(?:km|mi|miles?|m|yds?|min|sec|s|lb|kg)"
+    r"(?:\s+in\s+m/s)?(?:\s+\((?:faster|slower)\))?"
+)
 CUE = re.compile(r"(\d+) reps?(?: @ RPE (\d+(?:\.\d+)?)(?:[-–](\d+(?:\.\d+)?))?)?")
 
 
@@ -393,7 +397,7 @@ class Migration:
 
     def plan(self, node):
         fields = pairs(node)
-        lines = [f"id: {slug(fields['name'][1].value)}", f"units: {self.units}"]
+        lines = [f"id: {json.dumps(slug(fields['name'][1].value))}", f"units: {self.units}"]
         if "training_days" not in fields:
             lines.append("training_days: [1, 2, 3, 4, 5, 6, 7]")
         self.insert(node, lines)
@@ -540,7 +544,7 @@ class Migration:
 
     def note(self, line, text):
         comment = comment_in(text)
-        if comment and not UNIT_NOTE.match(comment):
+        if comment and not UNIT_NOTE.fullmatch(comment):
             self.notes.append(f"Line {line}: dropped comment {comment}")
 
     def skip(self, key, value, structured):

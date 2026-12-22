@@ -44,6 +44,7 @@ def get_planned_workouts(plan_data, week_num):
                 for w in week["workouts"]:
                     workouts.append(
                         {
+                            "id": w["id"],
                             "day": w["day"],
                             "name": w["name"],
                             "type": w["type"],
@@ -464,6 +465,7 @@ def build_review(plan_data, week_num, day_num):
     else:
         output["matches"] = [
             {
+                "id": s["planned"]["id"],
                 "day": s["planned"]["day"],
                 "name": s["planned"]["name"],
                 "status": s["status"],

@@ -98,6 +98,18 @@ def assign_ids(pairs) -> dict[str, tuple[str, str]]:
     return dict(sorted(result.items()))
 
 
+def check_stable(published, mapping):
+    """Refuse to rename or repoint an id that plans may already use."""
+    changed = [
+        key for key, pair in published.items() if tuple(mapping.get(key, ())) != tuple(pair)
+    ]
+    if changed:
+        raise SystemExit(
+            f"These ids would disappear or change meaning: {', '.join(changed)}. "
+            "Nothing was written. Keep them in assign_ids before refreshing."
+        )
+
+
 def write(path, rows):
     """One entry per line, so a catalog update reads as a short diff."""
     lines = ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in rows.items())
@@ -107,6 +119,7 @@ def write(path, rows):
 
 def main() -> None:
     mapping = assign_ids(garmin_names())
+    check_stable(json.loads((DATA / "garmin-exercises.json").read_text()), mapping)
     write(
         DATA / "exercises.json",
         {

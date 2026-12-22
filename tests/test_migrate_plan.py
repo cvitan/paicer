@@ -475,6 +475,36 @@ def test_alias_layouts(layout):
     assert session["optional"] is False
 
 
+@pytest.mark.parametrize("name", ["2027", "2027-01-05", "1e3", "Null"])
+def test_plan_id_stays_text(name):
+    text = SMALL.replace("name: Small", f'name: "{name}"')
+    text = text.replace("SPORT", "run").replace("BODY", garmin(RUN))
+    data = yaml.safe_load(convert(text, "metric")[0])
+    assert validate_plan(data) == [] and data["plan"]["id"] == name.lower()
+
+
+@pytest.mark.parametrize(
+    "comment,reported",
+    [
+        ("# 1 mi", False),
+        ("# 7:55/mi", False),
+        ("# ~5 km", False),
+        ("# 5:10/km in m/s (faster)", False),
+        ("# 1 mi only if recovered, otherwise walk", True),
+        ("# 5 km (skip if knee hurts)", True),
+    ],
+)
+def test_only_pure_unit_notes_go_unreported(comment, reported):
+    body = (
+        "            garmin:\n              steps:\n"
+        "                - stepType: interval\n"
+        "                  endCondition: distance\n"
+        f"                  endConditionValue: 1609  {comment}\n"
+        "                  targetType: no.target\n"
+    )
+    assert bool(small(body)[1]) is reported
+
+
 def test_byte_order_mark(tmp_path):
     source = tmp_path / "plan.yaml"
     source.write_text(OLD, encoding="utf-8-sig")
