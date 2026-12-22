@@ -1,7 +1,7 @@
 ---
 name: create-plan
 description: Create or edit a Paicer training plan for running, cycling, swimming, triathlon or strength. Use for new training blocks, schedule changes or agreed workout adjustments.
-compatibility: Requires local files, a shell and a paicer CLI with validate, plan show, plan apply and sync --dry-run. Garmin requires network and user authentication.
+compatibility: Requires local files, a shell and paicer CLI >=0.3.0 with validate, plan show, plan apply and sync --dry-run. Garmin requires network and user authentication.
 ---
 
 # Create or edit a Paicer plan

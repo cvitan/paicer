@@ -1,7 +1,7 @@
 ---
 name: review-progress
 description: Compare completed Garmin activities or an athlete’s own account with a Paicer training week or session. Discuss evidence and adjust a plan only after agreement.
-compatibility: Requires local files, a shell and a paicer CLI with review, validate, plan show and plan apply. Live Garmin retrieval requires user authentication and network access.
+compatibility: Requires local files, a shell and paicer CLI >=0.3.0 with review, validate, plan show and plan apply. Live Garmin retrieval requires user authentication and network access.
 ---
 
 # Review training progress

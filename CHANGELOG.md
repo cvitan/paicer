@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Install both Agent Skills from shared sources. Plugin 0.3.0 requires CLI 0.3.0 or later.
+- Create strength and endurance blocks without a race. Discuss adjustments and review notes before writing.
+- Inspect a week or training slot with `plan show`. Preview exact changes and save a backup with `plan apply`.
+- Validate the full plan before rendering, review or sync. Plans must start at phase 1 and week 1. Fix validation errors before upgrading partial plans.
+- Prevent rendering over the source. Keep optional labels and nested repetitions.
+- **Sign in again** with `paicer login` after upgrading. Garmin sessions replace Garth tokens and password storage.
+- Preview sync offline with `--dry-run`. Upload and schedule before replacing existing workouts by ID. A failed remote operation can still require manual cleanup.
+- Match reviews by sport and name. Day reviews include all sessions and missing interval pace is null.
+- Add five evaluation scenarios and distribution smoke tests.
+
 ## 2026-03-15
 
 - Add training status to review data (VO2max, load balance, acute-to-chronic ratio)
