@@ -35,7 +35,7 @@ def _get_integration(name: str):
     raise ValueError(f"Integration '{name}' not found")
 
 
-def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False) -> None:
+def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_run: bool = False) -> None:
     """Sync workouts from plan to the configured integration."""
     filter_phase, filter_week, filter_day = parse_filter(filter_str)
 
@@ -51,7 +51,7 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False) -> None
 
     integration_name = os.getenv("WORKOUT_INTEGRATION", "garmin").lower()
     integration = _get_integration(integration_name)
-    integration.authenticate()
+    prepared = {}
 
     uploaded_dates = []
     uploaded_names = []
@@ -87,42 +87,62 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False) -> None
                         start_date, week_num, day_num, phase_training_days
                     )
 
-                # A single day can hold more than one session — a run and a
-                # lift, say — so name each one. Wider scopes print a header
-                # once and report a count at the end instead.
-                if filter_day:
-                    print(f"Syncing {garmin_name}")
-                elif len(uploaded_names) == 0:
-                    if filter_week:
-                        print(f"Syncing Week {filter_week}")
-                    elif filter_phase:
-                        print(f"Syncing Phase {filter_phase}")
-                    else:
-                        print("Syncing all workouts...")
-
-                try:
-                    integration.delete_workout(garmin_name)
-                    garmin_workout = {**workout, "name": garmin_name}
-                    workout_json = integration.build_workout(garmin_workout)
-                    workout_id = integration.upload_workout(workout_json)
-
-                    if not no_schedule and not is_optional and workout_date:
-                        integration.schedule_workout(workout_id, workout_date)
-                except Exception as e:
-                    print(f"Error: {e}")
+                if garmin_name in prepared:
+                    print(f"Error: Duplicate Garmin workout name: {garmin_name}")
                     raise SystemExit(1)
+                try:
+                    payload = integration.build_workout({**workout, "name": garmin_name})
+                except Exception as e:
+                    print(f"Error building {garmin_name}: {e}")
+                    raise SystemExit(1) from e
+                schedule_date = None if no_schedule or is_optional else workout_date
+                prepared[garmin_name] = (payload, schedule_date)
 
-                if workout_date and not is_optional:
-                    uploaded_dates.append(workout_date)
-                uploaded_names.append(garmin_name)
-
-    if not uploaded_names:
+    if not prepared:
         if skipped_workouts:
             for w in skipped_workouts:
                 print(f"Skipped: {w['name']} (session set to skip Garmin sync)")
             return
         print("Error: No workouts found matching filter")
         raise SystemExit(1)
+
+    if dry_run:
+        print("Offline preview. Sync replaces existing workouts with matching names.")
+        for name, (_, date) in prepared.items():
+            action = f"schedule for {date}" if date else "library only"
+            print(f"Upload {name} ({action})")
+        for workout in skipped_workouts:
+            print(f"Skipped: {workout['name']}")
+        return
+
+    integration.authenticate()
+    for garmin_name, (workout_json, workout_date) in prepared.items():
+        # A single day can hold more than one session — a run and a
+        # lift, say — so name each one. Wider scopes print a header
+        # once and report a count at the end instead.
+        if filter_day:
+            print(f"Syncing {garmin_name}")
+        elif len(uploaded_names) == 0:
+            if filter_week:
+                print(f"Syncing Week {filter_week}")
+            elif filter_phase:
+                print(f"Syncing Phase {filter_phase}")
+            else:
+                print("Syncing all workouts...")
+
+        try:
+            integration.delete_workout(garmin_name)
+            workout_id = integration.upload_workout(workout_json)
+
+            if workout_date:
+                integration.schedule_workout(workout_id, workout_date)
+        except Exception as e:
+            print(f"Error syncing {garmin_name}: {e}")
+            raise SystemExit(1)
+
+        if workout_date:
+            uploaded_dates.append(workout_date)
+        uploaded_names.append(garmin_name)
 
     count = len(uploaded_names)
     plural = f"{count} workouts " if count > 1 else ""
