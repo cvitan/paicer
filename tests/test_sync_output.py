@@ -90,17 +90,23 @@ def test_week_scope_still_prints_one_header(run_sync, capsys):
 
 
 @pytest.mark.parametrize("duplicate", [False, True])
-def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate):
+def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate, capsys):
     from paicer.sync import run_sync
 
     path = tmp_path / "plan.yaml"
     path.write_text(yaml.safe_dump(_plan([RUN, RUN if duplicate else LIFT])))
     integration = MagicMock()
-    integration.build_workout.side_effect = [{}, ValueError("bad steps")]
+    if duplicate:
+        integration.build_workout.return_value = {}
+        expected_error = "Duplicate Garmin workout name"
+    else:
+        integration.build_workout.side_effect = [{}, ValueError("bad steps")]
+        expected_error = "bad steps"
     with patch("paicer.sync._get_integration", return_value=integration):
         with pytest.raises(SystemExit) as exc:
             run_sync(str(path), "w5")
     assert exc.value.code == 1
+    assert expected_error in capsys.readouterr().out
     integration.authenticate.assert_not_called()
     integration.delete_workout.assert_not_called()
     integration.upload_workout.assert_not_called()
