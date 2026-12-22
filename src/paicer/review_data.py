@@ -269,19 +269,23 @@ def extract_training_status(status):
 
 def match_sessions(week, planned, activities, day=None):
     """Never choose silently between multiple activities or prescriptions."""
+    from collections import Counter
+
+    def syncable(workout):
+        return (not workout.get("skip_garmin") and workout.get("has_garmin", True)
+                and workout["name"].strip().casefold() != "rest")
+
+    counts = Counter(w["name"] for w in planned if syncable(w))
     sessions = []
     for workout in planned:
         if day is not None and workout["day"] != day:
             continue
         name = workout["name"]
         candidates = [a for a in activities if a.get("activityName") == f"W{week}: {name}"]
-        duplicate = sum(w["name"] == name for w in planned) > 1
-        if workout.get("skip_garmin") or name.strip().casefold() == "rest":
+        if not syncable(workout):
             status = "not_synced"
             candidates = []
-        elif not candidates and not workout.get("has_garmin", True):
-            status = "not_synced"
-        elif duplicate or len(candidates) > 1:
+        elif counts[name] > 1 or len(candidates) > 1:
             status = "ambiguous"
         elif candidates:
             status = "matched"

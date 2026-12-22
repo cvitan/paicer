@@ -168,7 +168,7 @@ def review_plan(tmp_path):
         "plan": {"name": "Test", "start_date": "2026-01-05", "training_days": [1, 3], "overview": "Test."},
         "phases": [{"phase": 1, "name": "Base", "description": "Base.", "weeks": [
             {"week": 1, "description": "Week 1.", "workouts": [
-                {"day": 1, "name": "Easy Run", "type": "run", "description": "Easy"},
+                {"day": 1, "name": "Easy Run", "type": "run", "description": "Easy", "garmin": {"steps": [{"stepType": "interval", "endCondition": "lap.button", "targetType": "no.target"}]}},
                 {"day": 2, "name": "Tempo 5km", "type": "run", "description": "Tempo"},
             ]}
         ]}]
@@ -318,3 +318,14 @@ def test_review_distinguishes_excluded_and_unmatched():
     rows = match_sessions(1, workouts, [MOCK_ACTIVITY])
     assert [row["status"] for row in rows] == ["not_synced", "not_synced", "unmatched"]
     assert all(row["activity"] is None for row in rows)
+
+
+def test_review_only_counts_syncable_duplicates():
+    from paicer.review_data import match_sessions
+
+    run = {"name": "Easy Run", "day": 3, "has_garmin": True}
+    planned = [dict(run, day=1, skip_garmin=True), dict(run, day=2, has_garmin=False), run]
+    rows = match_sessions(1, planned, [MOCK_ACTIVITY])
+    assert [r["status"] for r in rows] == ["not_synced", "not_synced", "matched"]
+    assert rows[2]["activity"] == MOCK_ACTIVITY
+    assert match_sessions(1, planned + [run], [MOCK_ACTIVITY], 3)[0]["status"] == "ambiguous"
