@@ -258,6 +258,11 @@ def test_humanize():
 
 # --- plan validation -------------------------------------------------------
 
+def exercise_errors(data):
+    from paicer.validation import validate_plan
+    return [e for e in validate_plan({"plan": {}, **data}) if e["code"] == "invalid_exercise"]
+
+
 def _plan_with(steps):
     return {"phases": [{"phase": 1, "weeks": [{"week": 3, "workouts": [
         {"day": 1, "type": "strength", "name": "Upper Push",
@@ -266,31 +271,27 @@ def _plan_with(steps):
 
 
 def test_plan_validation_passes_for_valid_exercises():
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"stepType": "interval", "endCondition": "reps", "endConditionValue": 8,
          "targetType": "no.target", "category": "BENCH_PRESS",
          "exerciseName": "BARBELL_BENCH_PRESS"},
     ])
-    assert validate_strength_exercises(plan) == []
+    assert exercise_errors(plan) == []
 
 
 def test_plan_validation_reports_bad_exercise_with_context():
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"stepType": "interval", "endCondition": "reps", "endConditionValue": 8,
          "targetType": "no.target", "category": "SQUAT",
          "exerciseName": "BARBELL_BACK_SQUATS"},
     ])
-    errors = validate_strength_exercises(plan)
+    errors = exercise_errors(plan)
     assert len(errors) == 1
-    assert "Week 3" in errors[0]
-    assert "Upper Push" in errors[0]
-    assert "BARBELL_BACK_SQUAT" in errors[0]
+    assert errors[0]["path"].endswith("workouts[0].garmin.steps[0]")
+    assert "BARBELL_BACK_SQUAT" in errors[0]["message"]
 
 
 def test_plan_validation_descends_into_repeat_groups():
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"numberOfIterations": 3, "stepType": "repeat", "steps": [
             {"stepType": "interval", "endCondition": "reps",
@@ -298,36 +299,33 @@ def test_plan_validation_descends_into_repeat_groups():
              "category": "SQUAT", "exerciseName": "NOT_A_REAL_LIFT"},
         ]},
     ])
-    assert len(validate_strength_exercises(plan)) == 1
+    assert len(exercise_errors(plan)) == 1
 
 
 def test_plan_validation_ignores_rest_steps():
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"stepType": "rest", "endCondition": "time", "endConditionValue": 60},
     ])
-    assert validate_strength_exercises(plan) == []
+    assert exercise_errors(plan) == []
 
 
 def test_plan_validation_requires_both_fields():
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"stepType": "interval", "endCondition": "reps", "endConditionValue": 8,
          "targetType": "no.target", "exerciseName": "BARBELL_BACK_SQUAT"},
     ])
-    errors = validate_strength_exercises(plan)
+    errors = exercise_errors(plan)
     assert len(errors) == 1
-    assert "category" in errors[0]
+    assert "category" in errors[0]["message"]
 
 
 def test_plan_validation_skips_non_strength_workouts():
-    from paicer.plan_utils import validate_strength_exercises
     plan = {"phases": [{"phase": 1, "weeks": [{"week": 1, "workouts": [
         {"day": 1, "type": "run", "name": "Easy", "garmin": {"steps": [
             {"stepType": "interval", "category": "NONSENSE"},
         ]}},
     ]}]}]}
-    assert validate_strength_exercises(plan) == []
+    assert exercise_errors(plan) == []
 
 
 # --- review normalization --------------------------------------------------
@@ -537,14 +535,12 @@ def test_example_strength_plan_is_valid(monkeypatch, tmp_path):
     import yaml
     from pathlib import Path
     monkeypatch.setenv("PAICER_HOME", str(tmp_path))
-    from paicer.plan_utils import (
-        validate_strength_exercises, validate_training_days,
-    )
+    from paicer.validation import validate_plan
 
     path = Path(__file__).parent.parent / "examples" / "strength-8week.yaml"
     plan = yaml.safe_load(path.read_text())
-    assert validate_training_days(plan) == []
-    assert validate_strength_exercises(plan) == []
+    assert validate_plan(plan) == []
+    assert exercise_errors(plan) == []
 
 
 def test_example_strength_plan_builds_garmin_json(monkeypatch, tmp_path):
@@ -639,23 +635,21 @@ def test_rest_step_keeps_weight_unit_like_connect():
 def test_non_rest_step_without_exercise_is_rejected():
     """A strength step with no exercise becomes a phantom set on the
     watch — the bug that made warmup steps unusable."""
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"stepType": "warmup", "endCondition": "time",
          "endConditionValue": 300, "targetType": "no.target"},
     ])
-    errors = validate_strength_exercises(plan)
+    errors = exercise_errors(plan)
     assert len(errors) == 1
-    assert "category and exerciseName" in errors[0]
+    assert "category and exerciseName" in errors[0]["message"]
 
 
 def test_interval_step_without_exercise_is_rejected():
-    from paicer.plan_utils import validate_strength_exercises
     plan = _plan_with([
         {"stepType": "interval", "endCondition": "reps",
          "endConditionValue": 8, "targetType": "no.target"},
     ])
-    assert len(validate_strength_exercises(plan)) == 1
+    assert len(exercise_errors(plan)) == 1
 
 
 def test_upload_normalizes_exercise_identifiers(integration):

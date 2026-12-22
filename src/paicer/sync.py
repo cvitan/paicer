@@ -1,11 +1,8 @@
+import json
 import os
 import re
-from .plan_utils import (
-    calculate_workout_date,
-    load_plan,
-    validate_strength_exercises,
-    validate_training_days,
-)
+from .plan_utils import calculate_workout_date
+from .validation import require_plan
 
 
 def parse_filter(filter_str: str) -> tuple[int | None, int | None, int | None]:
@@ -39,13 +36,7 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
     """Sync workouts from plan to the configured integration."""
     filter_phase, filter_week, filter_day = parse_filter(filter_str)
 
-    data = load_plan(plan_file)
-    errors = validate_training_days(data) + validate_strength_exercises(data)
-    if errors:
-        for e in errors:
-            print(f"Error: {e}")
-        raise SystemExit(1)
-
+    data = require_plan(plan_file)
     start_date = data["plan"]["start_date"]
     global_training_days = data["plan"].get("training_days", [1, 2, 3, 4, 5, 6, 7])
 
@@ -92,6 +83,7 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
                     raise SystemExit(1)
                 try:
                     payload = integration.build_workout({**workout, "name": garmin_name})
+                    json.dumps(payload, allow_nan=False)
                 except Exception as e:
                     print(f"Error building {garmin_name}: {e}")
                     raise SystemExit(1) from e
@@ -159,7 +151,9 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
 
     count = len(uploaded_names)
     plural = f"{count} workouts " if count > 1 else ""
-    if no_schedule:
+    if not no_schedule and len(uploaded_dates) < count:
+        print(f"✓ Uploaded {count} workouts to Garmin Connect. Scheduled: {len(uploaded_dates)}. Library only: {count - len(uploaded_dates)}.")
+    elif no_schedule:
         if filter_day:
             print(f"✓ Uploaded {plural}to Garmin Connect")
         else:
