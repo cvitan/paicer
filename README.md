@@ -35,6 +35,7 @@ If you prefer to run paicer directly rather than through the Claude plugin:
 ```bash
 paicer render --plan my-plan.yaml               # Generate Markdown
 paicer render --html --plan my-plan.yaml        # Generate HTML
+paicer sync w7 --dry-run --plan my-plan.yaml    # Preview uploads and dates offline
 paicer sync w7 --plan my-plan.yaml              # Sync week 7 to Garmin
 paicer sync w7d2 --plan my-plan.yaml            # Sync specific workout
 paicer sync p2 --plan my-plan.yaml              # Sync entire phase

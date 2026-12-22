@@ -105,9 +105,10 @@ def render(html, fmt, output, plan_path):
 
 @cli.command()
 @click.argument("scope")
+@click.option("--dry-run", is_flag=True, help="Preview uploads and dates offline without contacting Garmin")
 @click.option("--no-schedule", is_flag=True, help="Upload to library only, skip calendar scheduling")
 @click.option("--plan", "plan_path", type=click.Path(exists=True), default=None, help="Path to plan YAML (overrides config)")
-def sync(scope, no_schedule, plan_path):
+def sync(scope, no_schedule, plan_path, dry_run):
     """Sync workouts to Garmin Connect.
 
     SCOPE: p1 (phase 1), w7 (week 7), w7d2 (week 7 day 2), or all
@@ -118,9 +119,11 @@ def sync(scope, no_schedule, plan_path):
     if plan_path is None:
         plan_path = get_plan_path()
     if plan_path is None:
+        if dry_run:
+            raise click.UsageError("No plan configured. Pass --plan for an offline preview.")
         plan_path = prompt_and_save_plan_path()
 
-    run_sync(plan_path, scope, no_schedule)
+    run_sync(plan_path, scope, no_schedule, dry_run=dry_run)
 
 
 @cli.command()
