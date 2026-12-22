@@ -75,6 +75,8 @@ Copy the active plan to a separate candidate and edit only the copy. Run `paicer
 
 ### Garmin replacement and review
 
+Run `paicer login` in your own terminal before the first sync or Garmin review, including after upgrading from 0.2.x. Repeat to replace an expired session or switch accounts. Sync and review never ask for Garmin credentials. Paicer stores session tokens under `~/.paicer/garmin-session` (or inside `PAICER_HOME`) and no longer saves passwords. Existing keyring entries and legacy Garth tokens remain untouched.
+
 Sync checks the workout library for exact week-prefixed names and stops on ambiguous matches. It uploads and schedules before deleting the previous ID. Renaming a workout creates a new identity. A network failure can leave both copies. Check the reported IDs and calendar before retrying. The offline preview cannot check the remote library.
 
 Week reviews include `matches`. Day reviews include every session in `sessions` and retain the original fields for single sessions. Rest and skipped entries use `not_synced`. Ambiguous matches list candidate activity IDs. Inspect `intervalsStatus` or `exerciseSetsStatus` before interpreting empty details. A failed fetch does not imply missed training.
