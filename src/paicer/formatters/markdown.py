@@ -35,7 +35,7 @@ class MarkdownFormatter(DocumentFormatter):
             return ""
 
         # Build day prefix (weekday + date, plus optional tag if applicable)
-        prefix = ""
+        prefix = "Optional: " if is_optional else ""
         if day_num and show_day_label:
             if day_num <= len(training_days):
                 workout_date = calculate_workout_date(
@@ -84,14 +84,7 @@ class MarkdownFormatter(DocumentFormatter):
         steps = extract_step_lines(workout)
         if steps:
             line += "\n"
-            for item in steps:
-                if isinstance(item, tuple):
-                    reps, nested = item
-                    line += f"- {reps}x:\n"
-                    for n in nested:
-                        line += f"  - {n}\n"
-                else:
-                    line += f"- {item}\n"
+            line += _step_list(steps)
 
         return line
 
@@ -159,3 +152,16 @@ class MarkdownFormatter(DocumentFormatter):
                     prev_day = day_num
 
         return "\n".join(md)
+
+
+
+def _step_list(steps, indent=""):
+    lines = []
+    for item in steps:
+        if isinstance(item, tuple):
+            reps, nested = item
+            lines.append(f"{indent}- {reps}x:\n")
+            lines.append(_step_list(nested, indent + "  "))
+        else:
+            lines.append(f"{indent}- {item}\n")
+    return "".join(lines)

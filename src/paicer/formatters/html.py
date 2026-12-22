@@ -1,6 +1,5 @@
 """HTML formatter."""
 
-from typing import Dict
 from ..plan_utils import (
     calculate_workout_date,
     calculate_week_dates,
@@ -212,6 +211,8 @@ class HTMLFormatter(DocumentFormatter):
                     desc = workout["description"]
                     emoji = SPORT_EMOJI.get(workout.get("type", ""), "")
                     workout_title = f"{emoji} {name}" if emoji else name
+                    if same_day and is_optional:
+                        workout_title += " (Optional)"
 
                     html.append(f"      <tr{row_class}>")
                     html.append("        <td></td>")
@@ -289,15 +290,7 @@ class HTMLFormatter(DocumentFormatter):
                         steps = extract_step_lines(workout)
                         if steps:
                             desc_html += "<ol class='workout-steps'>"
-                            for item in steps:
-                                if isinstance(item, tuple):
-                                    reps, nested = item
-                                    desc_html += f"<li>{reps}x:<ul>"
-                                    for n in nested:
-                                        desc_html += f"<li>{n}</li>"
-                                    desc_html += "</ul></li>"
-                                else:
-                                    desc_html += f"<li>{item}</li>"
+                            desc_html += _step_list(steps)
                             desc_html += "</ol>"
                     html.append(f"        <td class='workout-desc'>{desc_html}</td>")
                     html.append("      </tr>")
@@ -310,3 +303,15 @@ class HTMLFormatter(DocumentFormatter):
         html.append("</html>")
 
         return "\n".join(html)
+
+
+
+def _step_list(steps):
+    lines = []
+    for item in steps:
+        if isinstance(item, tuple):
+            reps, nested = item
+            lines.append(f"<li>{reps}x:<ul>{_step_list(nested)}</ul></li>")
+        else:
+            lines.append(f"<li>{item}</li>")
+    return "".join(lines)

@@ -59,6 +59,7 @@ def prompt_and_save_plan_path() -> str:
         "Path to your plan YAML file",
         type=click.Path(exists=True, dir_okay=False),
     )
+    plan = str(Path(plan).resolve())
     cfg = read_config()
     cfg["plan"] = plan
     write_config(cfg)

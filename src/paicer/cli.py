@@ -113,21 +113,25 @@ def render(html, fmt, output, plan_path):
 
     result = render_plan(plan_path, html=html, paper_format=fmt)
 
+    from pathlib import Path
     if output is None:
-        from pathlib import Path
         stem = Path(plan_path).stem
         ext = ".html" if html else ".md"
         output = str(Path(plan_path).parent / (stem + ext))
 
-    with open(output, "w", encoding="utf-8") as f:
-        f.write(result)
+    try:
+        if Path(output).exists() and Path(output).samefile(plan_path):
+            raise click.ClickException("Output would overwrite the source plan. Choose another path.")
+        Path(output).write_text(result, encoding="utf-8")
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(output)
 
 
 @cli.command()
 @click.argument("scope")
 @click.option("--dry-run", is_flag=True, help="Preview uploads and dates offline without contacting Garmin")
-@click.option("--no-schedule", is_flag=True, help="Upload to library only, skip calendar scheduling")
+@click.option("--no-schedule", is_flag=True, help="Replace matching workouts with unscheduled library copies, even if previously scheduled")
 @click.option("--plan", "plan_path", type=click.Path(exists=True), default=None, help="Path to plan YAML (overrides config)")
 def sync(scope, no_schedule, plan_path, dry_run):
     """Sync workouts to Garmin Connect.
@@ -196,22 +200,8 @@ def review(scope, plan_path):
     """
     import json
     import re
-    from .config import get_plan_path, prompt_and_save_plan_path
-    from .review_data import (
-        find_current_week, get_week_dates, get_planned_workouts,
-        get_activity_intervals, get_activity_exercise_sets,
-        extract_training_status, match_sessions,
-    )
-    from .config import get_units
-    from .plan_utils import load_plan
-    from .integrations.garmin import GarminIntegration
-
-    if plan_path is None:
-        plan_path = get_plan_path()
-    if plan_path is None:
-        plan_path = prompt_and_save_plan_path()
-
-    plan_data = load_plan(plan_path)
+    from .review_data import find_current_week, build_review
+    plan_data = _checked_plan(plan_path, False)
     start_date = plan_data["plan"]["start_date"]
 
     week_num = None
@@ -228,92 +218,10 @@ def review(scope, plan_path):
     if week_num is None:
         week_num = find_current_week(start_date)
 
-    week_start, week_end, search_start, search_end = get_week_dates(start_date, week_num)
-    planned = get_planned_workouts(plan_data, week_num)
-    if not planned or (day_num is not None and not any(w["day"] == day_num for w in planned)):
-        raise click.BadParameter("No workouts in the selected week or training slot.")
-
     try:
-        garmin = GarminIntegration()
-        garmin.authenticate()
-        activities = garmin.client.get_activities_by_date(
-            search_start.strftime("%Y-%m-%d"),
-            search_end.strftime("%Y-%m-%d"),
-        )
-    except Exception as e:
-        raise click.ClickException(f"Failed to fetch Garmin data: {e}")
-
-    units = get_units()
-    activity_data = []
-    for a in activities:
-        activity_id = a.get("activityId")
-        activity_type = a.get("activityType", {}).get("typeKey", "unknown")
-        entry = {
-            "activityId": activity_id,
-            "activityName": a.get("activityName"),
-            "activityType": activity_type,
-            "startTimeLocal": a.get("startTimeLocal"),
-            "distance": a.get("distance"),
-            "duration": a.get("duration"),
-            "averageSpeed": a.get("averageSpeed"),
-            "averageHR": a.get("averageHR"),
-            "maxHR": a.get("maxHR"),
-            "averagePower": a.get("averagePower"),
-            "maxPower": a.get("maxPower"),
-            "elevationGain": a.get("elevationGain"),
-            "elevationLoss": a.get("elevationLoss"),
-            "aerobicTrainingEffect": a.get("aerobicTrainingEffect"),
-            "hrTimeInZones": {
-                f"zone{i}": a.get(f"hrTimeInZone_{i}")
-                for i in range(1, 6)
-                if a.get(f"hrTimeInZone_{i}") is not None
-            },
-        }
-        strength = activity_type == "strength_training"
-        field = "exerciseSets" if strength else "intervals"
-        details = None
-        if activity_id:
-            details = (get_activity_exercise_sets(garmin, activity_id, units)
-                       if strength else get_activity_intervals(garmin, activity_id))
-        entry[field] = details or []
-        entry[field + "Status"] = (
-            "unavailable" if not activity_id else "fetch_failed" if details is None
-            else "available" if details else "not_recorded"
-        )
-        activity_data.append(entry)
-
-    training_status = {}
-    try:
-        status = garmin.client.get_training_status(week_end.strftime("%Y-%m-%d"))
-        training_status = extract_training_status(status)
-    except Exception as e:
-        click.echo(f"Warning: failed to fetch training status: {e}", err=True)
-
-    output = {
-        "week": week_num,
-        "week_dates": {
-            "start": week_start.strftime("%Y-%m-%d"),
-            "end": week_end.strftime("%Y-%m-%d"),
-        },
-        "planned": planned,
-        "activities": activity_data,
-        "trainingStatus": training_status,
-    }
-
-    sessions = match_sessions(week_num, planned, activity_data, day_num)
-    if day_num is not None:
-        output = {"week": week_num, "day": day_num}
-        if len(sessions) == 1:
-            # Keep legacy single-session fields for existing clients.
-            output.update(planned=sessions[0]["planned"], activity=sessions[0]["activity"])
-        output["sessions"] = sessions
-    else:
-        output["matches"] = [
-            {"day": s["planned"]["day"], "name": s["planned"]["name"],
-             "status": s["status"], "candidateIds": s["candidateIds"]}
-            for s in sessions
-        ]
-
+        output = build_review(plan_data, week_num, day_num)
+    except (ValueError, OverflowError) as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(json.dumps(output, indent=2))
 
 

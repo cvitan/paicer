@@ -10,7 +10,7 @@ def _plan(workouts):
         "plan": {"name": "T", "start_date": "2026-01-05", "overview": "x",
                  "training_days": [1, 2, 3]},
         "phases": [{"phase": 1, "name": "P", "description": "d",
-                    "weeks": [{"week": 5, "description": "d",
+                    "weeks": [{"week": 1, "description": "d",
                                "workouts": workouts}]}],
     }
 
@@ -44,6 +44,7 @@ def run_sync(tmp_path, monkeypatch):
         path.write_text(yaml.safe_dump(_plan(workouts)))
         from paicer.sync import run_sync as rs
         integration = MagicMock()
+        integration.build_workout.return_value = {}
         integration.upload_workout.return_value = "123"
         with patch("paicer.sync._get_integration", return_value=integration):
             rs(str(path), scope, no_schedule)
@@ -52,40 +53,40 @@ def run_sync(tmp_path, monkeypatch):
 
 def test_day_with_two_sessions_names_both(run_sync, capsys):
     """A run and a lift on the same day must both be listed."""
-    run_sync([RUN, LIFT], "w5d3")
+    run_sync([RUN, LIFT], "w1d3")
     out = capsys.readouterr().out
-    assert "Syncing W5: Marathon Pace 3x1.5 mi" in out
-    assert "Syncing W5: Upper A 3x8" in out
+    assert "Syncing W1: Marathon Pace 3x1.5 mi" in out
+    assert "Syncing W1: Upper A 3x8" in out
 
 
 def test_day_with_two_sessions_reports_count(run_sync, capsys):
-    run_sync([RUN, LIFT], "w5d3")
+    run_sync([RUN, LIFT], "w1d3")
     out = capsys.readouterr().out
     assert "✓ Synced 2 workouts to Garmin Connect and scheduled for" in out
 
 
 def test_single_session_day_output_unchanged(run_sync, capsys):
     """The common case must read exactly as it did before."""
-    run_sync([RUN], "w5d3")
+    run_sync([RUN], "w1d3")
     out = capsys.readouterr().out
-    assert "Syncing W5: Marathon Pace 3x1.5 mi" in out
+    assert "Syncing W1: Marathon Pace 3x1.5 mi" in out
     assert "✓ Synced to Garmin Connect and scheduled for" in out
     assert "1 workout" not in out
 
 
 def test_no_schedule_day_with_two_sessions(run_sync, capsys):
-    run_sync([RUN, LIFT], "w5d3", no_schedule=True)
+    run_sync([RUN, LIFT], "w1d3", no_schedule=True)
     out = capsys.readouterr().out
-    assert out.count("Syncing W5:") == 2
+    assert out.count("Syncing W1:") == 2
     assert "✓ Uploaded 2 workouts to Garmin Connect" in out
 
 
 def test_week_scope_still_prints_one_header(run_sync, capsys):
     """Wider scopes keep the single header plus a count."""
-    run_sync([RUN, LIFT], "w5")
+    run_sync([RUN, LIFT], "w1")
     out = capsys.readouterr().out
-    assert out.count("Syncing Week 5") == 1
-    assert "Syncing W5: Upper A 3x8" not in out
+    assert out.count("Syncing Week 1") == 1
+    assert "Syncing W1: Upper A 3x8" not in out
     assert "✓ Synced 2 workouts to Garmin Connect" in out
 
 
@@ -104,9 +105,9 @@ def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate, c
         expected_error = "bad steps"
     with patch("paicer.sync._get_integration", return_value=integration):
         with pytest.raises(SystemExit) as exc:
-            run_sync(str(path), "w5")
+            run_sync(str(path), "w1")
     assert exc.value.code == 1
-    assert expected_error in capsys.readouterr().out
+    assert expected_error in (capsys.readouterr().err if duplicate else capsys.readouterr().out)
     integration.authenticate.assert_not_called()
     integration.delete_by_id.assert_not_called()
     integration.upload_workout.assert_not_called()
@@ -123,16 +124,16 @@ def test_offline_preview(tmp_path, monkeypatch, no_schedule):
     path.write_text(yaml.safe_dump(_plan([
         RUN, dict(LIFT, optional=True), dict(RUN, name="Rest", skip_garmin=True),
     ])))
-    args = ["sync", "w5", "--dry-run", "--plan", str(path)]
+    args = ["sync", "w1", "--dry-run", "--plan", str(path)]
     if no_schedule:
         args.append("--no-schedule")
     with patch("paicer.integrations.garmin.GarminIntegration.authenticate") as auth:
         result = CliRunner().invoke(cli, args)
     auth.assert_not_called()
     assert result.exit_code == 0, result.output
-    action = "library only" if no_schedule else "schedule for 2026-02-04"
-    assert f"Upload W5: {RUN['name']} ({action})" in result.output
-    assert f"Upload W5: {LIFT['name']} (library only)" in result.output
+    action = "library only" if no_schedule else "schedule for 2026-01-07"
+    assert f"Upload W1: {RUN['name']} ({action})" in result.output
+    assert f"Upload W1: {LIFT['name']} (library only)" in result.output
     assert "Skipped: Rest" in result.output
     assert not (tmp_path / "config").exists()
 
@@ -147,7 +148,7 @@ def test_replace_by_snapshot_id_only_after_success(tmp_path, failure, monkeypatc
     path.write_text(yaml.safe_dump(_plan([RUN])))
     integration = GarminIntegration()
     client = integration.client = MagicMock()
-    client.get_workouts.side_effect = [[{"workoutId": 11, "workoutName": f"W5: {RUN['name']}"}], []]
+    client.get_workouts.side_effect = [[{"workoutId": 11, "workoutName": f"W1: {RUN['name']}"}], []]
     client.upload_workout.return_value = {"workoutId": 12}
     if failure == "upload":
         client.upload_workout.return_value = {}
@@ -158,13 +159,13 @@ def test_replace_by_snapshot_id_only_after_success(tmp_path, failure, monkeypatc
     with patch("paicer.sync._get_integration", return_value=integration), patch.object(integration, "authenticate"):
         if failure:
             with pytest.raises(SystemExit, match="Check Garmin"):
-                run_sync(str(path), "w5")
+                run_sync(str(path), "w1")
         else:
-            run_sync(str(path), "w5")
+            run_sync(str(path), "w1")
     if failure == "upload":
         client.schedule_workout.assert_not_called()
     else:
-        client.schedule_workout.assert_called_once_with("12", "2026-02-04")
+        client.schedule_workout.assert_called_once_with("12", "2026-01-07")
     if failure in ("upload", "schedule"):
         client.delete_workout.assert_not_called()
     else:

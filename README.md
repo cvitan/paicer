@@ -61,7 +61,7 @@ The command validates the complete plan offline. Use `--plan path/to/plan.yaml` 
 
 ### Validate a plan
 
-Run `paicer validate` to check the configured plan without writing files, prompting or contacting Garmin. Pass `--plan` to check another file. The command checks required fields, consecutive phase and week numbers starting at 1, training slots, workout types, duplicate Garmin names, step identifiers and strength exercises. It does not assess coaching quality or guarantee Garmin acceptance.
+Run `paicer validate` to check the configured plan without writing files, prompting or contacting Garmin. Pass `--plan` to check another file. The command checks required fields, consecutive phase and week numbers starting at 1, training slots, workout types, duplicate Garmin names, step identifiers, target ranges, HR zones, weights and strength exercises. Render, sync and review run these checks on the entire plan before selecting sessions. Partial plans must include sequential phases and weeks starting at 1. It does not assess coaching quality or guarantee Garmin acceptance.
 
 Use `paicer validate --json` for automation. Exit code 0 means all checks passed. Exit code 1 means the plan was unavailable or failed validation. Each error includes a code, a zero-based path and a message.
 
@@ -79,7 +79,9 @@ Run `paicer login` in your own terminal before the first sync or Garmin review, 
 
 Sync checks the workout library for exact week-prefixed names and stops on ambiguous matches. It uploads and schedules before deleting the previous ID. Renaming a workout creates a new identity. A network failure can leave both copies. Check the reported IDs and calendar before retrying. The offline preview cannot check the remote library.
 
-Week reviews include `matches`. Day reviews include every session in `sessions` and retain the original fields for single sessions. Rest and skipped entries use `not_synced`. Ambiguous matches list candidate activity IDs. Inspect `intervalsStatus` or `exerciseSetsStatus` before interpreting empty details. A failed fetch does not imply missed training.
+Using `--no-schedule` replaces matching scheduled workouts with unscheduled library copies. Preview before syncing.
+
+Review requires a configured plan or an explicit `--plan`. Automatic matching requires both name and compatible sport. Missing pace is null. Week reviews include `matches`. Day reviews include every session in `sessions` and retain the original fields for single sessions. Rest and skipped entries use `not_synced`. Ambiguous matches list candidate activity IDs. Inspect `intervalsStatus` or `exerciseSetsStatus` before interpreting empty details. A failed fetch does not imply missed training.
 
 ## Supported Sports
 

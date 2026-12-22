@@ -1,6 +1,4 @@
-import os
 import pytest
-from pathlib import Path
 
 
 @pytest.fixture
@@ -48,3 +46,14 @@ def test_get_garmin_email(config_home):
 def test_get_garmin_email_missing(config_home):
     from paicer.config import get_garmin_email
     assert get_garmin_email() is None
+
+
+def test_prompt_stores_absolute_path(config_home, monkeypatch):
+    from paicer.config import prompt_and_save_plan_path, get_plan_path
+    monkeypatch.chdir(config_home)
+    path = config_home / "plan.yaml"
+    path.touch()
+    monkeypatch.setattr("click.prompt", lambda *args, **kwargs: "plan.yaml")
+    assert prompt_and_save_plan_path() == str(path.resolve())
+    monkeypatch.chdir(config_home.parent)
+    assert get_plan_path() == str(path.resolve())

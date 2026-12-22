@@ -34,6 +34,22 @@ def load_checked_plan(path):
     return data, validate_plan(data)
 
 
+def require_plan(path):
+    """Fail before formatting or contacting an external service."""
+    import sys
+
+    data, errors = load_checked_plan(path)
+    if errors:
+        for error in errors:
+            print(f"Error at {error['path']}: {error['message']}", file=sys.stderr)
+        raise SystemExit(1)
+    return data
+
+
+def finite(value):
+    return type(value) is int or (type(value) is float and isfinite(value))
+
+
 class _Checks:
     def __init__(self):
         self.errors = []
@@ -115,6 +131,42 @@ class _Checks:
             return default
         return days
 
+    def target(self, step, loc):
+        target = self.enum(step, loc, "targetType", TARGET_TYPES, "workoutTargetTypeId")
+        if target is None:
+            return
+        hr = target == TARGET_TYPES["heart.rate.zone"]
+        if hr:
+            zone = step.get("zoneNumber")
+            if not _positive(zone) or zone > 5:
+                self.error(
+                    "invalid_zone",
+                    loc + ".zoneNumber",
+                    "Use a heart rate zone from 1 to 5.",
+                )
+        elif step.get("zoneNumber") is not None:
+            self.error(
+                "invalid_zone",
+                loc + ".zoneNumber",
+                "Only heart rate targets use zoneNumber.",
+            )
+        for key in ("targetValueOne", "targetValueTwo"):
+            value = step.get(key)
+            if hr or target == TARGET_TYPES["no.target"]:
+                if value is not None:
+                    self.error(
+                        "invalid_target",
+                        f"{loc}.{key}",
+                        "Omit range values for this target.",
+                    )
+            elif target == TARGET_TYPES["grade"]:
+                if not finite(value):
+                    self.error(
+                        "invalid_target", f"{loc}.{key}", "Expected a finite grade."
+                    )
+            else:
+                self.number(step, loc, key)
+
     def steps(self, obj, path, sport, ancestors=()):
         if id(obj) in ancestors or len(ancestors) >= 64:
             self.error(
@@ -122,6 +174,19 @@ class _Checks:
             )
             return
         for step, loc in self.items(obj, "steps", path):
+            if "description" in step and not isinstance(step["description"], str):
+                self.error(
+                    "invalid_text",
+                    loc + ".description",
+                    "Quote the step description as text.",
+                )
+            weight = step.get("weightValue")
+            if weight is not None and (not finite(weight) or weight < 0):
+                self.error(
+                    "invalid_number",
+                    loc + ".weightValue",
+                    "Expected a non-negative weight.",
+                )
             kind = step.get("stepType")
             self.enum(step, loc, "stepType", STEP_TYPES, "stepTypeId")
             kind_id = kind.get("stepTypeId") if isinstance(kind, dict) else kind
@@ -148,7 +213,7 @@ class _Checks:
                 self.number(step, loc, "endConditionValue")
             if sport == "swim" or (sport == "strength" and kind == "rest"):
                 continue
-            self.enum(step, loc, "targetType", TARGET_TYPES, "workoutTargetTypeId")
+            self.target(step, loc)
             if sport == "strength":
                 category, name = step.get("category"), step.get("exerciseName")
                 problem = (
@@ -193,6 +258,16 @@ class _Checks:
             sport = workout.get("type", "run")
             if not _text(sport) or sport not in SPORT_LABELS:
                 self.error("invalid_sport", loc + ".type", "Unknown workout type.")
+            if (
+                sport == "race"
+                and "garmin" in workout
+                and not workout.get("skip_garmin")
+            ):
+                self.error(
+                    "invalid_sport",
+                    loc + ".type",
+                    "Use skip_garmin for race placeholders.",
+                )
             if "garmin" not in workout:
                 continue
             name = workout.get("name")
@@ -201,7 +276,7 @@ class _Checks:
                     self.error(
                         "duplicate_name",
                         loc + ".name",
-                        "Duplicate Garmin name in this week.",
+                        "Duplicate Garmin workout name in this week.",
                     )
                 names.add(name)
             garmin = workout["garmin"]
