@@ -56,8 +56,12 @@ def update_plan(plan, candidate, approval=None):
         raise ValueError("Plan or candidate changed. Preview again.")
     # Serialize Paicer writers. External editors cannot participate in this lock.
     lock = target.with_name(f".{target.name}.lock")
-    with lock.open("x"):
-        pass
+    try:
+        lock.touch(exist_ok=False)
+    except FileExistsError as exc:
+        raise ValueError(
+            f"Plan is locked. Remove {lock} only after confirming no other Paicer edit is running."
+        ) from exc
     try:
         with _temporary(target, after, ".tmp") as staged:
             if target.read_bytes() != before:

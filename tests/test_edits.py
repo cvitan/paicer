@@ -26,3 +26,19 @@ def test_preview_apply_and_stale_token(tmp_path):
     candidate.write_text("plan: [")
     assert runner.invoke(cli, args).exit_code == 1
     assert target.read_bytes() == b"# preserve\n" + original
+
+
+def test_existing_lock_is_preserved_with_recovery_hint(tmp_path):
+    target = tmp_path / "plan.yaml"
+    candidate = tmp_path / "edit.yaml"
+    target.write_bytes((Path(__file__).parents[1] / "examples/reference-metric.yaml").read_bytes())
+    candidate.write_bytes(b"# new\n" + target.read_bytes())
+    lock = tmp_path / ".plan.yaml.lock"
+    lock.touch()
+    args = ["plan", "apply", str(candidate), "--plan", str(target)]
+    runner = CliRunner()
+    token = runner.invoke(cli, args).output.split()[-1]
+    result = runner.invoke(cli, args + ["--commit", token])
+    assert result.exit_code == 1
+    assert str(lock) in result.output and "no other Paicer edit" in result.output
+    assert lock.exists() and not list(tmp_path.glob("*.bak"))

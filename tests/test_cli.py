@@ -296,7 +296,7 @@ def test_review_pair_and_failed_details(config_home, review_plan):
         result = CliRunner().invoke(cli, ["review", "w1d1", "--plan", str(review_plan)])
     first, second = json.loads(result.stdout)["sessions"]
     assert first["activity"]["intervalsStatus"] == "fetch_failed"
-    assert second["status"] == "unmatched"
+    assert second["status"] == "not_synced"
 
 
 def test_duplicate_activity_names_are_ambiguous():
@@ -306,3 +306,15 @@ def test_duplicate_activity_names_are_ambiguous():
     assert result["status"] == "ambiguous"
     assert result["candidateIds"] == [1234, 2]
     assert result["activity"] is None
+
+
+def test_review_distinguishes_excluded_and_unmatched():
+    from paicer.review_data import match_sessions
+    workouts = [
+        {"name": "Rest", "day": 1},
+        {"name": "Easy Run", "day": 2, "skip_garmin": True},
+        {"name": "Tempo", "day": 3, "has_garmin": True},
+    ]
+    rows = match_sessions(1, workouts, [MOCK_ACTIVITY])
+    assert [row["status"] for row in rows] == ["not_synced", "not_synced", "unmatched"]
+    assert all(row["activity"] is None for row in rows)

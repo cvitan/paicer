@@ -51,6 +51,7 @@ def get_planned_workouts(plan_data, week_num):
                         "name": w["name"],
                         "type": w.get("type", "run"),
                         "description": w.get("description", ""),
+                        "has_garmin": "garmin" in w,
                         "skip_garmin": w.get("skip_garmin", False),
                     })
     return workouts
@@ -275,7 +276,12 @@ def match_sessions(week, planned, activities, day=None):
         name = workout["name"]
         candidates = [a for a in activities if a.get("activityName") == f"W{week}: {name}"]
         duplicate = sum(w["name"] == name for w in planned) > 1
-        if duplicate or len(candidates) > 1:
+        if workout.get("skip_garmin") or name.strip().casefold() == "rest":
+            status = "not_synced"
+            candidates = []
+        elif not candidates and not workout.get("has_garmin", True):
+            status = "not_synced"
+        elif duplicate or len(candidates) > 1:
             status = "ambiguous"
         elif candidates:
             status = "matched"
