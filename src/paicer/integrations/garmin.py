@@ -319,7 +319,9 @@ class GarminIntegration(WorkoutIntegration):
         matches = {}
         seen = set()
         while True:
-            rows = self.client.get_workouts(start=len(seen), limit=100)
+            # Garmin treats both 0 and 1 as the first row. Advancing by
+            # the number actually returned also handles capped page sizes.
+            rows = self.client.get_workouts(start=len(seen) + 1, limit=100)
             if not isinstance(rows, list):
                 raise ValueError("Unexpected Garmin workout list")
             for row in rows:

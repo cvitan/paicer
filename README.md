@@ -83,7 +83,9 @@ Sync checks the workout library for exact week-prefixed names and stops on ambig
 
 Using `--no-schedule` replaces matching scheduled workouts with unscheduled library copies. Preview before syncing.
 
-Review requires a configured plan or an explicit `--plan`. Automatic matching requires both name and compatible sport. Missing pace is null. Week reviews include `matches`. Day reviews include every session in `sessions` and retain the original fields for single sessions. Rest and skipped entries use `not_synced`. Ambiguous matches list candidate activity IDs. Inspect `intervalsStatus` or `exerciseSetsStatus` before interpreting empty details. A failed fetch does not imply missed training.
+Review requires a configured plan or an explicit `--plan`. Automatic matching requires both name and compatible sport. Missing pace is null. After the plan ends, `paicer review` selects its final week and prints a notice to stderr. Use `paicer review w13` to select another week explicitly. Before the plan starts, the default review stops without contacting Garmin.
+
+Week reviews include `matches`. Day reviews include every session in `sessions` and retain the original fields for single sessions. Rest and skipped entries use `not_synced`. Ambiguous matches list candidate activity IDs. Inspect `intervalsStatus` or `exerciseSetsStatus` before interpreting empty details. A failed fetch does not imply missed training.
 
 ## Supported Sports
 
