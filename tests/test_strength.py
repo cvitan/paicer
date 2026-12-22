@@ -658,3 +658,16 @@ def test_interval_step_without_exercise_is_rejected():
          "endConditionValue": 8, "targetType": "no.target"},
     ])
     assert len(validate_strength_exercises(plan)) == 1
+
+
+def test_upload_normalizes_exercise_identifiers(integration):
+    from copy import deepcopy
+
+    workout = deepcopy(STRENGTH_WORKOUT)
+    step = workout["garmin"]["steps"][0]["steps"][0]
+    step.update(category="bench_press", exerciseName="barbell_bench_press")
+    payload = integration.build_workout(workout)
+    first = payload["workoutSegments"][0]["workoutSteps"][0]["workoutSteps"][0]
+    assert first["category"] == "BENCH_PRESS"
+    assert first["exerciseName"] == "BARBELL_BENCH_PRESS"
+    assert step["category"] == "bench_press"

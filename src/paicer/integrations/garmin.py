@@ -265,7 +265,7 @@ class GarminIntegration(WorkoutIntegration):
         """
         for field in ("category", "exerciseName"):
             if field in step:
-                exec_step[field] = step[field]
+                exec_step[field] = step[field].upper() if isinstance(step[field], str) else step[field]
 
         # weightUnit must be present even though it doesn't drive display:
         # omitting it makes Garmin silently discard weightValue entirely.

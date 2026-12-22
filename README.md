@@ -33,6 +33,7 @@ See [`strava-enricher/`](strava-enricher/README.md) for setup.
 If you prefer to run paicer directly rather than through the Claude plugin:
 
 ```bash
+paicer validate --plan my-plan.yaml            # Check a complete plan offline
 paicer render --plan my-plan.yaml               # Generate Markdown
 paicer render --html --plan my-plan.yaml        # Generate HTML
 paicer sync w7 --dry-run --plan my-plan.yaml    # Preview uploads and dates offline
@@ -40,6 +41,16 @@ paicer sync w7 --plan my-plan.yaml              # Sync week 7 to Garmin
 paicer sync w7d2 --plan my-plan.yaml            # Sync specific workout
 paicer sync p2 --plan my-plan.yaml              # Sync entire phase
 paicer exercises --search bench                 # Look up Garmin strength exercise names
+```
+
+### Validate a plan
+
+Run `paicer validate` to check the configured plan without writing files, prompting or contacting Garmin. Pass `--plan` to check another file. The command checks required fields, consecutive phase and week numbers starting at 1, training slots, workout types, duplicate Garmin names, step identifiers and strength exercises. It does not assess coaching quality or guarantee Garmin acceptance.
+
+Use `paicer validate --json` for automation. Exit code 0 means all checks passed. Exit code 1 means the plan was unavailable or failed validation. Each error includes a code, a zero-based path and a message.
+
+```json
+{"valid":false,"errors":[{"code":"invalid_week","path":"$.phases[0].weeks[0].week","message":"Expected week 1."}]}
 ```
 
 ## Supported Sports

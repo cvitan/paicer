@@ -293,3 +293,32 @@ def review(scope, plan_path):
 
 def main():
     cli()
+
+
+@cli.command()
+@click.option("--plan", "plan_path", type=click.Path(), help="Plan YAML (defaults to configured plan)")
+@click.option("--json", "as_json", is_flag=True, help="Print structured diagnostics")
+def validate(plan_path, as_json):
+    """Check a complete plan offline without saving files or prompting."""
+    import json
+    from .config import get_plan_path
+    from .validation import validate_file
+
+    try:
+        path = plan_path if plan_path is not None else get_plan_path()
+    except (ValueError, OSError) as exc:
+        errors = [{"code": "config_error", "path": "$", "message": str(exc)}]
+    else:
+        if isinstance(path, str) and path:
+            errors = validate_file(path)
+        else:
+            errors = [{"code": "missing_plan", "path": "$", "message": "Pass --plan or configure a plan."}]
+    if as_json:
+        click.echo(json.dumps({"valid": not errors, "errors": errors}))
+    elif not errors:
+        click.echo("Plan is valid.")
+    else:
+        for error in errors:
+            click.echo(f"{error['path']}: {error['message']}", err=True)
+    if errors:
+        raise click.exceptions.Exit(1)
