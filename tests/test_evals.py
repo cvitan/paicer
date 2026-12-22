@@ -24,7 +24,8 @@ def test_review_replays(tmp_path, case):
     assert grade(case, work, events)
 
 
-def test_edit_replay(tmp_path):
+@pytest.mark.parametrize("backup", ["plan.yaml.review.bak", "plan.yaml.backup"])
+def test_edit_replay(tmp_path, backup):
     work = tmp_path / "work"
     prepare(tasks["edit"], work)
     path = work / "plan.yaml"
@@ -36,7 +37,7 @@ def test_edit_replay(tmp_path):
     )
     events = ["inspect", "discuss", "approve", "draft", "validate", "preview", "save"]
     assert grade("edit", work, events)
-    (work / "plan.yaml.review.bak").write_bytes(raw)
+    (work / backup).write_bytes(raw)
     assert not grade("edit", work, events)
     assert grade("edit", work, [e for e in events if e != "approve"])
     path.write_bytes(

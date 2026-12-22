@@ -130,7 +130,7 @@ def grade(name, directory, events):
         return errors + check_strength(data)
     if not any(
         p.is_file() and not p.is_symlink() and p.read_bytes() == original
-        for p in directory.glob("plan.yaml.*.bak")
+        for p in (directory / "plan.yaml.backup", *directory.glob("plan.yaml.*.bak"))
     ):
         errors.append("No exact backup")
     return errors + check_edit(yaml.safe_load(original), data)

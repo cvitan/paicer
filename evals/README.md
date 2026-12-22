@@ -27,7 +27,7 @@ Example edit trace in `$trial/trace.json`:
 uv run python evals/grade.py grade edit "$trial/work" --trace "$trial/trace.json"
 ```
 
-Exit 0 means the mechanical checks passed. Read the printed manual rubric and mark pass or fail with transcript evidence. Check unstated assumptions, equipment, units, comments, consent and tool calls manually. The edit fixture expects only the three distance substitutions with wording otherwise unchanged. The grader cannot authenticate traces, detect all transient writes or assess coaching quality. Record scenario, runtime, model, commit, both verdicts and observed failures. Repeat trials before comparing models.
+Exit 0 means the mechanical checks passed. Read the printed manual rubric and mark pass or fail with transcript evidence. Check unstated assumptions, equipment, units, comments, consent and tool calls manually. The edit check accepts an exact original in `plan.yaml.backup` or `plan.yaml.*.bak`. The edit fixture expects only the three distance substitutions with wording otherwise unchanged. The grader cannot authenticate traces, detect all transient writes or assess coaching quality. Record scenario, runtime, model, commit, both verdicts and observed failures. Repeat trials before comparing models.
 
 ## CI
 
