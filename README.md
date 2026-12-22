@@ -13,7 +13,7 @@ uv tool install 'paicer>=0.3.0'
 paicer version
 ```
 
-Until 0.3.0 is on PyPI, use `uv tool install git+https://github.com/cvitan/paicer.git` instead. After upgrading from 0.2.x, run `paicer validate --plan PATH` and sign in again with `paicer login` before using Garmin.
+After upgrading from 0.2.x, run `paicer validate --plan PATH` and sign in again with `paicer login` before using Garmin.
 
 Choose one installation method per runtime. GitHub supplies both skills and their references. If you installed standalone copies before, move those aside to avoid duplicate skills.
 
