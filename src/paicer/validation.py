@@ -24,6 +24,10 @@ OLD_FORMAT = (
 )
 # No athlete covers a kilometre in a minute, so less means minutes were used.
 MIN_PACE_SECONDS = 60
+PACE_EXAMPLES = {
+    "sec_per_km": "5:10 per km is 310, not 5.1.",
+    "sec_per_mi": "8:00 per mile is 480, not 8.",
+}
 CODES = {
     "additionalProperties": "unknown_field",
     "required": "missing_field",
@@ -68,10 +72,8 @@ def validate_plan(data):
     """Return a list of {code, path, message}. Empty means valid."""
     if isinstance(data, dict) and isinstance(data.get("plan"), dict):
         if "schema_version" not in data:
-            # Plans from 0.3 and earlier never had a plan id.
-            if "id" not in data["plan"]:
+            if _looks_old(data):
                 return [_error("old_format", "$", OLD_FORMAT)]
-            return [_error("missing_field", "$", "Add schema_version: 1 at the top.")]
     try:
         problem = _structure_error(data)
         if problem:
@@ -79,6 +81,26 @@ def validate_plan(data):
         return _schema_errors(data) or list(_plan_errors(data))
     except RecursionError:
         return [_error("too_deep", "$", "The plan is nested too deeply.")]
+
+
+def _looks_old(data):
+    """Tell a 0.3 plan from a new one that only forgot its version."""
+
+    def rows(parent, key):
+        values = parent.get(key)
+        values = values if isinstance(values, list) else []
+        return [value for value in values if isinstance(value, dict)]
+
+    workouts = [
+        workout
+        for phase in rows(data, "phases")
+        for week in rows(phase, "weeks")
+        for workout in rows(week, "workouts")
+    ]
+    if any("garmin" in w or "skip_garmin" in w for w in workouts):
+        return True
+    # 0.3 had no ids at all.
+    return "id" not in data["plan"] and not any("id" in w for w in workouts)
 
 
 def _error(code, path, message):
@@ -139,7 +161,12 @@ def _schema_errors(data):
         if len(message) > 300:
             # The default text repeats the whole value.
             message = f"Invalid value ({error.validator})."
-        if error.validator in DESCRIBED and "description" in error.schema:
+        if error.validator == "required" and "'schema_version'" in message:
+            message = "Add schema_version: 1 at the top."
+        elif error.validator == "pattern" and error.absolute_path[-1] == "exercise":
+            # Usually a Garmin name. The catalog can suggest the right id.
+            message = unknown_exercise(error.instance)
+        elif error.validator in DESCRIBED and "description" in error.schema:
             message = error.schema["description"]
         elif error.validator == "type" and isinstance(error.instance, date):
             message = 'YAML read this as a date. Use quoted text like "2026-01-05".'
@@ -151,9 +178,10 @@ def _schema_errors(data):
         elif error.validator == "minItems":
             message = f"Expected at least {error.validator_value} item(s)."
         path = "$" + "".join(_part(key) for key in error.absolute_path)
-        errors.append(
-            _error(CODES.get(error.validator, "invalid_value"), path, message)
-        )
+        code = CODES.get(error.validator, "invalid_value")
+        if error.validator == "pattern" and path.endswith(".exercise"):
+            code = "invalid_exercise"
+        errors.append(_error(code, path, message))
     return errors
 
 
@@ -225,7 +253,7 @@ def _range_errors(node, path):
             yield _error(
                 "invalid_range",
                 path,
-                "Write pace in seconds. 5:10 per km is 310, not 5.1.",
+                f"Write pace in seconds. {PACE_EXAMPLES[node['unit']]}",
             )
         rows = node.items()
     elif isinstance(node, list):

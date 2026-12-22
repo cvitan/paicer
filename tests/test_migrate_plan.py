@@ -396,6 +396,31 @@ def test_round_metric_distances_stay_metric_in_imperial_plans(meters, km):
     assert workout["steps"][0]["distance"] == {"value": km, "unit": "km"}
 
 
+@pytest.mark.parametrize("target", ["heart.rate.zone", "pace.zone", "grade"])
+def test_unused_swim_targets_do_not_stop_the_migration(target):
+    """0.3 ignored targets on swim steps, so incomplete ones were valid."""
+    step = f"stepType: interval, endCondition: lap.button, targetType: {target}"
+    swim, _ = small(garmin(step), "swim")
+    assert swim["steps"] == [{"type": "work", "manual": True}]
+
+
+@pytest.mark.parametrize(
+    "target,field",
+    [("heart.rate.zone", "zoneNumber"), ("pace.zone", "targetValueOne")],
+)
+def test_incomplete_target_names_the_line(target, field):
+    step = RUN.replace("no.target", target)
+    with pytest.raises(MigrationError, match=rf"^Line \d+: {field}"):
+        small(garmin(step))
+
+
+@pytest.mark.parametrize("meters", [1005, 2125, 4828, 6437])
+def test_metric_distances_keep_every_meter(meters):
+    step = f"stepType: interval, endCondition: distance, endConditionValue: {meters}, targetType: no.target"
+    workout, _ = small(garmin(step))
+    assert workout["steps"][0]["distance"] == {"value": meters / 1000, "unit": "km"}
+
+
 def test_byte_order_mark(tmp_path):
     source = tmp_path / "plan.yaml"
     source.write_text(OLD, encoding="utf-8-sig")

@@ -83,7 +83,7 @@ def pairs(node):
 
 
 def measure(value, unit):
-    value = round(value, 2)
+    value = round(value, 3)
     return {"value": int(value) if value == int(value) else value, "unit": unit}
 
 
@@ -148,29 +148,37 @@ class Converter:
             return [
                 {
                     "sport": self.value(pairs(leg)["sport"][1]),
-                    "steps": self.steps(pairs(leg)["steps"][1]),
+                    "steps": self.steps(
+                        pairs(leg)["steps"][1], self.value(pairs(leg)["sport"][1])
+                    ),
                 }
                 for leg in fields["legs"][1].value
             ]
         if sport == "strength":
             return self.blocks(fields["steps"][1])
-        return self.steps(fields["steps"][1])
+        return self.steps(fields["steps"][1], sport)
 
-    def steps(self, sequence):
-        return [self.step(node) for node in sequence.value]
+    def steps(self, sequence, sport):
+        return [self.step(node, sport) for node in sequence.value]
 
-    def step(self, node):
+    def step(self, node, sport):
         old = self.value(node)
         kind = self.choice(node, old, "stepType", "stepTypeId", STEP_TYPES)
         if kind == "repeat":
             return {
                 "repeat": old["numberOfIterations"],
-                "steps": self.steps(pairs(node)["steps"][1]),
+                "steps": self.steps(pairs(node)["steps"][1], sport),
             }
         new = {"type": kind, **self.ending(node, old)}
         if "reps" in new:
             fail(node, "reps outside a strength workout has no equivalent.")
-        target = self.target(node, old)
+        try:
+            target = self.target(node, old)
+        except MigrationError:
+            # 0.3 never read targets on swim steps, so they could be incomplete.
+            if sport != "swim":
+                raise
+            target = None
         if target:
             new["target"] = target
         if old.get("description"):
@@ -190,6 +198,12 @@ class Converter:
             return {"distance": distance(amount, self.units)}
         return {"reps": amount}
 
+    @staticmethod
+    def needed(node, old, key):
+        if not isinstance(old.get(key), (int, float)):
+            fail(node, f"{key} is missing or is not a number.")
+        return old[key]
+
     def target(self, node, old):
         if "targetType" not in old:
             return None
@@ -197,8 +211,9 @@ class Converter:
         if kind == "no.target":
             return None
         if kind == "heart.rate.zone":
-            return {"type": "hr_zone", "zone": old["zoneNumber"]}
-        first, second = old["targetValueOne"], old["targetValueTwo"]
+            return {"type": "hr_zone", "zone": self.needed(node, old, "zoneNumber")}
+        first = self.needed(node, old, "targetValueOne")
+        second = self.needed(node, old, "targetValueTwo")
         if kind == "pace.zone":
             return pace(first, second, self.units)
         name, unit = {
@@ -476,7 +491,7 @@ class Migration:
             content = (
                 self.converter.blocks(node)
                 if sport == "strength"
-                else self.converter.steps(node)
+                else self.converter.steps(node, sport)
             )
             column = node.value[0].start_mark.column - 2
         anchor = self.anchor(node)

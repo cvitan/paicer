@@ -206,6 +206,10 @@
         "oneOf": [{"required": ["duration"]}, {"required": ["distance"]}, {"required": ["manual"]}]
       }
     },
+    "exercise_id": {
+      "type": "string", "pattern": "^[a-z0-9][a-z0-9_]*$",
+      "description": "Use an exact exercise id from the Paicer catalog, such as barbell_back_squat."
+    },
     "exercise_block": {
       "type": "object",
       "if": {"required": ["superset"]},
@@ -225,7 +229,7 @@
       "description": "An exercise ends on exactly one of reps, duration, distance or manual: true (the athlete presses a button).",
       "type": "object", "additionalProperties": false, "required": ["exercise"],
       "properties": {
-        "exercise": {"$ref": "#/$defs/id"},
+        "exercise": {"$ref": "#/$defs/exercise_id"},
         "sets": {"$ref": "#/$defs/count"},
         "reps": {"$ref": "#/$defs/count"},
         "duration": {"$ref": "#/$defs/duration"},

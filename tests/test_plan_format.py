@@ -186,11 +186,13 @@ def test_strength_rest_needs_one_ending(rest):
     assert errors(workout(type="strength", exercises=[lift]))
 
 
-@pytest.mark.parametrize("unit", ["sec_per_km", "sec_per_mi"])
-def test_pace_in_minutes_is_rejected(unit):
+@pytest.mark.parametrize(
+    "unit,example", [("sec_per_km", "per km is 310"), ("sec_per_mi", "per mile is 480")]
+)
+def test_pace_in_minutes_is_rejected(unit, example):
     target = {"type": "pace", "min": 5.1, "max": 5.4, "unit": unit}
     (error,) = errors(workout(steps=[step(target=target)]))
-    assert error["path"].endswith(".target") and "seconds" in error["message"]
+    assert error["path"].endswith(".target") and example in error["message"]
 
 
 def test_unquoted_date_says_to_quote_it():
@@ -203,6 +205,30 @@ def test_missing_version_on_a_new_plan_is_not_called_old():
     del data["schema_version"]
     (error,) = validate_plan(data)
     assert error["code"] == "missing_field" and "schema_version: 1" in error["message"]
+
+
+def test_draft_missing_version_and_plan_id_is_not_called_old():
+    data = plan(workout(steps=[step()]))
+    del data["schema_version"], data["plan"]["id"]
+    assert sorted((e["code"], e["path"]) for e in validate_plan(data)) == [
+        ("missing_field", "$"),
+        ("missing_field", "$.plan"),
+    ]
+
+
+def test_old_plan_without_garmin_steps_is_still_recognized():
+    old = workout()
+    del old["id"]
+    data = plan(old)
+    del data["schema_version"], data["plan"]["id"]
+    assert codes(validate_plan(data)) == ["old_format"]
+
+
+def test_garmin_exercise_name_suggests_the_id():
+    lift = dict(SQUAT, exercise="BARBELL_BACK_SQUAT")
+    (error,) = errors(workout(type="strength", exercises=[lift]))
+    assert error["code"] == "invalid_exercise"
+    assert "did you mean 'barbell_back_squat'" in error["message"]
 
 
 def test_superset_exercises_are_checked():
