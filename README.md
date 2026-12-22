@@ -1,6 +1,6 @@
 # p**ai**cer
 
-AI-powered training plan manager for runtimes that support Agent Skills. Provide your race goals, schedule, and fitness level to create a plan, with structured workouts that sync to your Garmin watch. After each training week, review your Garmin activity data against the plan and adjust targets based on how your body is responding — all through conversation.
+AI-powered training plan manager for runtimes that support Agent Skills. Provide your training goals, schedule, and current experience to create a plan, with structured workouts that sync to your Garmin watch. After each training week, review your Garmin activity data against the plan and adjust targets based on how your body is responding — all through conversation.
 
 **Disclaimer:** This tool is not a substitute for professional coaching or medical advice. Always listen to your body and consult a qualified professional for health or injury concerns.
 
@@ -23,9 +23,9 @@ Install the published suite via the marketplace:
 /plugin install paicer@paicer
 ```
 
-Then run `/paicer:create-plan` to create a training plan through a guided conversation. It handles CLI setup, configuration, and walks you through the process.
+Then run `/paicer:create-plan` to create a training plan through a guided conversation. The interview adapts to your goals, including strength blocks without a race.
 
-After each week of training, run `/paicer:review-progress` to review your plan progress and make any tweaks if needed. The review will also be appended to your plan for future reference.
+After each week of training, run `/paicer:review-progress` to review your plan progress and make any tweaks if needed. Review is read-only by default. Decide whether to keep training unchanged, save a review note or adjust future sessions. Garmin sync is a separate request.
 
 ### Plan output options
 - **Markdown**
