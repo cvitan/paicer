@@ -8,7 +8,7 @@ If you installed the CLI with uv, run `uv tool upgrade paicer`. If you installed
 
 For plans from 0.3 or earlier, [convert your plan](cli.md#convert-an-older-plan). From 0.2.x, also sign in again with `paicer login` before using Garmin.
 
-If you already installed the npm-backed plugin, run `claude plugin marketplace update paicer` followed by `claude plugin update paicer@paicer` in your terminal. Restart Claude Code to load the GitHub version.
+If you already installed an earlier version of the Claude Code plugin, run `claude plugin marketplace update paicer` followed by `claude plugin update paicer@paicer` in your terminal. Restart Claude Code to load the GitHub version.
 
 If you previously installed standalone skills, move those copies aside before installing a plugin to avoid duplicates.
 

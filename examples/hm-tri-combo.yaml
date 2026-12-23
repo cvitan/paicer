@@ -2427,7 +2427,7 @@ reviews:
       training, not actionable. Knee held up through tempo and long run.
     adjustments:
       - "No plan changes — W11 plan as written (volume drops, 4×1 km @ 5:00–5:05 sharpener, 16 km long with 3 km finish)"
-      - "Updated Garmin/Strava HR zones to LTHR-based (LTHR=174, max=185) with research-Z2 anchored cutoffs; switched bike workout step targets from power.zone to no.target with cue-card descriptions to avoid 3s-average alert spam outdoors"
+      - "Updated Garmin HR zones to LTHR-based (LTHR=174, max=185) with research-Z2 anchored cutoffs; switched bike workout step targets from power.zone to no.target with cue-card descriptions to avoid 3s-average alert spam outdoors"
 
   - week: 11
     date: "2026-05-09"
