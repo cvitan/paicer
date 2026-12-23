@@ -1,0 +1,13 @@
+Offline preview. Sync replaces existing workouts with matching names.
+Upload W1: Easy 5 km (schedule for 2026-06-01)
+Upload W1: Tempo 3x5 min (schedule for 2026-06-02)
+Upload W1: Steady 15 km (schedule for 2026-06-03)
+Upload W1: Easy 5 km + Strides (schedule for 2026-06-05)
+Upload W1: Full Body 3x8 (schedule for 2026-06-06)
+Upload W2: Swim Drills (schedule for 2026-06-08)
+Upload W2: Track 4x400m (schedule for 2026-06-09)
+Upload W2: Bike Intervals (schedule for 2026-06-10)
+Upload W2: Easy 6 km (schedule for 2026-06-11)
+Upload W2: Brick 10 km Bike + 3 km Run (schedule for 2026-06-12)
+Upload W2: Upper + Core (schedule for 2026-06-13)
+Skipped: Recovery Jog

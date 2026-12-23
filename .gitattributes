@@ -1,0 +1,2 @@
+# Keep the same bytes on every system. The cases include line endings.
+core/tests/cases/** -text
