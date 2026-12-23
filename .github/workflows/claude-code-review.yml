@@ -13,7 +13,9 @@ jobs:
   # One review and one re-review per pull request. Every review ends with a
   # comment, so two comments from Claude mean the limit is reached. To get
   # another look after that, mention @claude in a comment.
+  # Dependabot's pull requests are left to the tests.
   limit:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
