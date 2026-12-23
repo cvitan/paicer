@@ -4,12 +4,17 @@ Paicer is an AI-powered training plan manager for Claude Code and Codex. Share y
 
 After each training week, review your Garmin activity data against the plan and adjust your targets based on how your body is responding. If you train without Garmin, you can describe how your workouts went instead.
 
+**Disclaimer:** This tool is not a substitute for professional coaching or medical advice. Always listen to your body and consult a qualified professional for health or injury concerns.
+
 ## Get started
+
+The plugins require Paicer 0.4.0 or later. Already have Paicer installed? [Upgrade the CLI and plugin](docs/installation.md#upgrading) before continuing.
 
 Install the CLI with [uv](https://docs.astral.sh/uv/) and Python 3.12 or later, then add the plugin to your preferred assistant.
 
 ```sh
 uv tool install paicer
+paicer version
 ```
 
 ### Claude Code
@@ -46,14 +51,14 @@ Use Garmin activities or describe the sessions yourself. Paicer proposes adjustm
 
 ### Garmin Connect (optional)
 
-To follow structured workouts on your Garmin watch, sign in from your terminal and preview the first week.
+To follow structured workouts on your Garmin watch, sign in from your terminal and preview the first week. Replace `my-plan.yaml` with the path to your plan.
 
 ```sh
 paicer login
-paicer sync w1 --dry-run
+paicer sync w1 --dry-run --plan my-plan.yaml
 ```
 
-Run `paicer sync w1` to upload and schedule the workouts. Sync replaces Garmin workouts with matching week-prefixed names.
+Run `paicer sync w1 --plan my-plan.yaml` to upload and schedule the workouts. Sync replaces Garmin workouts with matching week-prefixed names.
 
 ### CLI
 
@@ -71,11 +76,11 @@ paicer exercises --search squat  # Find strength exercises
 
 ## Supported sports
 
-Running, track, cycling, swimming, strength training and multisport. Combine them in one plan or focus on a single sport.
+Running, track, cycling, swimming, strength training and multisport. Following a multisport workout on your watch requires a Garmin model that supports structured multisport workouts.
 
 ### Convert an older plan
 
-If you used Paicer 0.3 or earlier, [convert your plan](docs/cli.md#convert-an-older-plan) before opening it in 0.4. The original file stays intact.
+If you used Paicer 0.3 or earlier, [upgrade Paicer](docs/installation.md#upgrading) first, then [convert your plan](docs/cli.md#convert-an-older-plan). The original file stays intact.
 
 ## Documentation
 
