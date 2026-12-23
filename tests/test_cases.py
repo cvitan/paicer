@@ -16,6 +16,8 @@ def test_saved_cases_match_todays_python():
     assert built == saved
 
 
-def test_only_the_accepted_difference_is_excused():
-    refused = [c["name"] for c in save_cases["load"]()["checks.json"] if c["rust_refuses"]]
-    assert refused == ["badly indented quoted text"]
+def test_only_the_accepted_differences_are_excused():
+    cases = save_cases["load"]()["checks.json"]
+    refused = {case["name"] for case in cases if case["rust_refuses"]}
+    assert refused == save_cases["RUST_REFUSES"]
+    assert all(case["errors"] == [] for case in cases if case["name"] in refused)

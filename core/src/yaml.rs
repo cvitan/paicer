@@ -15,6 +15,8 @@ use std::sync::OnceLock;
 const MAX_DEPTH: usize = 100;
 /// Aliases can multiply a short file into more values than memory holds.
 const MAX_VALUES: usize = 1_000_000;
+/// Each one means reading the plan again.
+const MAX_GLUED_COMMENTS: usize = 100;
 const CORE: &str = "tag:yaml.org,2002:";
 
 type Result<T> = std::result::Result<T, Problem>;
@@ -48,13 +50,26 @@ struct Text {
 pub fn load(text: &str) -> Result<Rc<V>> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let chars: Vec<char> = text.chars().collect();
+    let mut chars: Vec<char> = text.chars().collect();
     if let Some(at) = chars.iter().position(|c| !allowed(*c)) {
-        let message = format!("Character #x{:04x} is not allowed", chars[at] as u32);
+        let message = format!("Remove the hidden character U+{:04X}", chars[at] as u32);
         return Err(invalid(message, place(&chars, at)));
     }
     let mut texts = vec![];
-    let root = compose(&text, &mut texts)?;
+    let mut found = compose(&text, &mut texts);
+    // PyYAML lets a comment touch a bracket or quote, as in `[1, 2]#note`.
+    for _ in 0..MAX_GLUED_COMMENTS {
+        let Err(Stop::Comment(at, _)) = found else { break };
+        if at == 0 || !"[]{},'\"".contains(chars[at - 1]) {
+            break;
+        }
+        chars.insert(at, ' ');
+        texts.clear();
+        found = compose(&chars.iter().collect::<String>(), &mut texts);
+    }
+    let root = found.map_err(|stop| match stop {
+        Stop::Comment(_, problem) | Stop::Problem(problem) => problem,
+    })?;
     syntax(&chars, &texts)?;
     match root {
         Some(node) => build(&node, &mut HashMap::new()),
@@ -62,8 +77,11 @@ pub fn load(text: &str) -> Result<Rc<V>> {
     }
 }
 
+/// PyYAML starts a new line at U+0085, U+2028 and U+2029 and the parser does
+/// not. Nobody types those, so refusing them is safer than guessing.
 fn allowed(c: char) -> bool {
-    matches!(c, '\t' | '\n' | ' '..='~' | '\u{85}' | '\u{a0}'..='\u{d7ff}'
+    !matches!(c, '\u{85}' | '\u{2028}' | '\u{2029}' | '\u{feff}')
+        && matches!(c, '\t' | '\n' | ' '..='~' | '\u{a0}'..='\u{d7ff}'
         | '\u{e000}'..='\u{fffd}' | '\u{10000}'..)
 }
 
@@ -87,13 +105,25 @@ fn marked(mark: &Marker) -> Place {
     (mark.line(), mark.col() + 1)
 }
 
+/// Why reading stopped. A comment without a space before it can be repaired.
+enum Stop {
+    Comment(usize, Problem),
+    Problem(Problem),
+}
+
+impl From<Problem> for Stop {
+    fn from(problem: Problem) -> Self {
+        Stop::Problem(problem)
+    }
+}
+
 enum Open {
     Seq(Vec<Rc<Node>>),
     Map(Vec<(Rc<Node>, Rc<Node>)>, Option<Rc<Node>>),
 }
 
 /// Turn the parser's events into a tree. An alias shares the node it names.
-fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
+fn compose(text: &str, texts: &mut Vec<Text>) -> std::result::Result<Option<Rc<Node>>, Stop> {
     let mut stack: Vec<(Open, usize, Place)> = Vec::new();
     let mut anchors: HashMap<usize, Option<Rc<Node>>> = HashMap::new();
     let mut root = None;
@@ -102,8 +132,14 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
     for event in Parser::new_from_str(text) {
         let (event, span) = event.map_err(|e| match e.info() {
             // The parser has a limit of its own, above ours, and reads ahead.
-            "recursion limit exceeded" => too_deep(),
-            info => invalid(capital(info), marked(e.marker())),
+            "recursion limit exceeded" => Stop::Problem(too_deep()),
+            info => {
+                let problem = invalid(capital(info), marked(e.marker()));
+                if info.starts_with("comments must be separated") {
+                    return Stop::Comment(e.marker().index(), problem);
+                }
+                Stop::Problem(problem)
+            }
         })?;
         let place = marked(&span.start);
         let mut plain_empty = false;
@@ -111,14 +147,14 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
             Event::DocumentStart(_) => {
                 documents += 1;
                 if documents > 1 {
-                    return Err(invalid("A plan is a single YAML document", place));
+                    return Err(invalid("A plan is a single YAML document", place).into());
                 }
                 continue;
             }
             Event::Alias(id) => match anchors.get(&id) {
                 Some(Some(node)) => node.clone(),
                 Some(None) => Rc::new(Node { kind: Kind::Recursive, place, values: 1, depth: 1 }),
-                None => return Err(invalid("Unknown alias", place)),
+                None => return Err(invalid("Unknown alias", place).into()),
             },
             Event::Scalar(text, style, anchor, tag) => {
                 plain_empty = style == ScalarStyle::Plain && text.is_empty();
@@ -140,7 +176,7 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
                 anchors.insert(anchor, None);
                 stack.push((Open::Seq(vec![]), anchor, place));
                 if stack.len() > MAX_DEPTH {
-                    return Err(too_deep());
+                    return Err(too_deep().into());
                 }
                 continue;
             }
@@ -149,7 +185,7 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
                 anchors.insert(anchor, None);
                 stack.push((Open::Map(vec![], None), anchor, place));
                 if stack.len() > MAX_DEPTH {
-                    return Err(too_deep());
+                    return Err(too_deep().into());
                 }
                 continue;
             }
@@ -166,7 +202,7 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
             None => root = Some(done),
             Some((Open::Seq(rows), ..)) => rows.push(done),
             Some((Open::Map(rows, key), ..)) => match key.take() {
-                None if plain_empty => return Err(invalid("This key has no name", place)),
+                None if plain_empty => return Err(invalid("This key has no name", place).into()),
                 None => *key = Some(done),
                 Some(k) => rows.push((k, done)),
             },
@@ -210,8 +246,8 @@ fn capital(text: &str) -> String {
 }
 
 /// Refuse what PyYAML refuses and the parser lets through: tabs between
-/// values, repeated anchors, brackets that never close and a few characters
-/// at the start of unquoted text.
+/// values, repeated anchors, brackets that never close, keys that span lines
+/// and a few characters at the start of unquoted text.
 ///
 /// Walks everything outside the texts. Their start is reliable, but includes
 /// an anchor or a tag. The end is reliable for all but quoted text.
@@ -221,12 +257,14 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
     let mut texts = texts.iter().peekable();
     let mut anchors = HashSet::new();
     let mut brackets: Vec<(char, usize)> = vec![];
+    // The last text, which is a key if a colon follows, and whether `?` marked it.
+    let (mut key, mut marked) = (None, false);
     let mut at = 0;
     while at < chars.len() {
         let c = chars[at];
         match c {
             ' ' | '\n' => at += 1,
-            '\t' | '\u{85}' | '\u{2028}' | '\u{2029}' => return bad(BLANK, at),
+            '\t' => return bad(TABS, at),
             '#' => at += chars[at..].iter().take_while(|c| **c != '\n').count(),
             '&' | '*' => {
                 let start = at;
@@ -242,14 +280,16 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
                 }
             }
             '!' => {
-                while !(" \t\n".contains(peek(at))
-                    || ",[]{}".contains(peek(at)) && !brackets.is_empty())
-                {
-                    at += 1;
+                at += chars[at..].iter().take_while(|c| !" \t\n,[]{}".contains(**c)).count();
+                if !" \t\n".contains(peek(at)) {
+                    return bad("Put a space after this type", at);
                 }
             }
             _ => match texts.next_if(|text| text.start <= at) {
-                Some(text) => at = inside(chars, at, text, !brackets.is_empty())?,
+                Some(text) => {
+                    key = Some(at);
+                    at = inside(chars, at, text, !brackets.is_empty())?;
+                }
                 None => {
                     match c {
                         '[' => brackets.push((']', at)),
@@ -257,8 +297,18 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
                         ']' | '}' if brackets.pop().is_none_or(|(close, _)| close != c) => {
                             return bad("This bracket closes nothing", at)
                         }
+                        '?' => marked = true,
+                        ':' => {
+                            if let Some(start) = key.filter(|_| !marked) {
+                                if chars[start..at].contains(&'\n') {
+                                    return bad("Keep a key and its colon on one line", start);
+                                }
+                            }
+                            marked = false;
+                        }
                         _ => {}
                     }
+                    key = None;
                     at += 1;
                 }
             },
@@ -270,7 +320,7 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
     }
 }
 
-const BLANK: &str = "Use spaces here. Tabs only work inside quotes and comments";
+const TABS: &str = "Use spaces here. Tabs only work inside quotes and comments";
 
 /// Check one text and return where it ends.
 fn inside(chars: &[char], start: usize, text: &Text, in_brackets: bool) -> Result<usize> {
@@ -281,8 +331,8 @@ fn inside(chars: &[char], start: usize, text: &Text, in_brackets: bool) -> Resul
             if "|>@%`".contains(chars[start]) || (in_brackets && chars[start] == ':') {
                 return bad("Put quotes around text that starts with this character", start);
             }
-            if let Some(at) = find(start, text.end, "\t\u{85}\u{2028}\u{2029}") {
-                return bad(BLANK, at);
+            if let Some(at) = find(start, text.end, "\t") {
+                return bad(TABS, at);
             }
             if let Some(at) = find(start, text.end, "?").filter(|_| in_brackets) {
                 return bad("Put quotes around text with a question mark inside brackets", at);
@@ -305,7 +355,7 @@ fn inside(chars: &[char], start: usize, text: &Text, in_brackets: bool) -> Resul
         ScalarStyle::Literal | ScalarStyle::Folded => {
             let header = (start..text.end).take_while(|i| !"#\n".contains(chars[*i])).count();
             match find(start, start + header, "\t") {
-                Some(at) => bad(BLANK, at),
+                Some(at) => bad(TABS, at),
                 None => Ok(text.end),
             }
         }
@@ -316,7 +366,7 @@ fn named(tag: &Tag, place: Place) -> Result<Option<&str>> {
     if tag.handle == CORE {
         return Ok(Some(&tag.suffix));
     }
-    // A lone "!" means "do not guess the type".
+    // PyYAML treats a lone "!" as no tag.
     if tag.suffix.is_empty() || (tag.handle.is_empty() && tag.suffix == "!") {
         return Ok(None);
     }
@@ -336,8 +386,8 @@ fn scalar_tag(
     tag: Option<Cow<Tag>>,
     place: Place,
 ) -> Result<String> {
-    if let Some(tag) = tag {
-        return Ok(named(&tag, place)?.unwrap_or("str").to_string());
+    if let Some(tag) = &tag {
+        return Ok(named(tag, place)?.unwrap_or_else(|| guess(text)).to_string());
     }
     Ok(if style == ScalarStyle::Plain { guess(text) } else { "str" }.to_string())
 }
@@ -598,7 +648,8 @@ mod tests {
             ("", V::Null),
             ("!!str 5", text("5")),
             ("!!int '5'", V::Int(5)),
-            ("! 5", text("5")),
+            ("! 5", V::Int(5)),
+            ("! '5'", V::Int(5)),
             ("8 reps at an easy effort", text("8 reps at an easy effort")),
         ];
         for (yaml, value) in cases {
@@ -663,9 +714,17 @@ mod tests {
             ("a: 1\nb: \u{7}", 2, 4),
             ("a: 1\n---\nb: 1", 2, 1),
             ("a: !x 5", 1, 4),
+            ("{a: !{b: 1}}", 1, 6),
             ("a:\n  <<: 5", 2, 7),
             ("? [a]\n: 1", 1, 3),
             ("a: 'open", 1, 4),
+            ("a: 1 # x\u{2028}y", 1, 9),
+            ("a: 'x\u{85}y'", 1, 6),
+            ("a: 1\n\u{feff}b: 2", 2, 1),
+            ("{a\n: 1}", 1, 2),
+            ("{'a' # note\n: 1}", 1, 2),
+            ("{a\n b: 1}", 1, 2),
+            ("{\"a\n b\": 1}", 1, 2),
         ];
         for (yaml, line, column) in cases {
             let problem = refused(yaml);
@@ -687,6 +746,23 @@ mod tests {
             "a: &x !!str 'b\tc' # note\nb: *x",
         ] {
             assert!(load(yaml).is_ok(), "{yaml:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_marked_with_a_question_mark_may_span_lines() {
+        for yaml in ["? a\n: 1", "{? a\n : 1}", "{a\n}"] {
+            assert!(load(yaml).unwrap().get("a").is_some(), "{yaml}");
+        }
+        assert!(load("? \"a\n  b\"\n: 1").unwrap().get("a b").is_some());
+    }
+
+    #[test]
+    fn a_comment_may_touch_a_bracket_or_quote() {
+        let value = load("a: [1, 2]#one\nb: 'é'#two\nc: [3,#three\n  4]\nd: x#y").unwrap();
+        assert_eq!(value.repr(), "{'a': [1, 2], 'b': 'é', 'c': [3, 4], 'd': 'x#y'}");
+        for yaml in ["a: |#c\n  x", "a: &b#c 1", "a: ]#c"] {
+            assert_eq!(refused(yaml).code, "invalid_yaml", "{yaml}");
         }
     }
 

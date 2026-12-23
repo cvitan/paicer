@@ -2,31 +2,21 @@
 
 import json
 from pathlib import Path
+import runpy
 import threading
 
 import pytest
 
 from paicer import _core, exercises
 
-CASES = Path(__file__).parents[1] / "core/tests/cases"
+ROOT = Path(__file__).parents[1]
+CASES = ROOT / "core/tests/cases"
+take_computed = runpy.run_path(str(ROOT / "scripts/save_cases.py"))["take_computed"]
 
 
 def cases(name):
     rows = json.loads((CASES / name).read_text(encoding="utf-8"))
     return [pytest.param(row, id=row["name"]) for row in rows]
-
-
-def take_computed(node, path, found):
-    """Remove every `computed` from an opened plan, noting where it was."""
-    if isinstance(node, dict):
-        if "computed" in node:
-            found[path] = node.pop("computed")
-        for key, value in node.items():
-            take_computed(value, f"{path}.{key}", found)
-    elif isinstance(node, list):
-        for index, value in enumerate(node):
-            take_computed(value, f"{path}[{index}]", found)
-    return found
 
 
 @pytest.mark.parametrize("case", cases("checks.json"))

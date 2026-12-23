@@ -196,6 +196,15 @@ def handwritten():
     cases["empty key"] = _with("  name: Test\n", "  name: Test\n  : 1\n")
     cases["bracket never closed"] = _with("{value: 20, unit: m}", "{value: 20,")
     cases["block marker in braces"] = _with("unit: m}", "unit: >in}")
+    cases["comment touching a bracket"] = _with("[1, 3, 6]", "[1, 3, 6]#days")
+    cases["lone exclamation mark"] = _with("[1, 3, 6]", "[1, 3, ! 6]")
+    cases["exclamation mark touching a brace"] = _with("{value: 20", "!{value: 20")
+    cases["key on two lines"] = _with("{value: 20", "{value\n : 20")
+    cases["line separator"] = _with("overview: Overview", "overview: Over\u2028view")
+    cases["byte order mark inside"] = _with("phases:\n", "phases:\n\ufeff")
+    cases["bracket on its own line"] = _with("[1, 3, 6]", "[\n    1, 3, 6\n  ]")
+    cases["badly indented brackets"] = _with("[1, 3, 6]", "[1,\n  3, 6]")
+    cases["line separator in quotes"] = _with("overview: Overview", 'overview: "a\u2028b"')
     cases["badly indented quoted text"] = _with(
         "overview: Overview", "overview: 'Intro\ncontinued'"
     )
@@ -207,7 +216,12 @@ def handwritten():
     return cases
 
 
-RUST_REFUSES = {"badly indented quoted text"}
+# Python accepts these. Rust refuses them and names the line.
+RUST_REFUSES = {
+    "badly indented brackets",
+    "badly indented quoted text",
+    "line separator in quotes",
+}
 
 ODD = [
     "5:10", "1:02:03", "2026-01-05", "2026-02-30", "2026-01-05 10:00:00", "yes", "No",
@@ -370,6 +384,19 @@ def computed(data):
                     marker = utils.race_marker(workout["race_strategy"]["cap_release"])
                     out[f"{at}.race_strategy"] = {"cap_release": " ".join(marker)}
     return out
+
+
+def take_computed(node, path, found):
+    """Remove every `computed` from an opened plan, noting where it was."""
+    if isinstance(node, dict):
+        if "computed" in node:
+            found[path] = node.pop("computed")
+        for key, value in node.items():
+            take_computed(value, f"{path}.{key}", found)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            take_computed(value, f"{path}[{index}]", found)
+    return found
 
 
 def shown(data):

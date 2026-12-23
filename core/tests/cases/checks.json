@@ -348,6 +348,84 @@
   "rust_refuses": false
  },
  {
+  "name": "comment touching a bracket",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]#days\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [],
+  "rust_refuses": false
+ },
+ {
+  "name": "lone exclamation mark",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, ! 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [],
+  "rust_refuses": false
+ },
+ {
+  "name": "exclamation mark touching a brace",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: !{value: 20, unit: m}\n",
+  "errors": [
+   {
+    "code": "invalid_yaml",
+    "path": "$",
+    "message": ""
+   }
+  ],
+  "rust_refuses": false
+ },
+ {
+  "name": "key on two lines",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value\n : 20, unit: m}\n",
+  "errors": [
+   {
+    "code": "invalid_yaml",
+    "path": "$",
+    "message": ""
+   }
+  ],
+  "rust_refuses": false
+ },
+ {
+  "name": "line separator",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Over view\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [
+   {
+    "code": "invalid_yaml",
+    "path": "$",
+    "message": ""
+   }
+  ],
+  "rust_refuses": false
+ },
+ {
+  "name": "byte order mark inside",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Overview\nphases:\n﻿  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [
+   {
+    "code": "invalid_yaml",
+    "path": "$",
+    "message": ""
+   }
+  ],
+  "rust_refuses": false
+ },
+ {
+  "name": "bracket on its own line",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [\n    1, 3, 6\n  ]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [],
+  "rust_refuses": false
+ },
+ {
+  "name": "badly indented brackets",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1,\n  3, 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [],
+  "rust_refuses": true
+ },
+ {
+  "name": "line separator in quotes",
+  "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: \"a b\"\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [],
+  "rust_refuses": true
+ },
+ {
   "name": "badly indented quoted text",
   "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: 'Intro\ncontinued'\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
   "errors": [],
