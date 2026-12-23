@@ -114,3 +114,10 @@ def test_sample_review_runs_the_real_command(trial, monkeypatch, capsys):
     assert status["Easy 5 km"] == "matched"
     assert status["Easy 5 km + Strides"] == "unmatched"
     assert trace.actions == ["review"]
+    # Week 2 only reaches back to Saturday, and a failed call shows no data
+    assert run.stand_in(["review", "w2", "--plan", str(example)]) == 0
+    found = json.loads(capsys.readouterr().out)["activities"]
+    assert [a["activityId"] for a in found] == [9004, 9005]
+    assert run.stand_in(["review", "week1", "--plan", str(example)]) != 0
+    trace.after_tool({})
+    assert trace.actions == ["review", "review"]

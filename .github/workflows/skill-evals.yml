@@ -35,7 +35,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap socat
-          # Ubuntu blocks the namespaces that the sandbox uses
+          # Ubuntu's profile for bubblewrap stops Claude's sandbox from starting
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           npm install --global @anthropic-ai/claude-code
       - name: Run the scenarios

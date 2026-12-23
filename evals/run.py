@@ -80,7 +80,9 @@ def review_sample(argv, sample):
 
     garmin = MagicMock()
     client = garmin.return_value.client
-    client.get_activities_by_date.return_value = sample["activities"]
+    client.get_activities_by_date.side_effect = lambda start, end: [
+        a for a in sample["activities"] if start <= a["startTimeLocal"][:10] <= end
+    ]
     client.get_activity_typed_splits.side_effect = response("splits", "splits")
     client.get_activity_exercise_sets.side_effect = response(
         "exercise_sets", "exerciseSets"
@@ -113,7 +115,7 @@ def stand_in(argv):
         code = review_sample(argv, json.loads(Path(sample).read_text()))
     else:
         code = subprocess.run([os.environ["EVAL_PAICER"], *argv]).returncode
-    entry = {"argv": argv, "code": code, "before": before, "after": plan_files(root, named)}
+    entry = {"argv": argv, "code": code, "made_up": bool(made_up_review), "before": before, "after": plan_files(root, named)}
     with log.open("a") as f:
         f.write(json.dumps(entry) + "\n")
     return code
@@ -133,10 +135,12 @@ class Trace:
                 self.actions.append("save" if Path(name) == self.plan else "draft")
         self.files.update(files)
 
-    def command(self, argv, code):
+    def command(self, argv, code, made_up=False):
         if "--help" in argv or not argv:
             return
         name = argv[0]
+        if name == "review" and made_up and code != 0:
+            return  # a mistyped week is not the same as seeing the data
         if name in ("login", "review"):
             self.actions.append(name)
         elif name == "sync":
@@ -158,7 +162,7 @@ class Trace:
         for line in lines[self.seen :]:
             entry = json.loads(line)
             self.files_now(entry["before"])
-            self.command(entry["argv"], entry["code"])
+            self.command(entry["argv"], entry["code"], entry["made_up"])
             self.files_now(entry["after"])
         self.seen = len(lines)
         # Sandboxed commands have a temporary folder of their own, so also
