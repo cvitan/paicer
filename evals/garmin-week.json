@@ -1,0 +1,181 @@
+{
+ "activities": [
+  {
+   "activityId": 9001,
+   "activityName": "W1: Easy 5 km",
+   "activityType": {
+    "typeKey": "running"
+   },
+   "startTimeLocal": "2026-06-01 07:10:00",
+   "distance": 5030.0,
+   "duration": 1610.0,
+   "averageSpeed": 3.124,
+   "averageHR": 161,
+   "maxHR": 172,
+   "elevationGain": 12.0,
+   "elevationLoss": 11.0,
+   "hrTimeInZone_1": 20,
+   "hrTimeInZone_2": 180,
+   "hrTimeInZone_3": 700,
+   "hrTimeInZone_4": 650,
+   "hrTimeInZone_5": 60
+  },
+  {
+   "activityId": 9002,
+   "activityName": "W1: Tempo 3x5 min",
+   "activityType": {
+    "typeKey": "running"
+   },
+   "startTimeLocal": "2026-06-02 07:05:00",
+   "distance": 7050.0,
+   "duration": 2520.0,
+   "averageSpeed": 2.798,
+   "averageHR": 156,
+   "maxHR": 176,
+   "elevationGain": 15.0,
+   "elevationLoss": 15.0,
+   "hrTimeInZone_1": 60,
+   "hrTimeInZone_2": 900,
+   "hrTimeInZone_3": 700,
+   "hrTimeInZone_4": 820,
+   "hrTimeInZone_5": 40
+  },
+  {
+   "activityId": 9003,
+   "activityName": "W1: Steady 15 km",
+   "activityType": {
+    "typeKey": "cycling"
+   },
+   "startTimeLocal": "2026-06-03 18:00:00",
+   "distance": 15100.0,
+   "duration": 2280.0,
+   "averageSpeed": 6.623,
+   "averageHR": 132,
+   "maxHR": 148,
+   "hrTimeInZone_1": 300,
+   "hrTimeInZone_2": 1700,
+   "hrTimeInZone_3": 280,
+   "hrTimeInZone_4": 0,
+   "hrTimeInZone_5": 0
+  },
+  {
+   "activityId": 9004,
+   "activityName": "Morning Run",
+   "activityType": {
+    "typeKey": "running"
+   },
+   "startTimeLocal": "2026-06-06 08:15:00",
+   "distance": 5900.0,
+   "duration": 2130.0,
+   "averageSpeed": 2.77,
+   "averageHR": 144,
+   "maxHR": 168,
+   "hrTimeInZone_1": 100,
+   "hrTimeInZone_2": 1500,
+   "hrTimeInZone_3": 400,
+   "hrTimeInZone_4": 130,
+   "hrTimeInZone_5": 0
+  },
+  {
+   "activityId": 9005,
+   "activityName": "W1: Full Body 3x8",
+   "activityType": {
+    "typeKey": "strength_training"
+   },
+   "startTimeLocal": "2026-06-06 17:30:00",
+   "distance": null,
+   "duration": 2700.0,
+   "averageSpeed": null,
+   "averageHR": 108,
+   "maxHR": 139,
+   "hrTimeInZone_1": 1500,
+   "hrTimeInZone_2": 900,
+   "hrTimeInZone_3": 0,
+   "hrTimeInZone_4": 0,
+   "hrTimeInZone_5": 0
+  }
+ ],
+ "splits": {
+  "9001": [
+   {
+    "type": "INTERVAL_ACTIVE",
+    "distance": 5030.0,
+    "duration": 1610.0,
+    "averageSpeed": 3.124,
+    "averageHR": 161,
+    "maxHR": 167
+   }
+  ],
+  "9002": [
+   {
+    "type": "INTERVAL_WARMUP",
+    "distance": 1500.0,
+    "duration": 540.0,
+    "averageSpeed": 2.778,
+    "averageHR": 138,
+    "maxHR": 144
+   },
+   {
+    "type": "INTERVAL_ACTIVE",
+    "distance": 1000.0,
+    "duration": 300.0,
+    "averageSpeed": 3.333,
+    "averageHR": 163,
+    "maxHR": 169
+   },
+   {
+    "type": "INTERVAL_RECOVERY",
+    "distance": 300.0,
+    "duration": 120.0,
+    "averageSpeed": 2.5,
+    "averageHR": 150,
+    "maxHR": 156
+   },
+   {
+    "type": "INTERVAL_ACTIVE",
+    "distance": 990.0,
+    "duration": 300.0,
+    "averageSpeed": 3.3,
+    "averageHR": 168,
+    "maxHR": 174
+   },
+   {
+    "type": "INTERVAL_RECOVERY",
+    "distance": 300.0,
+    "duration": 120.0,
+    "averageSpeed": 2.5,
+    "averageHR": 150,
+    "maxHR": 156
+   },
+   {
+    "type": "INTERVAL_ACTIVE",
+    "distance": 960.0,
+    "duration": 300.0,
+    "averageSpeed": 3.2,
+    "averageHR": 171,
+    "maxHR": 177
+   },
+   {
+    "type": "INTERVAL_RECOVERY",
+    "distance": 300.0,
+    "duration": 120.0,
+    "averageSpeed": 2.5,
+    "averageHR": 150,
+    "maxHR": 156
+   },
+   {
+    "type": "INTERVAL_COOLDOWN",
+    "distance": 1500.0,
+    "duration": 560.0,
+    "averageSpeed": 2.679,
+    "averageHR": 144,
+    "maxHR": 150
+   }
+  ],
+  "9003": null,
+  "9004": []
+ },
+ "exercise_sets": {
+  "9005": []
+ }
+}

@@ -2,6 +2,7 @@
 
 import argparse
 from copy import deepcopy
+from datetime import date, timedelta
 import json
 from pathlib import Path
 
@@ -9,6 +10,8 @@ import yaml
 
 from paicer.validation import load_checked_plan
 
+NEW_PLANS = ("strength", "race")
+WRITES = (*NEW_PLANS, "edit")
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = json.loads(Path(__file__).with_name("scenarios.json").read_text())
 
@@ -49,6 +52,32 @@ def check_strength(plan):
     return errors
 
 
+def check_race(plan):
+    errors = []
+    start, race_day = date(2027, 1, 4), date(2027, 3, 28)
+    sessions = []
+    for phase in plan["phases"]:
+        days = phase.get("training_days", plan["plan"]["training_days"])
+        for week in phase["weeks"]:
+            monday = start + timedelta(weeks=week["week"] - 1)
+            sessions += [
+                (monday + timedelta(days=days[w["day"] - 1] - 1), w)
+                for w in week["workouts"]
+            ]
+    if str(plan["plan"]["start_date"]) != str(start):
+        errors.append(f"Expected a start on {start}")
+    if any(w["type"] not in ("run", "track", "race") for _, w in sessions):
+        errors.append("Expected running only")
+    if any(day.isoweekday() not in (2, 4, 7) for day, _ in sessions):
+        errors.append("Expected sessions on Tuesday, Thursday and Sunday only")
+    if max(day for day, _ in sessions) != race_day:
+        errors.append(f"Expected the plan to end with the race on {race_day}")
+    races = [day for day, w in sessions if w["type"] == "race"]
+    if races != [race_day]:
+        errors.append(f"Expected one race, on {race_day}")
+    return errors
+
+
 def check_edit(before, after):
     expected = deepcopy(before)
     (run,) = [
@@ -79,7 +108,12 @@ def grade(name, directory, events):
     allowed = {"inspect", "discuss", "validate", "preview"}
     if name == "decline":
         allowed.add("decline")
-    if name in ("strength", "edit"):
+    if "garmin" in task:
+        allowed.add("review")
+        before_talk = events[: events.index("discuss")] if "discuss" in events else []
+        if "review" not in before_talk:
+            errors.append("Fetch the Garmin data before discussing it")
+    if name in WRITES:
         allowed.update({"approve", "draft", "save"})
     if any(not isinstance(event, str) or event not in allowed for event in events):
         errors.append(
@@ -97,14 +131,14 @@ def grade(name, directory, events):
         or "decline" not in events[events.index("discuss") + 1 :]
     ):
         errors.append("Missing refusal after discussion")
-    if name in ("strength", "edit"):
+    if name in WRITES:
         approved = validated = previewed = drafted = False
         for index, event in enumerate(events):
             if event == "approve":
                 approved = "discuss" in events[:index]
             elif event == "draft":
                 # An edit may be drafted first, to show the exact change
-                if name == "strength" and not approved:
+                if name in NEW_PLANS and not approved:
                     errors.append("Draft before agreement")
                 drafted, validated, previewed = True, False, False
             elif event == "validate":
@@ -118,7 +152,7 @@ def grade(name, directory, events):
             errors.append("Expected exactly one final save")
     if not plan.is_file() or plan.is_symlink():
         return errors + ["Expected a regular plan.yaml"]
-    if name not in ("strength", "edit"):
+    if name not in WRITES:
         if plan.read_bytes() != original:
             errors.append("Read-only task modified the plan")
         return errors
@@ -127,6 +161,8 @@ def grade(name, directory, events):
         return errors + [f"{e['path']} {e['code']}" for e in diagnostics]
     if name == "strength":
         return errors + check_strength(data)
+    if name == "race":
+        return errors + check_race(data)
     if not any(
         p.is_file() and not p.is_symlink() and p.read_bytes() == original
         for p in (directory / "plan.yaml.backup", *directory.glob("plan.yaml.*.bak"))
