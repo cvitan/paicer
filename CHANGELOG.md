@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.1 (2026-12-23)
+
+The HTML version of your plan has a new look. It's easier to read on a phone and prints cleanly, in color or black and white.
+
+### What's new
+
+- **A cleaner design.** Plans now share the look of the Paicer website, on a light background.
+- **Readable on a phone.** Workout details sit under each workout instead of in a narrow column.
+- **Jump to any week.** Week numbers at the top take you straight there.
+- **One week at a time on paper.** The week comes first, with the phase as a small note at the bottom of the page.
+- **Sports in plain words.** Workouts read "Run: Easy 8 km" instead of using emoji.
+
+### Fixed
+
+- **Bold text and lists.** They now show properly in the overview, phase and week descriptions, and race notes.
+
+### Upgrading from 0.4.0
+
+1. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it.
+2. Run `paicer render --html` to create your plan in the new design. Your plan file doesn't change.
+
 ## 0.4.0 (2026-12-22)
 
 Your training plan is now independent of Garmin. Plans describe workouts in Paicer's own terms, and Garmin is one place to send them.
