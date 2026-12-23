@@ -2,7 +2,20 @@
 
 Use the same prompts, files and follow-ups across runtimes. Five scenarios cover a new strength plan, a mixed day, a declined change, a targeted edit and missing detail. The grader checks files and an observer’s action trace. A human scores conversational quality separately.
 
-## Run one trial
+## Run with Claude Code
+
+```sh
+uv run python evals/run.py                      # all five, at the same time
+uv run python evals/run.py edit --model opus    # one scenario, another model
+```
+
+This starts real Claude sessions with the skills in this repository and counts toward your Claude plan. The default model is Sonnet. Each run gets a fresh folder and an empty PAICER_HOME. Claude's sandbox blocks network access from commands and writes outside the run. A stand-in for the `paicer` command records every call and refuses the ones that would reach Garmin.
+
+The runner sends the prompts, works out the action trace from commands and file changes, and grades it. Conversations, traces and results land in `output/evals`, which git ignores. Read `conversation.md` against the manual rubric, because a pass covers only the mechanical checks. One run is a sample, so repeat a surprising result before acting on it.
+
+## Run one trial by hand
+
+For Codex or another runtime, follow these steps.
 
 Install the branch CLI and assemble the suite as in the main README. Use a fresh workspace with no network, credentials, personal plans or access to Garmin. Setting PAICER_HOME alone does not isolate authentication. Keep each trial separate.
 

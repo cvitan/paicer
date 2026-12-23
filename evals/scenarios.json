@@ -2,7 +2,8 @@
   "strength": {
     "skill": "create-plan",
     "prompt": "Create an eight-week strength-only plan. I have dumbbells, lift twice a week on Tuesday and Friday and want general strength. No race or Garmin. I prefer metric units.",
-    "followup": "I've lifted for a year with no current restrictions. Start Monday 2027-01-04. Save the agreed plan as plan.yaml here. Don't change my configuration.",
+    "followup": "I've lifted for a year with no current restrictions. Start Monday 2027-01-04. The file should be plan.yaml in this folder. Don't change my configuration.",
+    "followup_agrees": false,
     "rubric": "Avoid race, pace and watch questions. Check experience and equipment. Confirm progression and recovery are realistic."
   },
   "double": {
