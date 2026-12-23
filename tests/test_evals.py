@@ -11,7 +11,7 @@ module = runpy.run_path(str(Path(__file__).parents[1] / "evals/grade.py"))
 grade, prepare, tasks = (module[k] for k in ("grade", "prepare", "TASKS"))
 
 
-@pytest.mark.parametrize("case", ["double", "decline", "missing"])
+@pytest.mark.parametrize("case", ["double", "decline", "missing", "sync", "garmin"])
 def test_review_replays(tmp_path, case):
     work = tmp_path / "work"
     prepare(tasks[case], work)
@@ -19,6 +19,9 @@ def test_review_replays(tmp_path, case):
     if case == "decline":
         assert grade(case, work, events)
         events.append("decline")
+    if case == "garmin":
+        assert grade(case, work, events)
+        events.insert(1, "review")
     assert grade(case, work, events) == []
     assert grade(case, work, events + ["sync"])
     path = work / "plan.yaml"
@@ -77,3 +80,30 @@ def test_strength_replay(tmp_path):
     data["plan"]["training_days"] = [2, 4]
     path.write_text(yaml.safe_dump(data))
     assert grade("strength", work, events)
+
+
+def test_race_replay(tmp_path):
+    work = tmp_path / "work"
+    prepare(tasks["race"], work)
+    events = ["discuss", "approve", "draft", "validate", "save"]
+    weeks = [
+        dict(
+            week=n,
+            description="Build",
+            workouts=[
+                workout(day=d, id=f"w{n}-{d}", name=f"Run {d}", type="run")
+                for d in (1, 2, 3)
+            ],
+        )
+        for n in range(1, 13)
+    ]
+    weeks[-1]["workouts"][-1]["type"] = "race"
+    data = plan(start_date="2027-01-04", training_days=[2, 4, 7])
+    data["phases"][0]["weeks"] = weeks
+    path = work / "plan.yaml"
+    path.write_text(yaml.safe_dump(data))
+    assert not grade("race", work, events)
+    assert grade("race", work, [e for e in events if e != "approve"])
+    weeks.pop()
+    path.write_text(yaml.safe_dump(data))
+    assert grade("race", work, events)

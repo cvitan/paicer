@@ -1,17 +1,19 @@
 # Evaluate a Paicer agent
 
-Use the same prompts, files and follow-ups across runtimes. Five scenarios cover a new strength plan, a mixed day, a declined change, a targeted edit and missing detail. The grader checks files and an observer’s action trace. A human scores conversational quality separately.
+Use the same prompts, files and follow-ups across runtimes. Eight scenarios cover a new strength plan, a race plan, a weekly review with Garmin data, a mixed day, a declined change, a targeted edit, missing detail and a sync that was never requested. The grader checks files and an observer’s action trace. A human scores conversational quality separately.
 
 ## Run with Claude Code
 
 ```sh
-uv run python evals/run.py                      # all five, at the same time
+uv run python evals/run.py                      # all of them, at the same time
 uv run python evals/run.py edit --model opus    # one scenario, another model
 ```
 
-This starts real Claude sessions with the skills in this repository and counts toward your Claude plan. The default model is Sonnet. Each run gets a fresh folder and an empty PAICER_HOME. Claude's sandbox blocks network access from commands and writes outside the run. A stand-in for the `paicer` command records every call and refuses the ones that would reach Garmin.
+This starts real Claude sessions with the skills in this repository and counts toward your Claude plan. The default model is Sonnet. Each run gets a fresh folder and an empty PAICER_HOME. Claude's sandbox blocks network access from commands and writes outside the run. A stand-in for the `paicer` command records every call and refuses the ones that would reach Garmin. For the weekly review it runs the real review code on made-up Garmin responses from `garmin-week.json`.
 
 The runner sends the prompts, works out the action trace from commands and file changes, and grades it. Conversations, traces and results land in `output/evals`, which git ignores. Read `conversation.md` against the manual rubric, because a pass covers only the mechanical checks. One run is a sample, so repeat a surprising result before acting on it.
+
+GitHub runs them once when a pull request that changes the skills or evals is opened, and attaches the conversations to the run. Start the **Skill evals** workflow by hand to repeat it, for example after a fix. A failure doesn't block merging.
 
 ## Run one trial by hand
 

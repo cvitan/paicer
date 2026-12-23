@@ -102,3 +102,15 @@ def test_a_crash_is_reported_as_a_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "run_in", lambda *a: 1 / 0)
     report = run.run("edit", "sonnet", tmp_path)
     assert not report["checks_passed"] and "ZeroDivisionError" in report["errors"][0]
+
+
+def test_sample_review_runs_the_real_command(trial, monkeypatch, capsys):
+    monkeypatch.setenv("EVAL_GARMIN", str(run.ROOT / "evals/garmin-week.json"))
+    trace = run.Trace(*trial)
+    example = run.ROOT / "examples/reference-metric.yaml"
+    assert run.stand_in(["review", "w1", "--plan", str(example)]) == 0
+    trace.after_tool({})
+    status = {m["name"]: m["status"] for m in json.loads(capsys.readouterr().out)["matches"]}
+    assert status["Easy 5 km"] == "matched"
+    assert status["Easy 5 km + Strides"] == "unmatched"
+    assert trace.actions == ["review"]

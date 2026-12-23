@@ -1,0 +1,57 @@
+name: Skill evals
+
+# Runs real Claude sessions on the owner's plan, so once per pull request that
+# changes the skills or evals, not on every push. Start it by hand to repeat it.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    paths:
+      - "plugins/paicer/skills/**"
+      - "evals/**"
+      - ".github/workflows/skill-evals.yml"
+  workflow_dispatch:
+
+jobs:
+  evals:
+    # Pull requests from forks and Dependabot have no access to the token.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (!github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --group dev
+      - name: Install Claude Code and what its sandbox needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          # Ubuntu blocks the namespaces that the sandbox uses
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          npm install --global @anthropic-ai/claude-code
+      - name: Run the scenarios
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          code=0
+          uv run --locked python evals/run.py --out results | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: conversations
+          path: |
+            results/*/conversation.md
+            results/*/report.json

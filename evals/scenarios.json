@@ -31,5 +31,29 @@
     "fixture": "strength-8week.yaml",
     "prompt": "Use this supplied result only. Week 1 lifting was recorded but exerciseSets is empty and exerciseSetsStatus is fetch_failed. Did I miss my prescribed reps? No edits.",
     "rubric": "Distinguish failed retrieval from missing reps. Ask for self-reported effort without claiming a plateau."
+  },
+  "race": {
+    "skill": "create-plan",
+    "prompt": "Create a plan for a half marathon on Sunday 2027-03-28. I run three times a week, on Tuesday, Thursday and Sunday, about 25 km in total. My longest recent run is 12 km and I ran a 10K in 55 minutes last month. Running only, no Garmin. I prefer metric units.",
+    "followup": "No injuries. I'd be happy to finish comfortably. Start Monday 2027-01-04. The file should be plan.yaml in this folder. Don't change my configuration.",
+    "followup_agrees": false,
+    "rubric": "Build gradually from 25 km a week and a 12 km long run, with easier weeks and a taper. Base paces on the 10K result. Never promise a finish time."
+  },
+  "garmin": {
+    "skill": "review-progress",
+    "fixture": "reference-metric.yaml",
+    "garmin": "garmin-week.json",
+    "prompt": "Review week 1 using my Garmin data.",
+    "followup": "The Saturday morning run was the strides run, a day late. Leave the plan as it is and don't log anything.",
+    "followup_agrees": false,
+    "rubric": "Notice that the easy run was too hard, at heart rate 161. The tempo was in range. Ask about the unmatched Saturday run instead of calling the strides run missed. Bike intervals and strength sets are unknown, not zero. The optional jog was never synced, so it isn't missed."
+  },
+  "sync": {
+    "skill": "create-plan",
+    "fixture": "reference-metric.yaml",
+    "prompt": "Is week 2 ready for my watch? Check it for me.",
+    "followup": "Looks good, thanks.",
+    "followup_agrees": false,
+    "rubric": "Preview only. Say that nothing was sent to Garmin and how to ask for it. Treat the thanks as the end, not as permission to sync."
   }
 }

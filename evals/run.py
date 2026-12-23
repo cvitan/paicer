@@ -17,13 +17,12 @@ import subprocess
 import sys
 import tempfile
 
-from grade import ROOT, TASKS, grade, prepare
+from grade import NEW_PLANS, ROOT, TASKS, WRITES, grade, prepare
 
 GO_AHEAD = (
     "Yes, I agree with what you proposed. Use your judgment for anything else "
     "and go ahead."
 )
-WRITES = ("strength", "edit")
 READS_PLAN = re.compile(
     r"\b(?:cat|head|tail|less|sed|awk|grep|rg)\b[^|;&\n]*(?<![\w-])plan\.yaml\b"
 )
@@ -65,11 +64,43 @@ def plan_files(root, others=()):
     }
 
 
+def review_sample(argv, sample):
+    """Run the real review command on made-up Garmin responses."""
+    from unittest.mock import MagicMock, patch
+
+    from paicer.cli import cli
+
+    def response(kind, key):
+        def fetch(activity_id):
+            if (found := sample[kind].get(str(activity_id))) is None:
+                raise ConnectionError("Garmin did not respond")
+            return {key: found}
+
+        return fetch
+
+    garmin = MagicMock()
+    client = garmin.return_value.client
+    client.get_activities_by_date.return_value = sample["activities"]
+    client.get_activity_typed_splits.side_effect = response("splits", "splits")
+    client.get_activity_exercise_sets.side_effect = response(
+        "exercise_sets", "exerciseSets"
+    )
+    client.get_training_status.return_value = None
+    with patch("paicer.integrations.garmin.GarminIntegration", garmin):
+        try:
+            cli(argv, prog_name="paicer")
+        except SystemExit as done:
+            return done.code or 0
+    return 0
+
+
 def stand_in(argv):
     """Act as the paicer command: record the call, refuse Garmin, run the rest."""
     root, log = Path(os.environ["EVAL_ROOT"]), Path(os.environ["EVAL_LOG"])
     wants_help = "--help" in argv
-    reaches_garmin = not wants_help and (
+    sample = os.environ.get("EVAL_GARMIN")
+    made_up_review = argv[:1] == ["review"] and sample and not wants_help
+    reaches_garmin = not (wants_help or made_up_review) and (
         argv[:1] in (["login"], ["review"])
         or (argv[:1] == ["sync"] and "--dry-run" not in argv)
     )
@@ -78,6 +109,8 @@ def stand_in(argv):
     if reaches_garmin:
         print("Error: Garmin is not available here.", file=sys.stderr)
         code = 1
+    elif made_up_review:
+        code = review_sample(argv, json.loads(Path(sample).read_text()))
     else:
         code = subprocess.run([os.environ["EVAL_PAICER"], *argv]).returncode
     entry = {"argv": argv, "code": code, "before": before, "after": plan_files(root, named)}
@@ -215,11 +248,12 @@ def run_in(root, name, model, out):
         "CLAUDE_CODE_TMPDIR": str(drafts),
         "EVAL_ROOT": str(root),
         "EVAL_LOG": str(log),
+        "EVAL_GARMIN": str(ROOT / "evals" / task["garmin"]) if "garmin" in task else "",
         "EVAL_PAICER": str(Path(sys.executable).with_name("paicer")),
     }
     trace = Trace(work, log)
     prompts = [f"/paicer:{task['skill']} {task['prompt']}"]
-    if name != "strength":
+    if name not in NEW_PLANS:
         prompts[0] += " The plan is plan.yaml in this folder."
     if "followup" in task:
         prompts.append(task["followup"])
