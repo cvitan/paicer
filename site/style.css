@@ -45,8 +45,11 @@ p { margin: 0 0 1rem; }
 .bars i.gap { background: none; }
 .days .bars { height: 34px; gap: 1px; margin: 8px 0 10px; }
 .days .bars i { border-radius: 2px; }
-.session { display: none; }
-.week:has(#mon:checked) .mon, .week:has(#tue:checked) .tue, .week:has(#thu:checked) .thu, .week:has(#sat:checked) .sat { display: block; }
+.session:not(.thu) { display: none; }
+@supports selector(:has(*)) {
+  .week .session { display: none; }
+  .week:has(#mon:checked) .mon, .week:has(#tue:checked) .tue, .week:has(#thu:checked) .thu, .week:has(#sat:checked) .sat { display: block; }
+}
 .session h2 { font-size: 1.45rem; margin: 0 0 18px; }
 .session .bars { height: 170px; border-bottom: 1px solid #3a4c6a; }
 .session ul { list-style: none; margin: 10px 0 0; padding: 0; min-height: 208px; }
