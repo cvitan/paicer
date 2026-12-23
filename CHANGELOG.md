@@ -21,7 +21,7 @@ Your training plan is now independent of Garmin. Plans describe workouts in Paic
 ### Upgrading from 0.3
 
 1. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it.
-2. [Convert your plan](https://github.com/cvitan/paicer#convert-an-older-plan). Plans in the old format no longer load. The script in the repository writes a new file and keeps the original.
+2. [Convert your plan](https://github.com/cvitan-dev/paicer#convert-an-older-plan). Plans in the old format no longer load. The script in the repository writes a new file and keeps the original.
 3. Update the Codex or Claude Code plugin so its skills write the new format.
 
 ## 0.3.0 (2026-12-22)
@@ -44,7 +44,7 @@ Paicer now uses the open [Agent Skills standard](https://agentskills.io) to shar
 1. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it. Python 3.12 or later is required.
 2. Check your plan with `paicer validate --plan PATH`. Plans must start at phase 1 and week 1.
 3. Run `paicer login` to sign in again before using Garmin.
-4. [Install or update the GitHub plugin for Codex or Claude Code](https://github.com/cvitan/paicer#get-started).
+4. [Install or update the GitHub plugin for Codex or Claude Code](https://github.com/cvitan-dev/paicer#get-started).
 
 ## 2026-03-15
 

@@ -17,14 +17,14 @@ uv tool install paicer
 ### Claude Code
 
 ```sh
-claude plugin marketplace add cvitan/paicer
+claude plugin marketplace add cvitan-dev/paicer
 claude plugin install paicer@paicer
 ```
 
 ### Codex
 
 ```sh
-codex plugin marketplace add cvitan/paicer
+codex plugin marketplace add cvitan-dev/paicer
 codex plugin add paicer@paicer
 ```
 

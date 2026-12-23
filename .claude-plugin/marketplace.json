@@ -11,8 +11,8 @@
       "displayName": "paicer",
       "description": "Create and review Garmin-connected training plans",
       "source": "./plugins/paicer",
-      "homepage": "https://github.com/cvitan/paicer",
-      "repository": "https://github.com/cvitan/paicer",
+      "homepage": "https://github.com/cvitan-dev/paicer",
+      "repository": "https://github.com/cvitan-dev/paicer",
       "author": {
         "name": "Tome Cvitan",
         "email": "tome.cvitan@gmail.com"

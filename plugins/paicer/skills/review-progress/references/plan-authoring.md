@@ -3,11 +3,11 @@
 
 Reference for writing correct training plan YAML. Used by `create-plan`, `review-progress`, and ad-hoc plan edits.
 
-> For full real-world examples, see [`examples/hm-tri-combo.yaml`](https://github.com/cvitan/paicer/blob/main/examples/hm-tri-combo.yaml) (half marathon + triathlon) and [`examples/strength-8week.yaml`](https://github.com/cvitan/paicer/blob/main/examples/strength-8week.yaml) (strength-primary block) in the paicer repo.
+> For full real-world examples, see [`examples/hm-tri-combo.yaml`](https://github.com/cvitan-dev/paicer/blob/main/examples/hm-tri-combo.yaml) (half marathon + triathlon) and [`examples/strength-8week.yaml`](https://github.com/cvitan-dev/paicer/blob/main/examples/strength-8week.yaml) (strength-primary block) in the paicer repo.
 
 ## Format and Units
 
-A plan describes training in Paicer's own terms. The optional `delivery` setting is the only place a service is named. [`plan-v1.schema.json`](https://github.com/cvitan/paicer/blob/main/src/paicer/data/plan-v1.schema.json) is the exact definition.
+A plan describes training in Paicer's own terms. The optional `delivery` setting is the only place a service is named. [`plan-v1.schema.json`](https://github.com/cvitan-dev/paicer/blob/main/src/paicer/data/plan-v1.schema.json) is the exact definition.
 
 Every measure carries its unit, so write what the athlete would say. Paicer converts when it syncs. A plan can mix units: a 2 mi warmup, then 400 m repeats.
 
@@ -217,4 +217,4 @@ Include an optional `race_strategy:` block only when the athlete has agreed on a
 
 ## Validation
 
-Run `paicer validate --plan PATH --json` on the draft. Rendering writes a document. An `old_format` error means the plan predates Paicer 0.4. The athlete can convert it with [`scripts/migrate_plan.py`](https://github.com/cvitan/paicer/blob/main/scripts/migrate_plan.py), which writes a new file.
+Run `paicer validate --plan PATH --json` on the draft. Rendering writes a document. An `old_format` error means the plan predates Paicer 0.4. The athlete can convert it with [`scripts/migrate_plan.py`](https://github.com/cvitan-dev/paicer/blob/main/scripts/migrate_plan.py), which writes a new file.
