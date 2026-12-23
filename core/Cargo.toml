@@ -1,0 +1,13 @@
+[package]
+name = "paicer_core"
+version = "0.1.0"
+edition = "2021"
+description = "Paicer's plan rules, shared by the CLI and the apps"
+license = "MIT"
+publish = false
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+# Exact, because yaml.rs corrects how this version differs from PyYAML.
+saphyr-parser = "=0.4.1"
+serde_json = { version = "1", features = ["preserve_order"] }

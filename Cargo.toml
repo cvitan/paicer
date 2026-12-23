@@ -1,0 +1,11 @@
+[workspace]
+members = ["core"]
+resolver = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+# A panic must stay catchable, so it can never end the program using the core.
+panic = "unwind"

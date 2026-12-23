@@ -38,3 +38,6 @@ memory/
 # OS
 .DS_Store
 Thumbs.db
+
+# Rust builds
+/target/
