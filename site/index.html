@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paicer: AI-powered training plans for your Garmin watch</title>
+  <meta name="description" content="Create a training plan with Claude Code or Codex, sync the workouts to your Garmin watch and adjust it as you go. Free and open source.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%233f7fd6' d='M1 9h4v6H1zM11 9h4v6h-4z'/%3E%3Cpath fill='%23ff6b57' d='M6 2h4v13H6z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./" aria-label="Paicer home">p<b>ai</b>cer</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/cvitan/paicer">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>AI-powered training plans for your Garmin watch</h1>
+        <p>Share your goals, schedule and current fitness level with Claude Code or Codex. Paicer helps it build your plan and sync the structured workouts to your watch.</p>
+        <p>After each training week, review your Garmin activities against the plan and adjust your targets based on how your body is responding.</p>
+        <div class="actions">
+          <a class="button" href="#install">Install Paicer</a>
+          <a href="https://github.com/cvitan/paicer/tree/main/examples">See example plans</a>
+        </div>
+      </div>
+
+      <figure class="week">
+        <fieldset class="days" aria-label="Choose a session">
+            <label><input type="radio" name="day" id="mon">Mon<span class="bars" aria-hidden="true"><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i></span><strong>Full body strength</strong></label>
+            <label><input type="radio" name="day" id="tue">Tue<span class="bars" style="width:66%" aria-hidden="true"><i style="--w:8;--h:45"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i></span><strong>Easy run 8 km</strong></label>
+            <label><input type="radio" name="day" id="thu" checked>Thu<span class="bars" style="width:75%" aria-hidden="true"><i style="--w:2;--h:42"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i style="--w:2;--h:42"></i></span><strong>Tempo run 4 × 1 km</strong></label>
+            <label><input type="radio" name="day" id="sat">Sat<span class="bars" aria-hidden="true"><i style="--w:30;--h:50"></i><i style="--w:10;--h:68"></i></span><strong>Long ride 40 km</strong></label>
+        </fieldset>
+          <div class="session mon">
+            <h2>Full body strength</h2>
+            <div class="bars" aria-hidden="true"><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i></div>
+            <ul><li style="--dot:var(--hard)"><span>Back squat</span><span>4 × 6 reps</span><span>Effort 8</span></li><li><span>Bench press</span><span>3 × 8 reps</span><span>Effort 7</span></li><li><span>Barbell row</span><span>3 × 8 reps</span><span>Effort 7</span></li><li style="--dot:var(--rest)"><span>Plank</span><span>3 × 45 sec</span><span>Effort 5</span></li></ul>
+          </div>
+          <div class="session tue">
+            <h2>Easy run 8 km + strides</h2>
+            <div class="bars" aria-hidden="true"><i style="--w:8;--h:45"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i></div>
+            <ul><li><span>Easy run</span><span>8 km</span><span>Effort 4</span></li><li style="--dot:var(--hard)"><span>Strides</span><span>4 × 20 sec</span><span>Effort 8</span></li></ul>
+          </div>
+          <div class="session thu">
+            <h2>Tempo run 4 × 1 km</h2>
+            <div class="bars" aria-hidden="true"><i style="--w:2;--h:42"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i style="--w:2;--h:42"></i></div>
+            <ul><li><span>Warm-up</span><span>2 km</span><span>Effort 4</span></li><li style="--dot:var(--hard)"><span>4 × 1 km</span><span>5:15 per km</span><span>Effort 8</span></li><li style="--dot:var(--rest)"><span>Recovery</span><span>90 sec jog</span><span>Effort 3</span></li><li><span>Cool-down</span><span>2 km</span><span>Effort 4</span></li></ul>
+          </div>
+          <div class="session sat">
+            <h2>Long ride 40 km</h2>
+            <div class="bars" aria-hidden="true"><i style="--w:30;--h:50"></i><i style="--w:10;--h:68"></i></div>
+            <ul><li><span>Steady ride</span><span>30 km</span><span>Effort 5</span></li><li><span>Finish stronger</span><span>10 km</span><span>Effort 6–7</span></li></ul>
+          </div>
+        <figcaption>An example training week. Taller bars are harder.</figcaption>
+      </figure>
+    </div>
+
+    <section id="how">
+      <div class="wrap split">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li><h3>Create a plan</h3><p><q>Help me train for a half marathon in October. I can run four days a week and want to keep lifting twice a week.</q> Paicer asks about your recent training and helps you fit the sessions into your week.</p></li>
+          <li><h3>Train</h3><p>Read or print your plan, or sync it to Garmin Connect and follow the workouts on your watch.</p></li>
+          <li><h3>Review progress</h3><p><q>Friday’s long run felt harder than expected. Can we talk about what to change?</q> Use your Garmin activities or describe the sessions yourself. Paicer proposes adjustments and waits for your approval before changing the plan.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap split">
+        <h2>Supported sports</h2>
+        <div>
+          <p>Running, track, cycling, swimming, strength training and multisport. One plan can combine them, so race training and lifting share the same week.</p>
+          <p>Your plan is saved as a file on your computer that you can read and edit.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap split">
+        <h2>Install</h2>
+        <div>
+          <p>You need Python 3.12 or later, <a href="https://docs.astral.sh/uv/">uv</a>, and either Claude Code or Codex.</p>
+          <pre tabindex="0"><code>uv tool install paicer</code></pre>
+          <p>Already have it? Run <code>uv tool upgrade paicer</code>, because the plugins need version 0.4.0 or later. Plans from 0.3 or earlier have to be <a href="https://github.com/cvitan/paicer/blob/main/docs/cli.md#convert-an-older-plan">converted</a> first.</p>
+          <h3>Add it to Claude Code</h3>
+          <pre tabindex="0"><code>claude plugin marketplace add cvitan/paicer
+claude plugin install paicer@paicer</code></pre>
+          <h3>Or add it to Codex</h3>
+          <pre tabindex="0"><code>codex plugin marketplace add cvitan/paicer
+codex plugin add paicer@paicer</code></pre>
+          <p>Then ask it to help you train for something. The <a href="https://github.com/cvitan/paicer#readme">README</a> covers the rest.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Paicer is free and open source under the MIT license. It isn’t a substitute for professional coaching or medical advice.</p>
+      <p>Paicer is an independent project and isn’t affiliated with or endorsed by Garmin, Anthropic or OpenAI.</p>
+      <p><a href="privacy.html">Privacy policy</a></p>
+    </div>
+  </footer>
+</body>
+</html>
