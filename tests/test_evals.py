@@ -74,11 +74,11 @@ def test_strength_replay(tmp_path):
     data = plan(start_date="2027-01-04", training_days=[2, 5])
     data["phases"][0]["weeks"] = weeks
     path = work / "plan.yaml"
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert not grade("strength", work, events)
     assert grade("strength", work, ["draft", *events])
     data["plan"]["training_days"] = [2, 4]
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert grade("strength", work, events)
 
 
@@ -101,9 +101,9 @@ def test_race_replay(tmp_path):
     data = plan(start_date="2027-01-04", training_days=[2, 4, 7])
     data["phases"][0]["weeks"] = weeks
     path = work / "plan.yaml"
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert not grade("race", work, events)
     assert grade("race", work, [e for e in events if e != "approve"])
     weeks.pop()
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert grade("race", work, events)

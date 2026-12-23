@@ -13,7 +13,7 @@ def test_portable_suite(tmp_path):
     subprocess.run(command, check=True, cwd=tmp_path)
     for name in ("create-plan", "review-progress"):
         skill = tmp_path / name
-        _, header, body = (skill / "SKILL.md").read_text().split("---", 2)
+        _, header, body = (skill / "SKILL.md").read_text(encoding="utf-8").split("---", 2)
         metadata = yaml.safe_load(header)
         assert metadata["name"] == name
         assert 0 < len(metadata["description"]) <= 1024
@@ -27,9 +27,9 @@ def test_portable_suite(tmp_path):
                 ROOT / source / Path(path).name
             ).read_bytes()
     marker = tmp_path / "review-progress/SKILL.md"
-    marker.write_text("local")
+    marker.write_text("local", encoding="utf-8")
     assert subprocess.run(command, cwd=tmp_path).returncode != 0
-    assert marker.read_text() == "local"
+    assert marker.read_text(encoding="utf-8") == "local"
 
 
 def test_second_install_failure_rolls_back(tmp_path, monkeypatch):
@@ -42,7 +42,7 @@ def test_second_install_failure_rolls_back(tmp_path, monkeypatch):
     def conflict(source, target):
         if target == tmp_path / "review-progress":
             target.mkdir()
-            (target / "local").write_text("existing")
+            (target / "local").write_text("existing", encoding="utf-8")
             raise FileExistsError("conflict")
         return rename(source, target)
 
@@ -50,11 +50,11 @@ def test_second_install_failure_rolls_back(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError):
         build(tmp_path)
     assert not (tmp_path / "create-plan").exists()
-    assert (tmp_path / "review-progress/local").read_text() == "existing"
+    assert (tmp_path / "review-progress/local").read_text(encoding="utf-8") == "existing"
 
 
 def test_repository_guide_paths():
-    instructions = (ROOT / "AGENTS.md").read_text()
+    instructions = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     for path in [
         "guides/plan-authoring.md",
         "guides/strength-coaching.md",
@@ -69,8 +69,8 @@ def test_marketplaces_ship_same_portable_suite(tmp_path):
     import tomllib
 
     plugin = ROOT / "plugins/paicer"
-    claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
-    codex = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text())
+    claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
+    codex = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
     assert claude["name"] == codex["name"] == "paicer"
     (entry,) = claude["plugins"]
     (other,) = codex["plugins"]
@@ -80,7 +80,7 @@ def test_marketplaces_ship_same_portable_suite(tmp_path):
     assert other["policy"]["installation"] == "AVAILABLE"
     versions = set()
     for runtime in ("claude", "codex"):
-        manifest = json.loads((plugin / f".{runtime}-plugin/plugin.json").read_text())
+        manifest = json.loads((plugin / f".{runtime}-plugin/plugin.json").read_text(encoding="utf-8"))
         assert manifest["name"] == "paicer"
         versions.add(manifest["version"])
         if runtime == "codex":
@@ -104,11 +104,11 @@ def test_marketplaces_ship_same_portable_suite(tmp_path):
     minimum = set()
     for skill in tmp_path.glob("*/SKILL.md"):
         match = re.search(
-            r"^compatibility: .*paicer CLI >=(\d+\.\d+\.\d+)\b", skill.read_text(), re.M
+            r"^compatibility: .*paicer CLI >=(\d+\.\d+\.\d+)\b", skill.read_text(encoding="utf-8"), re.M
         )
         assert match
         minimum.add(match[1])
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert len(minimum) == 1
     assert tuple(map(int, minimum.pop().split("."))) <= tuple(
         map(int, version.split("."))

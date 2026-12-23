@@ -22,7 +22,7 @@ def run_sync(tmp_path, monkeypatch):
 
     def _go(workouts, scope, no_schedule=False):
         path = tmp_path / "p.yaml"
-        path.write_text(yaml.safe_dump(plan(*workouts)))
+        path.write_text(yaml.safe_dump(plan(*workouts)), encoding="utf-8")
         from paicer.sync import run_sync as rs
         integration = MagicMock()
         integration.build_workout.return_value = {}
@@ -76,7 +76,7 @@ def test_invalid_second_workout_stops_before_remote_calls(tmp_path, duplicate, c
     from paicer.sync import run_sync
 
     path = tmp_path / "plan.yaml"
-    path.write_text(yaml.safe_dump(plan(RUN, dict(RUN, id="again") if duplicate else LIFT)))
+    path.write_text(yaml.safe_dump(plan(RUN, dict(RUN, id="again") if duplicate else LIFT)), encoding="utf-8")
     integration = MagicMock()
     if duplicate:
         integration.build_workout.return_value = {}
@@ -107,7 +107,7 @@ def test_offline_preview(tmp_path, monkeypatch, no_schedule):
         dict(LIFT, optional=True),
         dict(RUN, id="off", name="Off", delivery={"garmin": {"enabled": False}}),
         workout(name="Rest"),
-    )))
+    )), encoding="utf-8")
     args = ["sync", "w1", "--dry-run", "--plan", str(path)]
     if no_schedule:
         args.append("--no-schedule")
@@ -129,7 +129,7 @@ def test_replace_by_snapshot_id_only_after_success(tmp_path, failure, monkeypatc
     from paicer.integrations.garmin import GarminIntegration
 
     path = tmp_path / "plan.yaml"
-    path.write_text(yaml.safe_dump(plan(RUN)))
+    path.write_text(yaml.safe_dump(plan(RUN)), encoding="utf-8")
     integration = GarminIntegration()
     client = integration.client = MagicMock()
     client.get_workouts.side_effect = [[{"workoutId": 11, "workoutName": f"W1: {RUN['name']}"}], []]
@@ -178,7 +178,7 @@ def sync_lift(tmp_path, client, settings, load=True):
     write_config({"units": "metric"})
     exercise = dict(LIFT["exercises"][0], **({"load": m(135, "lb")} if load else {}))
     path = tmp_path / "plan.yaml"
-    path.write_text(yaml.safe_dump(plan(dict(LIFT, exercises=[exercise]))))
+    path.write_text(yaml.safe_dump(plan(dict(LIFT, exercises=[exercise]))), encoding="utf-8")
     integration = GarminIntegration()
     integration.client = client
     client.get_workouts.return_value = []

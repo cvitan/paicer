@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def check_sdist(package):
     """Require a clean, tracked CLI source tree and the packaging metadata."""
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     tracked = subprocess.check_output(
-        ["git", "ls-files", "--", "src/paicer"], cwd=ROOT, text=True
+        ["git", "ls-files", "--", "src/paicer"], cwd=ROOT, text=True, encoding="utf-8"
     ).splitlines()
     allowed = {path for path in tracked if path.endswith((".py", ".json"))}
     allowed.update(
@@ -39,7 +39,7 @@ def check_sdist(package):
 
 
 def check_wheel(wheel):
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, PAICER_HOME=str(Path(tmp) / "home"))
         env.pop("PYTHONPATH", None)
@@ -49,7 +49,7 @@ def check_wheel(wheel):
         program = python.with_name("paicer.exe" if os.name == "nt" else "paicer")
 
         def run(*args):
-            return subprocess.check_output(args, cwd=tmp, env=env, text=True).strip()
+            return subprocess.check_output(args, cwd=tmp, env=env, text=True, encoding="utf-8").strip()
 
         run("uv", "venv", "--python", "3.12", venv)
         run("uv", "pip", "install", "--python", python, wheel.resolve())

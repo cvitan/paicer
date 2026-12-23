@@ -227,5 +227,5 @@ def load_plan(plan_file: str) -> Dict:
     """Load and return plan data from YAML file."""
     import yaml
 
-    with open(plan_file) as f:
+    with open(plan_file, encoding="utf-8") as f:
         return yaml.safe_load(f)

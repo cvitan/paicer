@@ -38,7 +38,7 @@ def test_trace_follows_a_draft_from_outside_the_folder(trial):
     plan, draft = work / "plan.yaml", work.parent / "draft.yaml"
     trace = run.Trace(work, log)
     trace.after_tool({"name": "Read", "input": {"file_path": str(plan)}})
-    draft.write_text(plan.read_text().replace("Easy 8 km", "Easy 6 km", 1))
+    draft.write_text(plan.read_text(encoding="utf-8").replace("Easy 8 km", "Easy 6 km", 1), encoding="utf-8")
     assert run.stand_in(["validate", "--plan", str(draft)]) == 0
     assert run.stand_in(["plan", "apply", str(draft), "--plan", str(plan)]) == 0
     trace.after_tool({})
@@ -51,11 +51,11 @@ def test_failed_checks_do_not_count(trial):
     work, log = trial
     trace = run.Trace(work, log)
     bad = work / "draft.yaml"
-    bad.write_text("plan: {}\n")
+    bad.write_text("plan: {}\n", encoding="utf-8")
     assert run.stand_in(["validate", "--plan", str(bad)]) != 0
     trace.after_tool({})
     assert trace.actions == ["draft"]
-    assert json.loads(log.read_text())["argv"][0] == "validate"
+    assert json.loads(log.read_text(encoding="utf-8"))["argv"][0] == "validate"
 
 
 @pytest.mark.parametrize("inside", [True, False])
@@ -69,7 +69,7 @@ def test_a_draft_changed_after_its_check_counts_again(
     draft.write_bytes((work / "plan.yaml").read_bytes())
     assert run.stand_in(["validate", f"--plan={draft}"]) == 0
     trace.after_tool({})
-    draft.write_text(draft.read_text() + "# changed\n")
+    draft.write_text(draft.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
     trace.after_tool({"name": "Edit", "input": {"file_path": str(draft)}})
     assert trace.actions == ["draft", "validate", "draft"]
 

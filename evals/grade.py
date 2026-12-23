@@ -13,7 +13,7 @@ from paicer.validation import load_checked_plan
 NEW_PLANS = ("strength", "race")
 WRITES = (*NEW_PLANS, "edit")
 ROOT = Path(__file__).resolve().parents[1]
-TASKS = json.loads(Path(__file__).with_name("scenarios.json").read_text())
+TASKS = json.loads(Path(__file__).with_name("scenarios.json").read_text(encoding="utf-8"))
 
 
 def fixture(task):
@@ -185,7 +185,7 @@ def main():
         return
     if not args.trace:
         parser.error("grade requires --trace")
-    errors = grade(args.scenario, args.directory, json.loads(args.trace.read_text()))
+    errors = grade(args.scenario, args.directory, json.loads(args.trace.read_text(encoding="utf-8")))
     print(
         json.dumps(
             {

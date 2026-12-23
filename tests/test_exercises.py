@@ -17,7 +17,7 @@ DATA = ROOT / "src/paicer/data"
 
 
 def test_every_exercise_maps_to_one_garmin_entry():
-    mapping = json.loads((DATA / "garmin-exercises.json").read_text())
+    mapping = json.loads((DATA / "garmin-exercises.json").read_text(encoding="utf-8"))
     assert set(mapping) == set(catalog())
     assert len({tuple(pair) for pair in mapping.values()}) == len(mapping) == 1846
 
@@ -26,7 +26,7 @@ def test_catalog_is_provider_neutral():
     for key, entry in catalog().items():
         assert re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key)
         assert set(entry) == {"name", "category"}
-    assert "garmin" not in (DATA / "exercises.json").read_text().lower()
+    assert "garmin" not in (DATA / "exercises.json").read_text(encoding="utf-8").lower()
 
 
 @pytest.mark.parametrize(

@@ -23,7 +23,7 @@ def test_preview_apply_and_stale_token(tmp_path):
     assert runner.invoke(cli, commit).exit_code == 0
     assert target.read_bytes() == candidate.read_bytes()
     assert next(tmp_path.glob("*.bak")).read_bytes() == original
-    candidate.write_text("plan: [")
+    candidate.write_text("plan: [", encoding="utf-8")
     assert runner.invoke(cli, args).exit_code == 1
     assert target.read_bytes() == b"# preserve\n" + original
 

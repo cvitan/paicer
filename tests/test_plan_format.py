@@ -1,6 +1,8 @@
 """The portable plan contract, exercised through validate_plan."""
 
 import json
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -24,7 +26,7 @@ def codes(found):
 
 
 def test_schema_is_valid_json_schema():
-    jsonschema.Draft202012Validator.check_schema(json.loads(SCHEMA.read_text()))
+    jsonschema.Draft202012Validator.check_schema(json.loads(SCHEMA.read_text(encoding="utf-8")))
 
 
 @pytest.mark.parametrize(
@@ -300,3 +302,17 @@ def test_recursive_alias_and_odd_keys_are_reported():
     data = plan()
     data[1] = "x"
     assert codes(validate_plan(data)) == ["invalid_key"]
+
+
+def test_plans_are_utf8_whatever_the_system_default(tmp_path):
+    path = tmp_path / "plan.yaml"
+    path.write_bytes('name: "Tempo – café 🏃"\n'.encode())
+    code = (
+        "import sys; from paicer.plan_utils import load_plan; "
+        "assert load_plan(sys.argv[1])['name'] == 'Tempo \\u2013 caf\\xe9 \\U0001f3c3'"
+    )
+    subprocess.run(
+        [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning"]
+        + ["-c", code, str(path)],
+        check=True,
+    )
