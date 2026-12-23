@@ -6,8 +6,8 @@
     "name": "Tome Cvitan",
     "email": "tome.cvitan@gmail.com"
   },
-  "homepage": "https://github.com/cvitan/paicer",
-  "repository": "https://github.com/cvitan/paicer",
+  "homepage": "https://github.com/cvitan-dev/paicer",
+  "repository": "https://github.com/cvitan-dev/paicer",
   "license": "MIT",
   "keywords": ["training", "garmin", "running", "triathlon", "paicer"]
 }
