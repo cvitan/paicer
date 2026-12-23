@@ -25,7 +25,7 @@ x-swim-sessions:
           manual: true
     - type: cooldown
       manual: true
-      description: "100m easy"
+      description: "200m easy"
 
 # Reusable track sessions
 x-track-sessions:
@@ -241,7 +241,7 @@ phases:
             day: 6
             type: "strength"
             name: "Upper + Core"
-            description: "Warm up first: 5 min mobility + light cardio. Push/pull pairing plus core. 3 sets, RPE 7."
+            description: "Warm up first: 5 min mobility + light cardio. Push/pull pairing, 3 sets at RPE 7, then one 45-second plank."
             exercises:
               - superset:
                   - exercise: barbell_bench_press
