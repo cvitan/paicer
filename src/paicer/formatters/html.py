@@ -12,7 +12,7 @@ from ..plan_utils import (
     strength_exercise_names,
     format_display_date,
     race_marker,
-    SPORT_LABEL,
+    SPORT_LABELS,
 )
 from .base import DocumentFormatter
 
@@ -329,10 +329,13 @@ class HTMLFormatter(DocumentFormatter):
         return "\n".join(html)
 
 
+LIST_MARKER = r"(?:[-*+]|\d{1,2}\.)"
+
+
 def _workout_title(workout):
     """Put the sport before the name, unless the name already starts with it."""
-    label, name = SPORT_LABEL[workout["type"]], workout["name"]
-    if name.lower().startswith((label.lower(), "race")):
+    label, name = SPORT_LABELS[workout["type"]], workout["name"]
+    if name.lower().startswith((label.lower(), "race:")):
         return name
     return f"{label}: {name}"
 
@@ -344,25 +347,31 @@ def _markdown(text, keep_line_breaks=False):
     leave it out. With keep_line_breaks, a new line after a list item starts
     a new paragraph instead of continuing the item.
     """
-    lines, block = [], None
+    lines, block, list_indent = [], None, 0
     for line in text.strip().splitlines():
+        # "#1 priority" is not a heading, also inside a list item
+        line = re.sub(rf"^(\s*(?:{LIST_MARKER} +)?)#(?=[^\s#])", r"\1\\#", line)
+        is_label = re.match(r"\*\*[^*]+(:\*\*|\*\*:)", line)
         if not line.strip():
             kind = None
-        elif re.match(r"([-*+]|\d{1,2}\.) ", line):
+        elif re.match(rf"\s*{LIST_MARKER} ", line):
             kind = "list"
+            indent = len(line) - len(line.lstrip())
+            if block != "list":
+                list_indent = indent
+            nested = max(indent - list_indent, 0)
+            # The parser only nests items indented by at least four spaces
+            line = " " * (max(nested, 4) if nested else 0) + line.lstrip()
         elif line.startswith("|"):
             kind = "table"
         elif line[0].isspace():
             kind = block  # continues the line above
         else:
             kind = "text"
-            line = re.sub(r"^#(?=[^\s#])", r"\\#", line)  # "#1 priority" is no heading
         wrapped_item = (
-            (block, kind) == ("list", "text")
-            and not keep_line_breaks
-            and not line.startswith("**")
+            (block, kind) == ("list", "text") and not keep_line_breaks and not is_label
         )
-        if block and kind and block != kind and not wrapped_item:
+        if block and kind and not wrapped_item and (block != kind or is_label):
             lines.append("")
         if not wrapped_item:
             block = kind

@@ -16,16 +16,6 @@ SPORT_LABELS = {
     "race": "Race",
 }
 
-SPORT_LABEL = {
-    "run": "Run",
-    "track": "Track",
-    "bike": "Bike",
-    "swim": "Swim",
-    "strength": "Strength",
-    "multisport": "Multisport",
-    "race": "Race",
-}
-
 
 def format_display_date(date_str: str) -> str:
     """Format YYYY-MM-DD as 'Mar 3' (no year, no zero-padding)."""

@@ -156,6 +156,10 @@ def test_html_race_notes_keep_lines_after_a_list_separate():
         ("Order:\n1. Swim\n2. Bike", "<li>Swim</li>\n<li>Bike</li>"),
         ("- a long\nitem", "<li>a long\nitem</li>"),
         ("#1 priority: sleep", "<p>#1 priority: sleep</p>"),
+        ("Goals:\n- #1 finish", "<li>#1 finish</li>"),
+        ("Build.\n**Volume:** 39 km", "<p>Build.</p>\n<p><strong>Volume:</strong>"),
+        ("Key:\n  - easy\n  - tempo", "<li>easy</li>\n<li>tempo</li>"),
+        ("- a\n  - nested\n- b", "<li>a<ul>\n<li>nested</li>"),
     ],
 )
 def test_markdown_works_without_blank_lines(text, expected):
@@ -174,6 +178,7 @@ def test_markdown_keeps_a_bold_line_out_of_the_list_above():
         ("run", "Easy 8 km", "Run: Easy 8 km"),
         ("bike", "Bike Intervals", "Bike Intervals"),
         ("run", "RACE: Brooklyn Half", "RACE: Brooklyn Half"),
+        ("bike", "Race simulation", "Bike: Race simulation"),
     ],
 )
 def test_html_titles_name_the_sport_once(kind, name, title):
