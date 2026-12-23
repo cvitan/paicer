@@ -17,7 +17,7 @@ GitHub runs them once when a pull request that changes the skills or evals is op
 
 ## Run one trial by hand
 
-For Codex or another runtime, follow these steps.
+For Codex or another runtime, follow these steps. The `garmin` scenario is the exception: its made-up Garmin data only exists in `run.py`, so it runs with Claude Code only.
 
 Install the branch CLI and assemble the suite as in the main README. Use a fresh workspace with no network, credentials, personal plans or access to Garmin. Setting PAICER_HOME alone does not isolate authentication. Keep each trial separate.
 
