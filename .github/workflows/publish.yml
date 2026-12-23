@@ -3,37 +3,91 @@ name: Publish to PyPI
 on:
   release:
     types: [published]
+  # Tries every release build without publishing.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.12"
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify tag matches pyproject.toml version
+        if: github.event_name == 'release'
+        run: |
+          VERSION=$(grep '^version' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
+          if [ "$GITHUB_REF_NAME" != "$VERSION" ]; then
+            echo "Release tag '$GITHUB_REF_NAME' does not match pyproject.toml version '$VERSION'"
+            exit 1
+          fi
+      - uses: astral-sh/setup-uv@v5
+      - run: cargo test --locked
+      - run: uv sync --locked --group dev
+      - run: uv run --locked ruff check src tests scripts evals
+      - run: uv run --locked pytest
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac-apple, os: macos-latest }
+          - { name: mac-intel, os: macos-15-intel }
+          - { name: linux-intel, os: ubuntu-latest }
+          - { name: linux-arm, os: ubuntu-24.04-arm }
+          - { name: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: PyO3/maturin-action@v1
+        with:
+          args: --release --locked --out dist
+          manylinux: auto
+      - uses: astral-sh/setup-uv@v5
+      - name: Install and use the wheel
+        shell: bash
+        run: uv run --no-project python scripts/check_packages.py dist/*.whl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build --sdist
+      - run: uv run --no-project python scripts/check_packages.py --install dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-source
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   publish:
+    needs: [check, build, sdist]
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
-
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Verify tag matches pyproject.toml version
-        run: |
-          TAG="$GITHUB_REF_NAME"
-          VERSION=$(grep '^version' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "Release tag '$TAG' does not match pyproject.toml version '$VERSION'"
-            exit 1
-          fi
-
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/download-artifact@v8
         with:
-          python-version: "3.12"
-      - name: Test and build release artifacts
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Require every package
         run: |
-          uv sync --locked --group dev
-          uv run --locked ruff check src tests scripts evals
-          uv run --locked pytest
-          uv build
-          uv run --locked python scripts/check_packages.py dist/*.tar.gz
-          uv run --locked python scripts/check_packages.py dist/*.whl
-
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+          ls -l dist
+          test "$(find dist -name '*.whl' | wc -l)" -eq 5
+          test "$(find dist -name '*.tar.gz' | wc -l)" -eq 1
+          test "$(find dist -type f | wc -l)" -eq 6
+      - uses: pypa/gh-action-pypi-publish@release/v1

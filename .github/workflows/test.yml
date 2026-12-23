@@ -5,21 +5,66 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  UV_PYTHON: "3.12"
+
 jobs:
-  test:
+  rust:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.12"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Compare the Rust and Python plan checks
+        run: |
+          uv sync --locked --group dev
+          uv run --locked python scripts/compare_core.py --seconds 40 --seed 1
+
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # uv builds in a temporary folder. This keeps the finished parts.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v5
       - run: uv sync --locked --group dev
       - run: uv run --locked ruff check src tests scripts evals
       - run: uv run --locked pytest
-      - name: Install and exercise the wheel
+      - name: Install and use both packages
         run: |
           uv build
           uv run --locked python scripts/check_packages.py dist/*.tar.gz
           uv run --locked python scripts/check_packages.py dist/*.whl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paicer-${{ matrix.os }}
+          path: dist/*.whl
+          retention-days: 7
+
+  # The check that protects main. It always runs, because GitHub counts a
+  # skipped check as passed.
+  test:
+    needs: [rust, python]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RUST" = success && test "$PYTHON" = success
+        env:
+          RUST: ${{ needs.rust.result }}
+          PYTHON: ${{ needs.python.result }}
