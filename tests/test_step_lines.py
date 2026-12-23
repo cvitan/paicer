@@ -113,3 +113,35 @@ def test_race_strategy_uses_the_plan_unit(unit, word):
     )
     assert f"until {word} **10**" in MarkdownFormatter().render(plan(race))
     assert f"until {word} <strong>10</strong>" in HTMLFormatter().render(plan(race))
+
+
+def test_html_links_to_every_week():
+    data = plan(SWIM)
+    html = HTMLFormatter().render(data)
+    weeks = [week["week"] for phase in data["phases"] for week in phase["weeks"]]
+    for week in weeks:
+        assert f"<a href='#week-{week}'>Week {week}</a>" in html
+        assert html.count(f"id='week-{week}'") == 1
+
+
+def test_html_renders_markdown_in_descriptions():
+    data = plan(SWIM)
+    data["plan"]["overview"] = "Two races:\n- **Half**: May\n- Tri: July\n| A | B |\n|---|---|\n| 1 | 2 |"
+    data["phases"][0]["description"] = "**Format:** four runs,\nthen one ride"
+    data["phases"][0]["weeks"][0]["description"] = "Build gently.\n- Sleep\n- Eat"
+    html = HTMLFormatter().render(data)
+    assert "**" not in html.split("</style>")[1]
+    assert "<li><strong>Half</strong>: May</li>" in html
+    assert "<strong>Format:</strong> four runs,\nthen one ride</p>" in html
+    assert "<li>Sleep</li>" in html
+
+
+def test_html_race_notes_keep_lines_after_a_list_separate():
+    notes = "By leg:\n- Bike: cap 160. Save legs\n  for the run.\n- Run: push\nFuel: 2 gels\nWater: 1"
+    race = workout(
+        type="race",
+        race_strategy={"hr_cap": 165, "cap_release": m(10, "km"), "notes": notes},
+    )
+    html = HTMLFormatter().render(plan(race))
+    assert "<li>Run: push</li>" in html
+    assert "<p>Fuel: 2 gels<br />\nWater: 1</p>" in html

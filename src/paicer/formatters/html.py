@@ -1,5 +1,9 @@
 """HTML formatter."""
 
+import re
+
+import markdown
+
 from ..plan_utils import (
     calculate_workout_date,
     calculate_week_dates,
@@ -12,9 +16,109 @@ from ..plan_utils import (
 )
 from .base import DocumentFormatter
 
+# Colors and type follow the website (site/style.css), on a light background.
+STYLE = """
+    :root { --bg: #f3f6fb; --panel: #fff; --tint: #e6eefa; --line: #dfe6f0; --ink: #0f1b2e; --muted: #52627a; --coral: #ff6b57; --coral-ink: #c23a26; color-scheme: light; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0 auto; max-width: 960px; padding: 40px 28px 64px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif; -webkit-font-smoothing: antialiased; }
+    .plan-title { font-size: 2.3rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; }
+    .subtitle { color: var(--muted); margin: 8px 0 28px; }
+    .overview-section { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
+    h1, h2 { font-size: 1.3rem; letter-spacing: -.02em; line-height: 1.2; margin: 28px 0 8px; }
+    .overview-section>:first-child { margin-top: 0; }
+    .overview-section>:last-child { margin-bottom: 0; }
+    .overview-section p { margin: 0 0 8px; }
+    .overview-section ul { margin: 0 0 12px; padding-left: 20px; }
+    .overview-section li::marker { color: var(--coral); }
+    .overview-section table { border-collapse: collapse; }
+    .overview-section th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 20px 6px 0; }
+    .overview-section td { border-top: 1px solid var(--line); padding: 7px 20px 7px 0; }
+    .week-page { margin-top: 44px; }
+    .phase-header { background: var(--tint); border-radius: 18px; padding: 14px 20px; }
+    .phase-title { font-weight: 700; color: var(--coral-ink); font-size: 1.05rem; letter-spacing: -.01em; }
+    .phase-description p, .week-description p { margin: 0; }
+    .phase-description ul, .week-description ul { margin: 0; padding-left: 20px; }
+    .phase-description { color: var(--muted); font-size: .93rem; }
+    .week-header { padding: 18px 20px 14px; }
+    .week-title { font-size: 1.6rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; margin-bottom: 4px; }
+    .workout-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border-radius: 18px; overflow: hidden; }
+    .workout-table th { background: var(--ink); color: #fff; text-align: left; font-weight: 600; font-size: .9rem; padding: 10px 16px; }
+    .workout-table td { vertical-align: top; padding: 14px 16px; border-top: 1px solid var(--line); }
+    .workout-table tr:nth-child(2) td { border-top: 0; }
+    .workout-table th:first-child { width: 46px; text-align: center; }
+    .workout-table th:nth-child(2) { width: 220px; }
+    .workout-table td:first-child::before { content: ""; display: block; width: 16px; height: 16px; border: 1.5px solid #9fb0c9; border-radius: 5px; margin: 3px auto 0; }
+    .workout-name { color: var(--muted); font-size: .9rem; }
+    .workout-day { font-weight: 700; letter-spacing: -.01em; }
+    .workout-steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: .93rem; }
+    .workout-steps ul { padding-left: 16px; }
+    .exercise-list { margin-top: 6px; color: var(--muted); font-size: .93rem; }
+    .exercise-label { font-weight: 600; color: var(--ink); }
+    .race-strategy { margin-top: 10px; background: #fff0ed; border-radius: 12px; padding: 12px 16px; }
+    .race-strategy-header { font-weight: 700; color: var(--coral-ink); }
+    .race-strategy-notes p { margin: 0; }
+    .race-strategy-notes ul { margin: 0; padding-left: 20px; }
+    .race-strategy-target, .race-strategy-notes { color: var(--muted); font-size: .93rem; margin-top: 4px; }
+    html { scroll-behavior: smooth; }
+    .week-page { scroll-margin-top: 16px; }
+    .jump { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; align-items: baseline; margin: 0 0 24px; }
+    .jump-phase { font-weight: 600; }
+    .jump-weeks { color: #9fb0c9; }
+    .jump-weeks a { color: var(--ink); display: inline-block; padding: 3px 0; text-decoration-color: var(--coral); text-underline-offset: 3px; }
+    .jump-weeks a:hover { color: var(--coral-ink); }
+    a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; border-radius: 6px; }
+    .week-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .to-top { font-size: .9rem; font-weight: 400; letter-spacing: 0; color: var(--muted); text-underline-offset: 3px; white-space: nowrap; }
+    @media (prefers-reduced-motion:reduce) {
+      html { scroll-behavior: auto; }
+    }
+    @media screen and (max-width:640px) {
+      .jump { grid-template-columns: 1fr; gap: 0; }
+      .jump-weeks { margin-bottom: 10px; }
+      body { padding: 24px 14px 40px; font-size: 16px; }
+      .plan-title { font-size: 1.9rem; }
+      .overview-section { padding: 18px; }
+      .phase-header { padding: 12px 16px; }
+      .week-header { padding: 16px 4px 12px; }
+      .workout-table, .workout-table tbody, .workout-table tr { display: block; }
+      .workout-table tr:first-child { display: none; }
+      .workout-table tr { padding: 14px 16px; border-top: 1px solid var(--line); }
+      .workout-table tr:nth-child(2) { border-top: 0; }
+      .workout-table td { display: block; padding: 0; border: 0; }
+      .workout-table td:first-child { display: none; }
+      .workout-table td+td+td { margin-top: 4px; }
+    }
+    @media print {
+      html { font-size: 12px; }
+      .jump, .to-top { display: none; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; max-width: none; padding: 0; font-size: 12px; line-height: 1.38; }
+      .overview-page { break-after: page; }
+      .overview-section { padding: 0; }
+      .week-page { margin: 0; break-after: page; break-inside: avoid; }
+      .week-page:last-child { break-after: auto; }
+      .plan-title { font-size: 26px; }
+      .subtitle { margin: 5px 0 18px; }
+      .phase-header { padding: 7px 14px; border-radius: 10px; }
+      .week-header { padding: 8px 14px 6px; }
+      .week-title { font-size: 19px; }
+      .workout-table { border: 1px solid #cdd7e5; border-radius: 10px; }
+      .workout-table th { padding: 5px 12px; }
+      .workout-table td { padding: 5.5px 12px; }
+      .workout-table th:first-child { width: 36px; }
+      .workout-table th:nth-child(2) { width: 175px; }
+      .workout-table td:first-child::before { width: 12px; height: 12px; border-radius: 3.5px; border-color: var(--ink); margin-top: 2px; }
+      .workout-table tr { break-inside: avoid; }
+      .workout-steps, .exercise-list, .race-strategy { margin-top: 3px; }
+      .workout-steps li { line-height: 1.28; }
+      .race-strategy { padding: 6px 12px; border-radius: 8px; }
+    }
+"""
+
 
 class HTMLFormatter(DocumentFormatter):
-    """Renders training plan as printable HTML."""
+    """Renders a training plan as HTML for phones, computers and paper."""
 
     def __init__(self, paper_format: str = "letter"):
         """Initialize with paper format.
@@ -27,11 +131,9 @@ class HTMLFormatter(DocumentFormatter):
         # Paper size settings
         if paper_format == "a4":
             self.page_size = "A4"
-            self.page_width = "21cm"
             self.margin = "1.5cm"
         else:  # letter
             self.page_size = "letter"
-            self.page_width = "8.5in"
             self.margin = "0.5in"
 
     def render(self, plan_data: dict) -> str:
@@ -53,59 +155,8 @@ class HTMLFormatter(DocumentFormatter):
         )
         html.append(f"  <title>{plan['name']}</title>")
         html.append("  <style>")
-        html.append(
-            f"""
-    @media print {{
-      .week-page {{ page-break-after: always; page-break-inside: avoid; }}
-      .overview-page {{ page-break-after: always; }}
-      body {{ max-width: 100%; padding: {self.margin}; }}
-      @page {{ size: {self.page_size}; margin: {self.margin}; }}
-    }}
-    body {{
-      font-family: Helvetica, Arial, sans-serif;
-      line-height: 1.5;
-      max-width: {self.page_width};
-      margin: 0 auto;
-      padding: {self.margin};
-      color: #1a1a2e;
-      background: white;
-    }}
-    h1 {{ color: #c0392b; font-size: 20px; border-bottom: 2px solid #c0392b; padding-bottom: 8px; margin-top: 0; }}
-    h2 {{ color: #2c3e50; font-size: 16px; margin-top: 25px; margin-bottom: 10px; }}
-    .plan-title {{ font-size: 22px; color: #1a1a2e; font-weight: bold; margin-bottom: 5px; }}
-    .subtitle {{ font-size: 11px; color: #666666; margin-bottom: 15px; }}
-    .phase-header {{ background-color: #eef2f7; padding: 10px 15px; margin: 0 0 0 0; border-left: 4px solid #c0392b; }}
-    .phase-title {{ font-size: 16px; color: #c0392b; font-weight: bold; margin: 0 0 3px 0; }}
-    .phase-description {{ font-size: 10px; color: #1a1a2e; margin: 2px 0; }}
-    .week-page {{ margin-bottom: 40px; }}
-    .week-header {{ background-color: #f8f9fa; padding: 8px 12px; margin: 6px 0 5px 0; border-left: 3px solid #2c3e50; }}
-    .week-title {{ font-size: 16px; color: #2c3e50; font-weight: bold; margin: 0 0 3px 0; }}
-    .week-description {{ font-size: 10px; color: #1a1a2e; margin: 2px 0; }}
-    .workout-table {{ width: 100%; border-collapse: collapse; margin: 5px 0; font-size: 11px; }}
-    .workout-table th {{ background-color: #2c3e50; color: white; padding: 6px; text-align: left; font-size: 11px; }}
-    .workout-table td {{ border: 1px solid #cccccc; padding: 8px; vertical-align: top; }}
-    .workout-table tr.row-shaded {{ background-color: #eef2f7; }}
-    .workout-day {{ font-weight: bold; color: #1a1a2e; font-size: 11px; }}
-    .workout-name {{ font-weight: bold; color: #1a1a2e; margin-bottom: 5px; }}
-    .workout-desc {{ font-size: 11px; color: #1a1a2e; line-height: 1.4; }}
-    .workout-steps {{ margin: 4px 0 0 0; padding-left: 18px; font-size: 10px; color: #2c3e50; }}
-    .workout-steps li {{ margin: 1px 0; }}
-    .workout-steps ul {{ padding-left: 14px; margin: 1px 0; list-style-type: disc; }}
-    .exercise-list {{ margin: 4px 0 0 0; font-size: 10px; color: #2c3e50; line-height: 1.35; }}
-    .exercise-label {{ font-weight: bold; }}
-    .race-strategy {{ margin-top: 8px; padding: 8px; background-color: #fff4e6; border-left: 4px solid #e67e22; font-size: 11px; }}
-    .race-strategy-header {{ font-weight: bold; color: #b9530b; margin-bottom: 4px; }}
-    .race-strategy-rule {{ margin-bottom: 4px; }}
-    .race-strategy-target {{ color: #555; margin: 4px 0; font-size: 10px; }}
-    .race-strategy-notes {{ margin-top: 4px; color: #2c3e50; font-size: 10px; line-height: 1.4; }}
-    .overview-page {{ margin-bottom: 40px; }}
-    .overview-section {{ margin: 15px 0; }}
-    .overview-section p {{ font-size: 10px; margin: 5px 0; }}
-    .overview-section table {{ border-collapse: collapse; margin: 10px 0; }}
-    .overview-section th {{ border: 1px solid #ddd; padding: 8px; background: #2c3e50; color: white; font-size: 10px; }}
-    .overview-section td {{ border: 1px solid #ddd; padding: 8px; font-size: 10px; }}
-    """
-        )
+        html.append(f"    @page {{ size: {self.page_size}; margin: {self.margin}; }}")
+        html.append(STYLE)
         html.append("  </style>")
         html.append("</head>")
         html.append("<body>")
@@ -116,35 +167,10 @@ class HTMLFormatter(DocumentFormatter):
         html.append(
             f"    <div class='subtitle'>Plan Start: {start_date} • Training Days: {', '.join([['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d - 1] for d in global_training_days])}</div>"
         )
-        html.append("    <hr>")
+        html.append(_week_links(phases))
 
-        # Overview content - convert markdown to HTML
-        html.append("    <div class='overview-section' style='font-size: 10px;'>")
-        import markdown as md
-
-        # Ensure blank line before markdown tables (required by parser)
-        # Only insert before the first | row, not between table rows
-        import re
-        overview_text = re.sub(
-            r'([^\n|])\n(\|)', r'\1\n\n\2', plan["overview"],
-        )
-        overview_html = md.markdown(overview_text, extensions=["tables"])
-
-        # Add custom styling to tables
-        overview_html = overview_html.replace(
-            "<table>",
-            "<table style='border-collapse: collapse; margin: 10px 0;'>"
-        )
-        overview_html = overview_html.replace(
-            "<th>",
-            "<th style='border: 1px solid #ddd; padding: 8px; background: #2c3e50; color: white; font-size: 10px;'>"
-        )
-        overview_html = overview_html.replace(
-            "<td>",
-            "<td style='border: 1px solid #ddd; padding: 8px; font-size: 10px;'>"
-        )
-
-        html.append(f"      {overview_html}")
+        html.append("    <div class='overview-section'>")
+        html.append(f"      {_markdown(plan['overview'])}")
         html.append("    </div>")
         html.append("  </div>")
 
@@ -158,35 +184,33 @@ class HTMLFormatter(DocumentFormatter):
                 week_num = week["week"]
                 week_dates = calculate_week_dates(start_date, week_num)
 
-                html.append("  <div class='week-page'>")
+                html.append(f"  <div class='week-page' id='week-{week_num}'>")
 
                 # Phase context
                 html.append("    <div class='phase-header'>")
                 html.append(
                     f"      <div class='phase-title'>Phase {phase['phase']}: {phase['name']} ({phase_dates})</div>"
                 )
-                for line in phase["description"].strip().split("\n"):
-                    if line.strip():
-                        html.append(
-                            f"      <div class='phase-description'>{line}</div>"
-                        )
+                html.append(
+                    f"      <div class='phase-description'>{_markdown(phase['description'])}</div>"
+                )
                 html.append("    </div>")
 
                 # Week header
                 html.append("    <div class='week-header'>")
                 html.append(
-                    f"      <div class='week-title'>Week {week_num}: {week_dates}</div>"
+                    f"      <div class='week-title'>Week {week_num}: {week_dates}<a class='to-top' href='#'>All weeks</a></div>"
                 )
-                for line in week["description"].strip().split("\n"):
-                    if line.strip():
-                        html.append(f"      <div class='week-description'>{line}</div>")
+                html.append(
+                    f"      <div class='week-description'>{_markdown(week['description'])}</div>"
+                )
                 html.append("    </div>")
 
                 # Workouts table
                 html.append("    <table class='workout-table'>")
                 html.append("      <tr>")
-                html.append("        <th style='width: 30px;'>✓</th>")
-                html.append("        <th style='width: 160px;'>Workout</th>")
+                html.append("        <th>✓</th>")
+                html.append("        <th>Workout</th>")
                 html.append("        <th>Details</th>")
                 html.append("      </tr>")
 
@@ -268,10 +292,10 @@ class HTMLFormatter(DocumentFormatter):
                             )
                         notes = strategy.get("notes")
                         if notes:
-                            desc_html += "<div class='race-strategy-notes'>"
-                            for n_line in notes.strip().splitlines():
-                                desc_html += f"{n_line}<br>"
-                            desc_html += "</div>"
+                            notes_html = _markdown(notes, keep_line_breaks=True)
+                            desc_html += (
+                                f"<div class='race-strategy-notes'>{notes_html}</div>"
+                            )
                         desc_html += "</div>"
 
                     # Strength collapses to a single inventory line. Every
@@ -303,6 +327,35 @@ class HTMLFormatter(DocumentFormatter):
 
         return "\n".join(html)
 
+
+def _markdown(text, keep_line_breaks=False):
+    """Convert plan text to HTML.
+
+    The parser needs a blank line before a list or table, and plans often
+    leave it out.
+    """
+    text = re.sub(r"(?m)^([^\s|*+-].*)\n(?=[-*+] |\|)", r"\1\n\n", text.strip())
+    extensions = ["tables"]
+    if keep_line_breaks:
+        extensions.append("nl2br")
+        # A new line after a list item starts a new paragraph, not more of the item.
+        text = re.sub(r"(?m)^([-*+] .*(?:\n[ ]+\S.*)*)\n(?=[^\s*+-])", r"\1\n\n", text)
+    return markdown.markdown(text, extensions=extensions)
+
+
+def _week_links(phases):
+    """One row per phase with a link to each of its weeks. Hidden in print."""
+    rows = []
+    for phase in phases:
+        weeks = " | ".join(
+            f"<a href='#week-{week['week']}'>Week {week['week']}</a>"
+            for week in phase["weeks"]
+        )
+        rows.append(
+            f"<span class='jump-phase'>Phase {phase['phase']}: {phase['name']}</span>"
+            f"<span class='jump-weeks'>{weeks}</span>"
+        )
+    return f"    <nav class='jump' aria-label='Weeks'>{''.join(rows)}</nav>"
 
 
 def _step_list(steps):
