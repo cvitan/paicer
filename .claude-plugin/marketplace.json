@@ -2,7 +2,7 @@
   "name": "paicer",
   "owner": {
     "name": "Tome Cvitan",
-    "email": "tome.cvitan@gmail.com"
+    "email": "support@paicer.fit"
   },
   "description": "Claude Code skills for paicer \u2014 create and sync training plans to Garmin Connect",
   "plugins": [
@@ -15,7 +15,7 @@
       "repository": "https://github.com/cvitan-dev/paicer",
       "author": {
         "name": "Tome Cvitan",
-        "email": "tome.cvitan@gmail.com"
+        "email": "support@paicer.fit"
       },
       "license": "MIT",
       "keywords": [

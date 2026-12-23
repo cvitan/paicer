@@ -15,7 +15,7 @@ from grade import TASKS, prepare  # noqa: E402
 def trial(tmp_path, monkeypatch):
     work, log = tmp_path / "work", tmp_path / "calls.jsonl"
     prepare(TASKS["edit"], work)
-    monkeypatch.setenv("EVAL_WORK", str(work))
+    monkeypatch.setenv("EVAL_ROOT", str(tmp_path))
     monkeypatch.setenv("EVAL_LOG", str(log))
     monkeypatch.setenv("EVAL_PAICER", str(Path(sys.executable).with_name("paicer")))
     monkeypatch.setenv("PAICER_HOME", str(work / "home"))
@@ -56,3 +56,49 @@ def test_failed_checks_do_not_count(trial):
     trace.after_tool({})
     assert trace.actions == ["draft"]
     assert json.loads(log.read_text())["argv"][0] == "validate"
+
+
+@pytest.mark.parametrize("inside", [True, False])
+def test_a_draft_changed_after_its_check_counts_again(
+    trial, tmp_path_factory, inside
+):
+    work, log = trial
+    folder = work.parent if inside else tmp_path_factory.mktemp("elsewhere")
+    draft = folder / "d.yaml"
+    trace = run.Trace(work, log)
+    draft.write_bytes((work / "plan.yaml").read_bytes())
+    assert run.stand_in(["validate", f"--plan={draft}"]) == 0
+    trace.after_tool({})
+    draft.write_text(draft.read_text() + "# changed\n")
+    trace.after_tool({"name": "Edit", "input": {"file_path": str(draft)}})
+    assert trace.actions == ["draft", "validate", "draft"]
+
+
+def test_checking_an_untouched_example_is_not_a_draft(trial):
+    trace = run.Trace(*trial)
+    example = run.ROOT / "examples/reference-metric.yaml"
+    assert run.stand_in(["validate", "--plan", str(example)]) == 0
+    trace.after_tool({})
+    assert trace.actions == ["validate"]
+
+
+@pytest.mark.parametrize(
+    "tool,expected",
+    [
+        ({"name": "Read", "input": {"file_path": "plan.yaml"}}, ["inspect"]),
+        ({"name": "Read", "input": {"file_path": "tmp/new-plan.yaml"}}, []),
+        ({"name": "Bash", "input": {"command": "ls && cat plan.yaml"}}, ["inspect"]),
+        ({"name": "Bash", "input": {"command": "cat new-plan.yaml"}}, []),
+        ({"name": "Bash", "input": {"command": "cp plan.yaml x.txt"}}, []),
+    ],
+)
+def test_only_reading_the_plan_counts_as_inspecting(trial, tool, expected):
+    trace = run.Trace(*trial)
+    trace.after_tool(tool)
+    assert trace.actions == expected
+
+
+def test_a_crash_is_reported_as_a_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "run_in", lambda *a: 1 / 0)
+    report = run.run("edit", "sonnet", tmp_path)
+    assert not report["checks_passed"] and "ZeroDivisionError" in report["errors"][0]

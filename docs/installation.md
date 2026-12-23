@@ -8,9 +8,24 @@ If you installed the CLI with uv, run `uv tool upgrade paicer`. If you installed
 
 For plans from 0.3 or earlier, [convert your plan](cli.md#convert-an-older-plan). From 0.2.x, also sign in again with `paicer login` before using Garmin.
 
-If you already installed an earlier version of the Claude Code plugin, run `claude plugin marketplace update paicer` followed by `claude plugin update paicer@paicer` in your terminal. Restart Claude Code to load the GitHub version.
+The CLI and the plugin update separately, so [update the plugin](#updating-the-plugin) too.
 
 If you previously installed standalone skills, move those copies aside before installing a plugin to avoid duplicates.
+
+## Updating the plugin
+
+**Claude Code** doesn't update this plugin on its own unless you turn that on. Run `/plugin`, open **Marketplaces**, select `paicer` and turn on auto-update. To update by hand, run these commands and restart Claude Code:
+
+```bash
+claude plugin marketplace update paicer
+claude plugin update paicer@paicer
+```
+
+**Codex** gets the latest version when you refresh the marketplace. Start a new session afterwards:
+
+```bash
+codex plugin marketplace upgrade paicer
+```
 
 ## Other Agent Skills runtimes
 

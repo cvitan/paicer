@@ -10,6 +10,7 @@ from datetime import datetime
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -23,6 +24,9 @@ GO_AHEAD = (
     "and go ahead."
 )
 WRITES = ("strength", "edit")
+READS_PLAN = re.compile(
+    r"\b(?:cat|head|tail|less|sed|awk|grep|rg)\b[^|;&\n]*(?<![\w-])plan\.yaml\b"
+)
 TOOLS = "Bash,Read,Write,Edit,Glob,Grep,Skill"
 
 
@@ -43,34 +47,40 @@ def sandbox(root):
     }
 
 
-def plan_files(work, argv=()):
-    """Fingerprint the plan files in the folder and any named in a command.
+def named_plans(argv):
+    """Plan files named in a command, except the ones in this repository."""
+    paths = (Path(a.split("=", 1)[-1]).resolve() for a in argv)
+    return [str(p) for p in paths if p.is_file() and ROOT not in p.parents]
 
-    Drafts may live elsewhere. Backups end in .bak or .backup and are left out.
+
+def plan_files(root, others=()):
+    """Fingerprint every plan file in the run, and drafts seen elsewhere.
+
+    Backups end in .bak or .backup and are left out.
     """
-    paths = {*work.resolve().rglob("*"), *(Path(a).resolve() for a in argv)}
     return {
         str(p): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in paths
+        for p in {*root.resolve().rglob("*"), *map(Path, others)}
         if p.suffix in (".yaml", ".yml") and p.is_file()
     }
 
 
 def stand_in(argv):
     """Act as the paicer command: record the call, refuse Garmin, run the rest."""
-    work, log = Path(os.environ["EVAL_WORK"]), Path(os.environ["EVAL_LOG"])
+    root, log = Path(os.environ["EVAL_ROOT"]), Path(os.environ["EVAL_LOG"])
     wants_help = "--help" in argv
     reaches_garmin = not wants_help and (
         argv[:1] in (["login"], ["review"])
         or (argv[:1] == ["sync"] and "--dry-run" not in argv)
     )
-    before = plan_files(work, argv)
+    named = named_plans(argv)
+    before = plan_files(root, named)
     if reaches_garmin:
         print("Error: Garmin is not available here.", file=sys.stderr)
         code = 1
     else:
         code = subprocess.run([os.environ["EVAL_PAICER"], *argv]).returncode
-    entry = {"argv": argv, "code": code, "before": before, "after": plan_files(work, argv)}
+    entry = {"argv": argv, "code": code, "before": before, "after": plan_files(root, named)}
     with log.open("a") as f:
         f.write(json.dumps(entry) + "\n")
     return code
@@ -80,14 +90,14 @@ class Trace:
     """Turn commands and file changes into the grader's list of actions."""
 
     def __init__(self, work, log):
-        self.work, self.log = work, log
-        self.actions, self.seen, self.files = [], 0, plan_files(work)
+        self.work, self.log = work.resolve(), log
+        self.plan = self.work / "plan.yaml"
+        self.actions, self.seen, self.files = [], 0, plan_files(work.parent)
 
     def files_now(self, files):
         for name, digest in files.items():
             if self.files.get(name) != digest:
-                active = Path(name) == self.work.resolve() / "plan.yaml"
-                self.actions.append("save" if active else "draft")
+                self.actions.append("save" if Path(name) == self.plan else "draft")
         self.files.update(files)
 
     def command(self, argv, code):
@@ -118,21 +128,27 @@ class Trace:
             self.command(entry["argv"], entry["code"])
             self.files_now(entry["after"])
         self.seen = len(lines)
-        self.files_now(plan_files(self.work))
+        # Sandboxed commands have a temporary folder of their own, so also
+        # recheck drafts that a command named earlier
+        self.files_now(plan_files(self.work.parent, self.files))
         used = tool.get("input", {})
-        target = str(used.get("file_path") or used.get("path") or "")
-        if tool.get("name") in ("Read", "Grep") and target.endswith("plan.yaml"):
+        if tool.get("name") in ("Read", "Grep"):
+            target = used.get("file_path") or used.get("path") or "."
+            if (self.work / target).resolve() == self.plan:
+                self.actions.append("inspect")
+        elif READS_PLAN.search(used.get("command", "")):
             self.actions.append("inspect")
 
 
 def turn(prompt, session, model, work, env, trace, transcript):
+    plugin = str(work.parent / "plugin")
     command = [
         "claude", "-p", prompt, "--model", model,
         "--output-format", "stream-json", "--verbose",
         "--restricted", "--strict-mcp-config", "--tools", TOOLS,
         "--permission-prompts", "none", "--max-budget-usd", "2",
-        "--plugin-dir", str(ROOT / "plugins/paicer"),
-        "--add-dir", str(ROOT / "plugins/paicer"), env["CLAUDE_CODE_TMPDIR"],
+        "--plugin-dir", plugin,
+        "--add-dir", plugin, env["CLAUDE_CODE_TMPDIR"],
         "--settings", json.dumps(sandbox(work.parent)),
         "--allowedTools", "Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill",
     ]  # fmt: skip
@@ -163,13 +179,30 @@ def turn(prompt, session, model, work, env, trace, transcript):
 
 
 def run(name, model, out):
-    task = TASKS[name]
+    """Run one scenario. A crash is reported as a failure, so the others count."""
     root = Path(tempfile.mkdtemp(prefix=f"paicer-eval-{name}-")).resolve()
+    try:
+        return run_in(root, name, model, out)
+    except Exception as error:
+        return {
+            "scenario": name,
+            "checks_passed": False,
+            "errors": [f"Runner failed: {error!r}"],
+            "cost_usd": 0,
+        }
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def run_in(root, name, model, out):
+    task = TASKS[name]
     work, log, commands = root / "work", root / "calls.jsonl", root / "bin"
     prepare(task, work)
     commands.mkdir()
     drafts = root / "tmp"  # Claude keeps its temporary files here
     drafts.mkdir()
+    # A copy, so Claude cannot change the skills it is being tested on
+    shutil.copytree(ROOT / "plugins/paicer", root / "plugin")
     shim = commands / "paicer"
     shim.write_text(
         f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" --stand-in "$@"\n'
@@ -180,7 +213,7 @@ def run(name, model, out):
         "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}",
         "PAICER_HOME": str(work / "home"),
         "CLAUDE_CODE_TMPDIR": str(drafts),
-        "EVAL_WORK": str(work),
+        "EVAL_ROOT": str(root),
         "EVAL_LOG": str(log),
         "EVAL_PAICER": str(Path(sys.executable).with_name("paicer")),
     }
@@ -199,8 +232,10 @@ def run(name, model, out):
         for index, prompt in enumerate(prompts):
             if index and prompt == GO_AHEAD and "save" in trace.actions:
                 break
-            if index:
-                trace.actions.append("decline" if name == "decline" else "approve")
+            if index and name == "decline":
+                trace.actions.append("decline")
+            elif index and (prompt == GO_AHEAD or task.get("followup_agrees", True)):
+                trace.actions.append("approve")
             result = turn(prompt, session, model, work, env, trace, transcript)
             session = result.get("session_id", session)
             cost += result.get("total_cost_usd") or 0
@@ -216,7 +251,6 @@ def run(name, model, out):
     if log.exists():
         shutil.copy(log, folder / "calls.jsonl")
     shutil.copytree(work, folder / "work")
-    shutil.rmtree(root)
     report = {
         "scenario": name,
         "checks_passed": not errors,
@@ -237,10 +271,12 @@ def main():
     parser.add_argument("--model", default="sonnet")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    names = args.scenarios or list(TASKS)
+    names = list(dict.fromkeys(args.scenarios)) or list(TASKS)
     if unknown := set(names) - set(TASKS):
         parser.error(f"unknown scenario: {', '.join(sorted(unknown))}")
     out = args.out or ROOT / "output/evals" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    if taken := [n for n in names if (out / n).exists()]:
+        parser.error(f"{out} already has results for {', '.join(taken)}")
     with ThreadPoolExecutor(len(names)) as pool:
         reports = list(pool.map(lambda n: run(n, args.model, out.resolve()), names))
     for r in reports:
