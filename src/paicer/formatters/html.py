@@ -18,7 +18,7 @@ from .base import DocumentFormatter
 
 # Colors and type follow the website (site/style.css), on a light background.
 STYLE = """
-    :root { --bg: #f3f6fb; --panel: #fff; --tint: #e6eefa; --line: #dfe6f0; --ink: #0f1b2e; --muted: #52627a; --coral: #ff6b57; --coral-ink: #c23a26; color-scheme: light; }
+    :root { --bg: #f3f6fb; --panel: #fff; --tint: #e6eefa; --line: #dfe6f0; --ink: #0f1b2e; --muted: #52627a; --link: #2b62b0; --coral: #ff6b57; --coral-ink: #c23a26; color-scheme: light; }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
     body { margin: 0 auto; max-width: 960px; padding: 40px 28px 64px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif; -webkit-font-smoothing: antialiased; }
@@ -64,18 +64,20 @@ STYLE = """
     .week-page { scroll-margin-top: 16px; }
     .jump { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; align-items: baseline; margin: 0 0 24px; }
     .jump-phase { font-weight: 600; }
-    .jump-weeks { color: #9fb0c9; }
-    .jump-weeks a { color: var(--ink); display: inline-block; padding: 3px 0; text-decoration-color: var(--coral); text-underline-offset: 3px; }
-    .jump-weeks a:hover { color: var(--coral-ink); }
+    .jump-weeks { color: var(--muted); }
+    .jump-weeks a { display: inline-block; min-width: 32px; padding: 4px 2px; text-align: center; font-variant-numeric: tabular-nums; }
+    .jump a, .to-top { color: var(--link); text-decoration: none; }
+    .jump a:hover, .to-top:hover { text-decoration: underline; text-underline-offset: 3px; }
     a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; border-radius: 6px; }
     .week-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-    .to-top { font-size: .9rem; font-weight: 400; letter-spacing: 0; color: var(--muted); text-underline-offset: 3px; white-space: nowrap; }
+    .to-top { font-size: .9rem; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
     @media (prefers-reduced-motion:reduce) {
       html { scroll-behavior: auto; }
     }
     @media screen and (max-width:640px) {
       .jump { grid-template-columns: 1fr; gap: 0; }
       .jump-weeks { margin-bottom: 10px; }
+      .jump-weeks a { min-width: 27px; }
       body { padding: 24px 14px 40px; font-size: 16px; }
       .plan-title { font-size: 1.9rem; }
       .overview-section { padding: 18px; }
@@ -347,13 +349,13 @@ def _week_links(phases):
     """One row per phase with a link to each of its weeks. Hidden in print."""
     rows = []
     for phase in phases:
-        weeks = " | ".join(
-            f"<a href='#week-{week['week']}'>Week {week['week']}</a>"
+        weeks = " ".join(
+            f"<a href='#week-{week['week']}' aria-label='Week {week['week']}'>{week['week']}</a>"
             for week in phase["weeks"]
         )
         rows.append(
             f"<span class='jump-phase'>Phase {phase['phase']}: {phase['name']}</span>"
-            f"<span class='jump-weeks'>{weeks}</span>"
+            f"<span class='jump-weeks'>Weeks {weeks}</span>"
         )
     return f"    <nav class='jump' aria-label='Weeks'>{''.join(rows)}</nav>"
 

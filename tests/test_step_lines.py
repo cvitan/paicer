@@ -120,7 +120,7 @@ def test_html_links_to_every_week():
     html = HTMLFormatter().render(data)
     weeks = [week["week"] for phase in data["phases"] for week in phase["weeks"]]
     for week in weeks:
-        assert f"<a href='#week-{week}'>Week {week}</a>" in html
+        assert f"<a href='#week-{week}' aria-label='Week {week}'>{week}</a>" in html
         assert html.count(f"id='week-{week}'") == 1
 
 
