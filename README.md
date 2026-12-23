@@ -61,7 +61,7 @@ These commands use your active plan. Set it with `paicer config set plan my-plan
 paicer validate                  # Check your plan
 paicer plan show w3              # View week 3
 paicer render                    # Generate Markdown
-paicer render --html             # Generate printable HTML
+paicer render --html             # Generate HTML to read or print
 paicer sync w3d2                 # Sync the second training day of week 3
 paicer review w3                 # Review Garmin activities for week 3
 paicer exercises --search squat  # Find strength exercises
