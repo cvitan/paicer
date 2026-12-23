@@ -9,12 +9,7 @@ Make paicer installable via `pip install paicer` so users don't need to clone th
 
 ## Distribution Architecture
 
-Two published packages:
-
-| Package | Registry | Purpose |
-|---|---|---|
-| `paicer` | PyPI | CLI tool — all functionality |
-| `paicer` | npm | Claude Code plugin — skills only |
+Publish the Paicer CLI on PyPI.
 
 User journey:
 1. `claude plugin install paicer` — installs the Claude Code plugin
@@ -131,6 +126,4 @@ Uses PyPI **Trusted Publishers** (OIDC) — no API token stored in GitHub secret
 
 ## Out of Scope
 
-- Strava integration commands (future)
-- Claude Code plugin npm package (follow-up task)
 - Homebrew formula

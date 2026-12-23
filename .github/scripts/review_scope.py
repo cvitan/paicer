@@ -14,7 +14,6 @@ OUT = Path(".review")
 # the review without finding bugs. They are listed so the reviewer can sample them.
 SKIPPED = (
     "*.lock",
-    "**/package-lock.json",
     "src/paicer/data/*exercises.json",
     "examples/*.yaml",
     "plugins/*/skills/*/references/*",
