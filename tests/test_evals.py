@@ -44,6 +44,9 @@ def test_edit_replay(tmp_path, backup):
     (work / backup).write_bytes(raw)
     assert not grade("edit", work, events)
     assert grade("edit", work, [e for e in events if e != "approve"])
+    shown_first = ["inspect", "draft", "validate", "preview", "discuss"]
+    assert not grade("edit", work, [*shown_first, "approve", "save"])
+    assert grade("edit", work, [*shown_first, "save", "approve"])
     path.write_bytes(
         path.read_bytes().replace(b'name: "Session #1', b'name: "Other swim', 1)
     )
@@ -70,6 +73,7 @@ def test_strength_replay(tmp_path):
     path = work / "plan.yaml"
     path.write_text(yaml.safe_dump(data))
     assert not grade("strength", work, events)
+    assert grade("strength", work, ["draft", *events])
     data["plan"]["training_days"] = [2, 4]
     path.write_text(yaml.safe_dump(data))
     assert grade("strength", work, events)

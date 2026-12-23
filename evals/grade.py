@@ -103,7 +103,8 @@ def grade(name, directory, events):
             if event == "approve":
                 approved = "discuss" in events[:index]
             elif event == "draft":
-                if not approved:
+                # An edit may be drafted first, to show the exact change
+                if name == "strength" and not approved:
                     errors.append("Draft before agreement")
                 drafted, validated, previewed = True, False, False
             elif event == "validate":
