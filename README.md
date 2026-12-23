@@ -8,13 +8,10 @@ After each training week, review your Garmin activity data against the plan and 
 
 ## Get started
 
-The plugins require Paicer 0.4.0 or later. Already have Paicer installed? [Upgrade the CLI and plugin](docs/installation.md#upgrading) before continuing.
-
 Install the CLI with [uv](https://docs.astral.sh/uv/) and Python 3.12 or later, then add the plugin to your preferred assistant.
 
 ```sh
 uv tool install paicer
-paicer version
 ```
 
 ### Claude Code
@@ -80,7 +77,7 @@ Running, track, cycling, swimming, strength training and multisport. Following a
 
 ### Convert an older plan
 
-If you used Paicer 0.3 or earlier, [upgrade Paicer](docs/installation.md#upgrading) first, then [convert your plan](docs/cli.md#convert-an-older-plan). The original file stays intact.
+If you used Paicer 0.3 or earlier, [convert your plan](docs/cli.md#convert-an-older-plan) before opening it in 0.4. The original file stays intact.
 
 ## Documentation
 
