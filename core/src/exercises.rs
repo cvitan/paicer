@@ -95,12 +95,13 @@ fn closest<'a>(word: &str, options: impl Iterator<Item = &'a String>) -> Option<
 
 type Span = (usize, usize);
 
+/// How many characters two texts share, longest common runs first.
 fn same(a: &[char], b: &[char], places: &HashMap<char, Vec<usize>>, x: Span, y: Span) -> usize {
     let (mut i0, mut j0, mut size) = (x.0, y.0, 0);
     let mut lengths: HashMap<usize, usize> = HashMap::new();
-    for i in x.0..x.1 {
+    for (i, c) in a.iter().enumerate().take(x.1).skip(x.0) {
         let mut next = HashMap::new();
-        for &j in places.get(&a[i]).map_or(&[][..], |v| v) {
+        for &j in places.get(c).map_or(&[][..], |v| v) {
             if j < y.0 {
                 continue;
             }

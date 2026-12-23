@@ -128,8 +128,10 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> Result<Option<Rc<Node>>> {
                 }
                 plain_empty &= tag.is_none() && anchor == 0;
                 let tag = scalar_tag(&text, style, tag, place)?;
+                // Long text counts for more, so aliases cannot multiply it either.
+                let values = 1 + text.len() / 100;
                 let kind = Kind::Scalar(text.into_owned(), tag);
-                let node = Rc::new(Node { kind, place, values: 1, depth: 0 });
+                let node = Rc::new(Node { kind, place, values, depth: 0 });
                 anchors.insert(anchor, Some(node.clone()));
                 node
             }
@@ -310,7 +312,7 @@ fn inside(chars: &[char], start: usize, text: &Text, in_brackets: bool) -> Resul
     }
 }
 
-fn named<'a>(tag: &'a Tag, place: Place) -> Result<Option<&'a str>> {
+fn named(tag: &Tag, place: Place) -> Result<Option<&str>> {
     if tag.handle == CORE {
         return Ok(Some(&tag.suffix));
     }
@@ -725,6 +727,13 @@ mod tests {
         let start = Instant::now();
         assert_eq!(refused(&yaml), Problem::new("too_large", "$", "The plan is too large."));
         assert!(start.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn aliases_to_long_text_count_by_its_length() {
+        let yaml = format!("- &a {}\n{}", "x".repeat(100_000), "- *a\n".repeat(2_000));
+        assert!(load(&yaml).is_err_and(|problem| problem.code == "too_large"));
+        assert!(load(&format!("- &a {}\n- *a", "x".repeat(100_000))).is_ok());
     }
 
     #[test]
