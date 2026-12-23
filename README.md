@@ -16,16 +16,12 @@ uv tool install paicer
 
 ### Claude Code
 
-Run inside Claude Code.
-
-```text
-/plugin marketplace add cvitan/paicer
-/plugin install paicer@paicer
+```sh
+claude plugin marketplace add cvitan/paicer
+claude plugin install paicer@paicer
 ```
 
 ### Codex
-
-Run in your terminal, then start a new local session.
 
 ```sh
 codex plugin marketplace add cvitan/paicer
