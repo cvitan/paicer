@@ -2,7 +2,7 @@
 
 import pytest
 
-from paicer.formatters.html import HTMLFormatter
+from paicer.formatters.html import HTMLFormatter, _markdown
 from paicer.formatters.markdown import MarkdownFormatter
 from paicer.plan_utils import extract_step_lines, strength_exercise_names
 from tests.plans import m, plan, step, workout
@@ -145,3 +145,37 @@ def test_html_race_notes_keep_lines_after_a_list_separate():
     html = HTMLFormatter().render(plan(race))
     assert "<li>Run: push</li>" in html
     assert "<p>Fuel: 2 gels<br />\nWater: 1</p>" in html
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("**Paces**\n| A | B |\n|---|---|\n| 1 | 2 |", "<td>1</td>"),
+        ("- x\n| A | B |\n|---|---|\n| 1 | 2 |", "<li>x</li>\n</ul>\n<table>"),
+        ("**Focus**\n- a\n- b", "<li>a</li>\n<li>b</li>"),
+        ("Order:\n1. Swim\n2. Bike", "<li>Swim</li>\n<li>Bike</li>"),
+        ("- a long\nitem", "<li>a long\nitem</li>"),
+        ("#1 priority: sleep", "<p>#1 priority: sleep</p>"),
+    ],
+)
+def test_markdown_works_without_blank_lines(text, expected):
+    assert expected in _markdown(text)
+
+
+def test_markdown_keeps_a_bold_line_out_of_the_list_above():
+    html = _markdown("- Run: push\n**Fuel:** 2 gels", keep_line_breaks=True)
+    assert "<li>Run: push</li>" in html
+    assert "<p><strong>Fuel:</strong> 2 gels</p>" in html
+
+
+@pytest.mark.parametrize(
+    "kind,name,title",
+    [
+        ("run", "Easy 8 km", "Run: Easy 8 km"),
+        ("bike", "Bike Intervals", "Bike Intervals"),
+        ("run", "RACE: Brooklyn Half", "RACE: Brooklyn Half"),
+    ],
+)
+def test_html_titles_name_the_sport_once(kind, name, title):
+    html = HTMLFormatter().render(plan(workout(type=kind, name=name)))
+    assert f"<div class='workout-day'>{title}</div>" in html

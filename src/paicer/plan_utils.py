@@ -16,14 +16,14 @@ SPORT_LABELS = {
     "race": "Race",
 }
 
-SPORT_EMOJI = {
-    "run": "🏃",
-    "track": "🏃",
-    "bike": "🚴",
-    "swim": "🏊",
-    "strength": "🏋️",
-    "multisport": "🏃🚴",
-    "race": "🏁",
+SPORT_LABEL = {
+    "run": "Run",
+    "track": "Track",
+    "bike": "Bike",
+    "swim": "Swim",
+    "strength": "Strength",
+    "multisport": "Multisport",
+    "race": "Race",
 }
 
 
