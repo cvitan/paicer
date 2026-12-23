@@ -1,0 +1,19 @@
+[package]
+name = "paicer_python"
+version = "0.1.0"
+edition = "2021"
+description = "Makes Paicer's plan rules importable as paicer._core"
+license = "MIT"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+# The Python tests cover this crate. It holds no logic of its own.
+test = false
+doctest = false
+
+[dependencies]
+paicer_core = { path = "../../core" }
+# One build works on Python 3.12 and every later version.
+pyo3 = { version = "0.30", features = ["abi3-py312"] }

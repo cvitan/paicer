@@ -21,24 +21,27 @@ dev = [
     "garmin-fit-sdk>=21.141",
 ]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/paicer"]
-artifacts = ["src/paicer/data/*.json"]
-
 [project.scripts]
 paicer = "paicer.cli:main"
 
-# Build the CLI from its own sources only. Local agent settings, athlete
-# plans and other projects in this checkout must never enter the sdist.
-[tool.hatch.build.targets.sdist]
-include = [
-    "/src/paicer/**/*.py",
-    "/src/paicer/data/*.json",
-    "/README.md",
-    "/LICENSE",
-    "/pyproject.toml",
+# Rust is only needed to build Paicer, never to install it on the systems
+# with a ready-made package. See docs/releasing.md.
+[build-system]
+requires = ["maturin>=1.17,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+manifest-path = "bindings/python/Cargo.toml"
+module-name = "paicer._core"
+python-source = "src"
+
+# Rebuild the Rust core when its source or the data built into it changes.
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.lock" },
+    { file = "Cargo.toml" },
+    { file = "core/**/*.rs" },
+    { file = "bindings/python/**/*.rs" },
+    { file = "src/paicer/data/*.json" },
 ]

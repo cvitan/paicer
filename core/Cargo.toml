@@ -5,6 +5,8 @@ edition = "2021"
 description = "Paicer's plan rules, shared by the CLI and the apps"
 license = "MIT"
 publish = false
+# Cases for our own tests. Nobody needs them to build Paicer.
+exclude = ["tests"]
 
 [dependencies]
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
