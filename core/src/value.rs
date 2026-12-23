@@ -20,10 +20,9 @@ pub enum V {
 impl V {
     pub fn get(&self, key: &str) -> Option<&Rc<V>> {
         match self {
-            V::Map(rows) => rows
-                .iter()
-                .find(|(k, _)| matches!(&**k, V::Str(s) if s == key))
-                .map(|(_, v)| v),
+            V::Map(rows) => {
+                rows.iter().find(|(k, _)| matches!(&**k, V::Str(s) if s == key)).map(|(_, v)| v)
+            }
             _ => None,
         }
     }
@@ -200,7 +199,10 @@ mod tests {
     fn text_prints_as_python_prints_it() {
         assert_eq!(quote("it's"), "\"it's\"");
         assert_eq!(quote("it's \"it\""), "'it\\'s \"it\"'");
-        assert_eq!(quote("a\tb\\\u{a0}\u{200d}\u{e0067}é🏃"), "'a\\tb\\\\\\xa0\\u200d\\U000e0067é🏃'");
+        assert_eq!(
+            quote("a\tb\\\u{a0}\u{200d}\u{e0067}é🏃"),
+            "'a\\tb\\\\\\xa0\\u200d\\U000e0067é🏃'"
+        );
     }
 
     #[test]
@@ -210,9 +212,6 @@ mod tests {
         assert_ne!(V::Int(1).identity(), V::Bool(true).identity());
         assert_eq!(V::Int(1).key_identity(), V::Bool(true).key_identity());
         assert_ne!(V::Str("1".into()).identity(), V::Int(1).identity());
-        assert_ne!(
-            list(vec![V::Int(1), V::Int(2)]).identity(),
-            list(vec![V::Int(12)]).identity()
-        );
+        assert_ne!(list(vec![V::Int(1), V::Int(2)]).identity(), list(vec![V::Int(12)]).identity());
     }
 }

@@ -203,7 +203,8 @@ fn finish(open: Open, place: Place) -> Result<Node> {
 
 fn capital(text: &str) -> String {
     let mut rest = text.chars();
-    rest.next().map_or(String::new(), |first| first.to_uppercase().collect::<String>() + rest.as_str())
+    rest.next()
+        .map_or(String::new(), |first| first.to_uppercase().collect::<String>() + rest.as_str())
 }
 
 /// Refuse what PyYAML refuses and the parser lets through: tabs between
@@ -239,7 +240,9 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
                 }
             }
             '!' => {
-                while !(" \t\n".contains(peek(at)) || ",[]{}".contains(peek(at)) && !brackets.is_empty()) {
+                while !(" \t\n".contains(peek(at))
+                    || ",[]{}".contains(peek(at)) && !brackets.is_empty())
+                {
                     at += 1;
                 }
             }
@@ -325,7 +328,12 @@ fn collection_tag(tag: Option<Cow<Tag>>, expected: &str, place: Place) -> Result
     }
 }
 
-fn scalar_tag(text: &str, style: ScalarStyle, tag: Option<Cow<Tag>>, place: Place) -> Result<String> {
+fn scalar_tag(
+    text: &str,
+    style: ScalarStyle,
+    tag: Option<Cow<Tag>>,
+    place: Place,
+) -> Result<String> {
     if let Some(tag) = tag {
         return Ok(named(&tag, place)?.unwrap_or("str").to_string());
     }
@@ -499,7 +507,8 @@ fn date(text: &str) -> Option<String> {
         .unwrap()
     });
     let found = rule.captures(text)?;
-    let number = |at: usize| found.get(at).map_or(Some(0), |part| part.as_str().parse::<i64>().ok());
+    let number =
+        |at: usize| found.get(at).map_or(Some(0), |part| part.as_str().parse::<i64>().ok());
     let (year, month, day) = (number(1)?, number(2)?, number(3)?);
     if !real_date(year, month, day) {
         return None;
