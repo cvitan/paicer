@@ -1,10 +1,14 @@
 import json
+import os
+import subprocess
+import sys
+
 import pytest
 import yaml
 from click.testing import CliRunner
 from unittest.mock import MagicMock, patch
 
-from tests.plans import plan as make_plan, step, workout
+from tests.plans import plan as make_plan, step, workout, written
 
 
 @pytest.fixture
@@ -332,3 +336,15 @@ def test_review_reports_sync_state_and_plan_units(config_home, review_plan):
     assert [m["id"] for m in output["matches"]] == ids
     (logged,) = output["activities"][0]["exerciseSets"]
     assert (logged["weight"], logged["weightUnit"]) == (50.0, "lb")
+
+
+def test_piped_output_keeps_special_characters(tmp_path):
+    """Windows gives piped programs an older encoding, without ✓, → or emoji."""
+    data = make_plan(workout(id="easy", name="Easy → 🏃"))
+    path = tmp_path / "plan.yaml"
+    path.write_text(written(data), encoding="utf-8")
+    env = dict(os.environ, PAICER_HOME=str(tmp_path), PYTHONUTF8="0", PYTHONIOENCODING="cp1252")
+    command = [sys.executable, "-c", "from paicer.cli import main; main()", "plan", "show", "w1"]
+    shown = subprocess.run([*command, "--plan", str(path)], env=env, capture_output=True)
+    assert shown.returncode == 0, shown.stderr
+    assert "Easy → 🏃" in shown.stdout.decode("utf-8")
