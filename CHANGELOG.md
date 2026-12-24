@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **New license.** Paicer is now published under the AGPL instead of the MIT license. Nothing changes for using it. Anyone who shares a changed version has to share its source code too. Versions up to 0.5.0 stay under the MIT license.
+
 ## 0.5.0 (2026-12-23)
 
 Paicer's plan rules now run on a new, faster core. Your plans, commands and documents stay the same.

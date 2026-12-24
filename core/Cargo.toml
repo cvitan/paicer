@@ -3,7 +3,7 @@ name = "paicer_core"
 version = "0.1.0"
 edition = "2021"
 description = "Paicer's plan rules, shared by the CLI and the apps"
-license = "MIT"
+license = "AGPL-3.0-only"
 publish = false
 # Cases for our own tests. Nobody needs them to build Paicer.
 exclude = ["tests"]

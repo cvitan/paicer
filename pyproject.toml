@@ -3,6 +3,8 @@ name = "paicer"
 version = "0.5.0"
 description = "Training plan tool: YAML to Garmin workouts and readable documents"
 readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "click>=8.0",

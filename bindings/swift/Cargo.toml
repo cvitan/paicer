@@ -3,7 +3,7 @@ name = "paicer_swift"
 version = "0.1.0"
 edition = "2021"
 description = "Makes Paicer's plan rules usable from Swift"
-license = "MIT"
+license = "AGPL-3.0-only"
 publish = false
 
 # A workspace of its own, so the Python package never carries these libraries.

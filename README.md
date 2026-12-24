@@ -81,3 +81,13 @@ If you used Paicer 0.3 or earlier, [convert your plan](docs/cli.md#convert-an-ol
 - [CLI reference](docs/cli.md) and [Garmin sync](docs/cli.md#garmin-replacement-and-review)
 - [Upgrading and other installation options](docs/installation.md)
 - [Changelog](CHANGELOG.md)
+
+## License
+
+Paicer is free and open source under the [GNU Affero General Public License, version 3](LICENSE). You may use, change and share it. If you share a changed version, or let people use one over a network, they must get its source code under the same license.
+
+- Plans you make with Paicer are yours.
+- The license doesn't cover the Paicer name, logo and icon. Please give your own version another name and look.
+- Versions up to 0.5.0 were released under the MIT license, which still applies to them.
+
+Copyright (c) 2026 Tome Cvitan. See [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change.

@@ -8,6 +8,6 @@
   },
   "homepage": "https://github.com/cvitan-dev/paicer",
   "repository": "https://github.com/cvitan-dev/paicer",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "keywords": ["training", "garmin", "running", "triathlon", "paicer"]
 }
