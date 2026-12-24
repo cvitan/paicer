@@ -153,7 +153,7 @@ footer p:last-child { margin: 0; }
 .phone .progress { gap: 4px; margin-bottom: 20px; }
 .progress i { flex: 1; height: 6px; background: var(--ember); border-radius: 4px; }
 .progress i:last-child { background: #454545; }
-.picker { padding: 10px 14px; background: #303131; margin-bottom: 12px; border-radius: 12px; font-size: 14px; }
+.picker { padding: 10px 14px; background: #2B2C2C; margin-bottom: 12px; border-radius: 12px; font-size: 14px; }
 .picker::before, .picker::after, .check-in::after { content: "›"; font-size: 22px; line-height: 1; }
 .picker::before { content: "‹"; }
 .phone ul { margin: 0; padding: 0; }

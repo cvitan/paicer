@@ -4,6 +4,12 @@ import SwiftUI
 struct PaicerApp: App {
     @State private var start = Start()
 
+    init() {
+        let bar = UINavigationBar.appearance(), ink = UIColor(Color.ink)
+        bar.titleTextAttributes = [.foregroundColor: ink]
+        bar.largeTitleTextAttributes = [.foregroundColor: ink]
+    }
+
     var body: some Scene {
         WindowGroup {
             RootScreen(store: start.store, now: start.now).tint(.accent)

@@ -21,7 +21,8 @@ struct WorkoutScreen: View {
                     StepCards(steps: legs[index].steps)
                 }
             case .exercises(let blocks):
-                ForEach(blocks.indices, id: \.self) { ExerciseCard(block: blocks[$0]) }
+                let cards = exerciseCards(blocks)
+                ForEach(cards.indices, id: \.self) { ExerciseCard(blocks: cards[$0]) }
             }
 
             if let strategy = workout.strategy { StrategyCard(strategy: strategy) }
@@ -50,18 +51,11 @@ private struct Heading: View {
     }
 }
 
-/// One card for each step, and one outlined card for each repeat.
 private struct StepCards: View {
     let steps: [Step]
 
     var body: some View {
-        ForEach(steps.indices, id: \.self) { index in
-            if case .repeats = steps[index] {
-                StepView(step: steps[index]).card(outlined: true)
-            } else {
-                StepView(step: steps[index]).card()
-            }
-        }
+        ForEach(steps.indices, id: \.self) { StepView(step: steps[$0]).card() }
     }
 }
 
@@ -71,31 +65,82 @@ private struct StepView: View {
     var body: some View {
         switch step {
         case .one(let label, let text):
-            TitleAndDetail(title: label, detail: text).accessibilityElement(children: .combine)
+            TitleAndDetail(title: label, detail: text, isData: true)
+                .accessibilityElement(children: .combine)
         case .repeats(let count, let steps):
             VStack(alignment: .leading, spacing: 10) {
                 Text(count == 1 ? "1 time" : "\(count) times").font(.headline)
-                // Repeats can hold repeats, so this view holds itself.
-                ForEach(steps.indices, id: \.self) { AnyView(StepView(step: steps[$0])) }
+                VStack(alignment: .leading, spacing: 10) {
+                    // Repeats can hold repeats, so this view holds itself.
+                    ForEach(steps.indices, id: \.self) { AnyView(StepView(step: steps[$0])) }
+                }
+                .indented()
             }
         }
     }
 }
 
+/// The blocks that share a card: sets of one exercise in a row, such as three
+/// with more weight each time.
+func exerciseCards(_ blocks: [ExerciseBlock]) -> [[ExerciseBlock]] {
+    var cards: [[ExerciseBlock]] = []
+    for block in blocks {
+        if let last = cards.last?.last, last.exercises.count == 1, block.exercises.count == 1,
+            last.exercises[0].name == block.exercises[0].name
+        {
+            cards[cards.count - 1].append(block)
+        } else {
+            cards.append([block])
+        }
+    }
+    return cards
+}
+
 private struct ExerciseCard: View {
-    let block: ExerciseBlock
+    let blocks: [ExerciseBlock]
 
     var body: some View {
+        let sets = setCount(blocks.map(\.sets).reduce(0, +))
         VStack(alignment: .leading, spacing: 10) {
-            let sets = block.sets == 1 ? "1 set" : "\(block.sets) sets"
-            Text(block.exercises.count > 1 ? "Superset · \(sets)" : sets).font(.headline)
-            ForEach(block.exercises.indices, id: \.self) { index in
-                let exercise = block.exercises[index]
-                TitleAndDetail(title: exercise.name, detail: exercise.text)
-                    .accessibilityElement(children: .combine)
+            if blocks.count > 1 {
+                heading(blocks[0].exercises[0].name, sets)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(blocks.indices, id: \.self) { index in
+                        let block = blocks[index], text = block.exercises[0].text
+                        Text(block.sets == 1 ? text : "\(setCount(block.sets)) · \(text)")
+                            .monospacedDigit()
+                            .foregroundStyle(Color.data)
+                    }
+                }
+                .font(.subheadline)
+                .indented()
+            } else if blocks[0].exercises.count > 1 {
+                heading("Superset", sets)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(blocks[0].exercises.indices, id: \.self) { index in
+                        let exercise = blocks[0].exercises[index]
+                        TitleAndDetail(title: exercise.name, detail: exercise.text, isData: true)
+                            .accessibilityElement(children: .combine)
+                    }
+                }
+                .indented()
+            } else if let exercise = blocks[0].exercises.first {
+                heading(exercise.name, sets)
+                Text(exercise.text).font(.subheadline).foregroundStyle(Color.data)
             }
         }
-        .card(outlined: block.exercises.count > 1)
+        .card()
+    }
+
+    private func setCount(_ count: Int) -> String { count == 1 ? "1 set" : "\(count) sets" }
+
+    private func heading(_ name: String, _ sets: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(name).font(.headline)
+            Text(sets).font(.subheadline).foregroundStyle(Color.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

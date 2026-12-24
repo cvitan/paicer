@@ -115,6 +115,8 @@ It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` return
 | Settings | Example plans, opening another file, privacy |
 | Your plan | What is wrong when the plan file no longer works, with a way out |
 
+The look follows the [visual guide](brand/README.md), light or dark like the phone. `Theme.swift` holds its colors.
+
 `PlanStore.swift` keeps the files:
 
 | What | Where |
