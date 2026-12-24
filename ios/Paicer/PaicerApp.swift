@@ -4,7 +4,8 @@ import SwiftUI
 struct PaicerApp: App {
     var body: some Scene {
         WindowGroup {
-            Text("Paicer")
+            NavigationStack { ExamplesScreen() }
+                .tint(.accent)
         }
     }
 }

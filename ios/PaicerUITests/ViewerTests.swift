@@ -2,9 +2,63 @@ import XCTest
 
 @MainActor
 final class ViewerTests: XCTestCase {
-    func testTheAppOpens() {
-        let app = XCUIApplication()
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    private func open(_ example: String) {
         app.launch()
-        XCTAssertTrue(app.staticTexts["Paicer"].waitForExistence(timeout: 10))
+        app.buttons[containing: example].tap()
+    }
+
+    private func see(_ text: String, line: UInt = #line) {
+        let found = app.descendants(matching: .any)[containing: text]
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "no \(text)", line: line)
+    }
+
+    private func goBack() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    func testFromAnExampleToAWorkoutAndBack() {
+        open("Half marathon + triathlon")
+        app.buttons["Next week"].tap()
+        see("Week 2 of 21")
+        app.buttons[containing: "Tempo 2x15 min"].tap()
+        see("2 times")
+        see("15 min")
+        see("5:10–5:40 per km")
+        goBack()
+        see("Week 2 of 21")
+        goBack()
+        XCTAssertTrue(app.navigationBars["Example plans"].waitForExistence(timeout: 5))
+    }
+
+    func testWeeksStopAtBothEnds() {
+        open("Half marathon + triathlon")
+        see("Week 1 of 21")
+        XCTAssertFalse(app.buttons["Previous week"].isEnabled)
+        for _ in 1...20 { app.buttons["Next week"].tap() }
+        see("Week 21 of 21")
+        XCTAssertFalse(app.buttons["Next week"].isEnabled)
+        XCTAssertTrue(app.buttons["Previous week"].isEnabled)
+    }
+
+    func testSwipingChangesTheWeek() {
+        open("First 5K")
+        see("Week 1 of 8")
+        app.swipeLeft()
+        see("Week 2 of 8")
+        app.swipeRight()
+        see("Week 1 of 8")
+    }
+}
+
+extension XCUIElementQuery {
+    /// The first element whose label has this text in it.
+    subscript(containing text: String) -> XCUIElement {
+        matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 }
