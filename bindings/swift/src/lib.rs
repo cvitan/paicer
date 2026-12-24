@@ -1,0 +1,61 @@
+//! Makes the core usable from Swift. It holds no logic of its own.
+//!
+//! Plans and problems cross as JSON text. `docs/architecture.md` describes it.
+uniffi::setup_scaffolding!();
+
+#[derive(uniffi::Record)]
+pub struct ExerciseCategory {
+    pub name: String,
+    /// How many exercises it holds.
+    pub count: u64,
+}
+
+/// Every problem in a plan: a JSON list of {code, path, message}. An empty
+/// list means the plan is valid.
+#[uniffi::export]
+fn check_plan(yaml: String) -> String {
+    paicer_core::check(&yaml)
+}
+
+/// `{"errors": [...], "plan": null | the plan with "computed" values}`
+#[uniffi::export]
+fn open_plan(yaml: String) -> String {
+    paicer_core::open(&yaml)
+}
+
+/// `{"errors": [...], "result": null | the workouts of a week or one slot}`
+#[uniffi::export(default(day = None))]
+fn show_plan(yaml: String, week: u64, day: Option<u64>) -> String {
+    paicer_core::show(&yaml, week, day)
+}
+
+/// Exercise ids whose id or category contains the term.
+#[uniffi::export]
+fn search_exercises(term: String) -> Vec<String> {
+    paicer_core::search(&term)
+}
+
+/// Every exercise category, sorted by name.
+#[uniffi::export]
+fn exercise_categories() -> Vec<ExerciseCategory> {
+    let rows = paicer_core::categories().into_iter();
+    rows.map(|(name, count)| ExerciseCategory { name, count: count as u64 }).collect()
+}
+
+/// The exercise ids in one category.
+#[uniffi::export]
+fn exercises_in(category: String) -> Vec<String> {
+    paicer_core::in_category(&category)
+}
+
+/// The closest option, if any is close.
+#[uniffi::export]
+fn suggest(value: String, options: Vec<String>) -> Option<String> {
+    paicer_core::suggest(&value, &options)
+}
+
+/// A measure in another unit, or nil when the units do not belong together.
+#[uniffi::export]
+fn convert(value: f64, from: String, to: String) -> Option<f64> {
+    paicer_core::convert(value, &from, &to)
+}

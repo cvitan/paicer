@@ -107,8 +107,7 @@ fn closest<'a>(word: &str, options: impl Iterator<Item = &'a String>) -> Option<
         {
             continue;
         }
-        let score =
-            2.0 * same(&other, &word, &places, (0, other.len()), (0, word.len())) as f64 / total;
+        let score = 2.0 * same(&other, &word, &places) as f64 / total;
         if score >= 0.6 && best.is_none_or(|b| (score, id.as_str()) > b) {
             best = Some((score, id));
         }
@@ -130,7 +129,30 @@ fn shared(other: &[char], counts: &HashMap<char, usize>) -> usize {
 type Span = (usize, usize);
 
 /// How many characters two texts share, longest common runs first.
-fn same(a: &[char], b: &[char], places: &HashMap<char, Vec<usize>>, x: Span, y: Span) -> usize {
+/// A list of what is left to compare, not recursion: long texts would need
+/// more stack than a thread has.
+fn same(a: &[char], b: &[char], places: &HashMap<char, Vec<usize>>) -> usize {
+    let mut total = 0;
+    let mut left = vec![((0, a.len()), (0, b.len()))];
+    while let Some((x, y)) = left.pop() {
+        let (i, j, size) = longest(a, b, places, x, y);
+        if size > 0 {
+            total += size;
+            left.push(((x.0, i), (y.0, j)));
+            left.push(((i + size, x.1), (j + size, y.1)));
+        }
+    }
+    total
+}
+
+/// The longest run two parts share: where it starts in each, and its length.
+fn longest(
+    a: &[char],
+    b: &[char],
+    places: &HashMap<char, Vec<usize>>,
+    x: Span,
+    y: Span,
+) -> (usize, usize, usize) {
     let (mut i0, mut j0, mut size) = (x.0, y.0, 0);
     let mut lengths: HashMap<usize, usize> = HashMap::new();
     for (i, c) in a.iter().enumerate().take(x.1).skip(x.0) {
@@ -156,11 +178,7 @@ fn same(a: &[char], b: &[char], places: &HashMap<char, Vec<usize>>, x: Span, y: 
     while i0 + size < x.1 && j0 + size < y.1 && a[i0 + size] == b[j0 + size] {
         size += 1;
     }
-    if size == 0 {
-        return 0;
-    }
-    size + same(a, b, places, (x.0, i0), (y.0, j0))
-        + same(a, b, places, (i0 + size, x.1), (j0 + size, y.1))
+    (i0, j0, size)
 }
 
 #[cfg(test)]
@@ -186,6 +204,17 @@ mod tests {
         let squats = in_category("Squat");
         assert_eq!((squats.len(), squats[0].as_str()), (101, "air_squat"));
         assert!(in_category("nope").is_empty());
+    }
+
+    #[test]
+    fn long_texts_fit_a_small_stack() {
+        // Swapping neighbours leaves thousands of short runs in common.
+        let letters: Vec<char> = (0..6_000).filter_map(|n| char::from_u32(0x4e00 + n)).collect();
+        let value: String = letters.iter().collect();
+        let option: String = letters.chunks(2).flat_map(|pair| [pair[1], pair[0]]).collect();
+        let work = move || suggest(&value, &[option]);
+        let thread = std::thread::Builder::new().stack_size(256 * 1024).spawn(work).unwrap();
+        assert_eq!(thread.join().unwrap(), None);
     }
 
     #[test]

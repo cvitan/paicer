@@ -1,0 +1,36 @@
+[package]
+name = "paicer_swift"
+version = "0.1.0"
+edition = "2021"
+description = "Makes Paicer's plan rules usable from Swift"
+license = "MIT"
+publish = false
+
+# A workspace of its own, so the Python package never carries these libraries.
+[workspace]
+
+[lib]
+name = "paicer_swift"
+# The first goes into the app. The second only tells UniFFI what to generate.
+crate-type = ["staticlib", "cdylib"]
+doctest = false
+
+[[bin]]
+name = "generate"
+path = "src/generate.rs"
+required-features = ["generate"]
+
+[features]
+generate = ["uniffi/cli"]
+
+[dependencies]
+paicer_core = { path = "../../core" }
+uniffi = "=0.33.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"
+# A panic must stay catchable, so the core can turn it into a plan problem.
+panic = "unwind"

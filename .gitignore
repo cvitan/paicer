@@ -41,3 +41,10 @@ Thumbs.db
 
 # Rust builds
 /target/
+
+# The Swift package's built core and generated code
+/bindings/swift/target/
+/bindings/swift/build/
+/bindings/swift/Sources/
+/bindings/swift/.build/
+/bindings/swift/.swiftpm/
