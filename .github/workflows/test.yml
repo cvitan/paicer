@@ -13,7 +13,33 @@ env:
   UV_PYTHON: "3.12"
 
 jobs:
+  # The required test check must report even on documentation-only PRs.
+  # Compare the merge against its first parent, or the entire push to main.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '2' || '0' }}
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          # Renaming code into docs still deletes code. Any diff error runs the suite.
+          if git diff --quiet --no-renames "$BASE" HEAD -- . \
+            ':(exclude)docs/' ':(exclude)site/' ':(exclude)README.md' \
+            ':(exclude)CHANGELOG.md' ':(exclude)AGENTS.md'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   rust:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -32,6 +58,8 @@ jobs:
           cargo clippy --locked --all-targets --all-features -- -D warnings
 
   python:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +92,8 @@ jobs:
           retention-days: 7
 
   swift:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
@@ -77,12 +107,18 @@ jobs:
   # The check that protects main. It always runs, because GitHub counts a
   # skipped check as passed.
   test:
-    needs: [rust, python, swift]
+    needs: [changes, rust, python, swift]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RUST" = success && test "$PYTHON" = success && test "$SWIFT" = success
+      - run: |
+          test "$CHANGES" = success
+          expected=success
+          if [ "$DOCS_ONLY" = true ]; then expected=skipped; fi
+          test "$RUST" = "$expected" && test "$PYTHON" = "$expected" && test "$SWIFT" = "$expected"
         env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           RUST: ${{ needs.rust.result }}
           PYTHON: ${{ needs.python.result }}
           SWIFT: ${{ needs.swift.result }}

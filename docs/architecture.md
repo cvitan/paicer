@@ -98,6 +98,8 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 ## Packages and releases
 
+The Test workflow compares the pull request merge with its base, or the whole push to `main`. When only `docs/`, `site/`, `README.md`, `CHANGELOG.md` or `AGENTS.md` change, it skips the test matrix and automatic review also stays off. The required `test` check still verifies the decision. All other changes run the full suite described below.
+
 `maturin` builds the package. PyPI gets one build per system, so nobody needs Rust on a Mac, on Windows (Intel/AMD) or on common Linux systems (Intel/AMD and ARM). Each build works on Python 3.12 and later. Other systems build from the source package, which needs Rust.
 
 `scripts/check_packages.py` requires that a package contains the tracked source files and nothing else, so local settings and athletes' plans can never leak into a release. It then installs the package in an empty environment and uses it.
