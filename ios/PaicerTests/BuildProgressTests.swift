@@ -35,6 +35,7 @@ final class BuildProgressTests: XCTestCase {
         let lines = [
             "Base building": "Building your base", "Foundation": "Building your base",
             "Taper and race": "Planning your taper", "Race week": "Planning your race week",
+            "Race preparation": "Preparing for your race",
             "Peak": "Planning your peak", "Race-specific build": "Adding race pace", "Deload": "Planning your recovery",
             "Hills & strength": "Planning “Hills & strength”",
             "A very long name that would never fit on one line": "Planning the next weeks",

@@ -78,6 +78,7 @@ struct BuildProgress: Equatable {
         if has("taper") { return "Planning your taper" }
         if has("race pace", "race-pace", "race-specific", "race specific") { return "Adding race pace" }
         if has("race week") { return "Planning your race week" }
+        if has("race prep") { return "Preparing for your race" }
         if has("base", "foundation") { return "Building your base" }
         if has("peak") { return "Planning your peak" }
         if has("recover", "deload") { return "Planning your recovery" }
