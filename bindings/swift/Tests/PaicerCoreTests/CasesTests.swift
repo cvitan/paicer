@@ -76,6 +76,23 @@ final class CasesTests: XCTestCase {
         }
     }
 
+    func testEverySavedDraftHasTheSameWeeks() throws {
+        let plans = try cases("opened.json")
+        let drafts = try cases("drafted.json")
+        XCTAssertGreaterThan(drafts.count, 5)
+        for row in drafts {
+            let plan = try XCTUnwrap(plans.first { $0["name"] as? String == row["plan"] as? String })
+            let yaml = try XCTUnwrap(plan["yaml"] as? String)
+            let start = { (count: Any?) in
+                String(String.UnicodeScalarView(yaml.unicodeScalars.prefix(count as? Int ?? 0)))
+            }
+            let found = try parsed(
+                draftedPlan(yaml: start(row["cut"]), complete: row["complete"] as? Bool ?? false))
+            let want: Object = ["text": start(row["text"]), "weeks": row["weeks"] ?? []]
+            XCTAssertTrue(same(found, want), "\(row["plan"]!) \(row["cut"]!)")
+        }
+    }
+
     func testOddTextGivesAProblem() throws {
         for text in ["", "\0", "&a [*a]", String(repeating: "[", count: 5000), "\"%\u{a0}\n--- .2"] {
             let problems = try XCTUnwrap(parsed(checkPlan(yaml: text)) as? [Object])

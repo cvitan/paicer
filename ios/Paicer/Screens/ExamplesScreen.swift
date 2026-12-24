@@ -16,11 +16,13 @@ struct ExamplesScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let files {
-                Button("Open a plan file") { isPicking = true }
-                    .buttonStyle(OutlinedButton())
-                    .padding(16)
-                    .background(Color.page)
-                    .picksPlanFile($isPicking, files)
+                VStack(spacing: 10) {
+                    CreateButton()
+                    Button("Open a plan file") { isPicking = true }.buttonStyle(OutlinedButton())
+                }
+                .padding(16)
+                .background(Color.page)
+                .picksPlanFile($isPicking, files)
             }
         }
         .navigationTitle("Example plans")

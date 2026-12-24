@@ -1,0 +1,24 @@
+event: response.created
+data: {"response": {"id": "resp_x"}, "type": "response.created"}
+
+event: response.output_item.added
+data: {"item": {"arguments": "", "call_id": "call_1", "id": "fc_x", "name": "show_outline", "namespace": "paicer", "status": "in_progress", "type": "function_call"}, "output_index": 0, "type": "response.output_item.added"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "{\"title\": \"A first 5K\", \"when\": \"8 weeks · Jan 4 – Feb 28\", ", "item_id": "fc_x", "output_index": 0, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "\"days\": [\"Tue: run and walk\", \"Thu: run and walk\", \"Sun: one", "item_id": "fc_x", "output_index": 0, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " round longer\"], \"progression\": \"From 1 minute of running at", "item_id": "fc_x", "output_index": 0, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " a time to 12\"}", "item_id": "fc_x", "output_index": 0, "type": "response.function_call_arguments.delta"}
+
+event: response.output_item.done
+data: {"item": {"arguments": "{\"title\": \"A first 5K\", \"when\": \"8 weeks · Jan 4 – Feb 28\", \"days\": [\"Tue: run and walk\", \"Thu: run and walk\", \"Sun: one round longer\"], \"progression\": \"From 1 minute of running at a time to 12\"}", "call_id": "call_1", "id": "fc_x", "name": "show_outline", "namespace": "paicer", "status": "completed", "type": "function_call"}, "output_index": 0, "type": "response.output_item.done"}
+
+event: response.completed
+data: {"response": {"id": "resp_x", "status": "completed"}, "type": "response.completed"}
+

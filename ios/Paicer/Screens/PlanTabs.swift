@@ -18,17 +18,32 @@ struct PlanTabs: View {
             WeekScreen(
                 plan: plan, dated: dated, today: today, title: openSettings == nil ? nil : "Your week",
                 week: $week)
+                .modifier(CreateBelow(isShown: openSettings == nil))
                 .tabItem { Label("Week", systemImage: "calendar") }
                 .tag(Tab.week)
             PlanScreen(plan: plan, dated: dated, today: today) { chosen in
                 week = chosen
                 tab = .week
             }
+            .modifier(CreateBelow(isShown: openSettings == nil))
             .tabItem { Label("Plan", systemImage: "list.bullet") }
             .tag(Tab.plan)
         }
         .modifier(OwnPlanBar(isWeek: tab == .week, openSettings: openSettings))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Create your plan, at the bottom of an example.
+private struct CreateBelow: ViewModifier {
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if isShown {
+                CreateButton().padding(.horizontal, 16).padding(.vertical, 10).background(Color.page)
+            }
+        }
     }
 }
 

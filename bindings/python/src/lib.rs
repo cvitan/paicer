@@ -23,6 +23,11 @@ mod _core {
     }
 
     #[pyfunction]
+    fn drafted(yaml: &str, complete: bool) -> String {
+        paicer_core::drafted(yaml, complete)
+    }
+
+    #[pyfunction]
     fn search(term: &str) -> Vec<String> {
         paicer_core::search(term)
     }

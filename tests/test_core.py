@@ -43,9 +43,18 @@ def test_shown_weeks_match(case):
         assert json.dumps(shown) == json.dumps({"errors": [], "result": want})
 
 
+def test_finished_weeks_of_a_draft_match():
+    plans = {row.values[0]["name"]: row.values[0]["yaml"] for row in cases("opened.json")}
+    for case in json.loads((CASES / "drafted.json").read_text(encoding="utf-8")):
+        text = plans[case["plan"]][: case["cut"]]
+        want = {"text": text[: case["text"]], "weeks": case["weeks"]}
+        assert json.loads(_core.drafted(text, case["complete"])) == want, case
+
+
 def test_core_never_raises_on_odd_text():
     for text in ["", "\0", "\ud7ff", "&a [*a]", "[" * 5000, "a: " + "9" * 5000]:
         assert json.loads(_core.check(text))
+        assert json.loads(_core.drafted(text, True)) == {"text": "", "weeks": []}
 
 
 def test_the_deepest_plan_fits_a_small_thread():

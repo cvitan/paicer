@@ -24,7 +24,11 @@ struct WeekScreen: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(plan.weeks.indices, id: \.self) { index in
-                        WeekPage(week: plan.weeks[index], dated: dated, today: today)
+                        WeekPage(
+                            week: plan.weeks[index], dated: dated, today: today,
+                            hasEnded: dated && index == plan.weeks.count - 1
+                                && plan.weeks[index].end < today
+                        )
                             .containerRelativeFrame(.horizontal)
                             .accessibilityHidden(index != week)
                     }
@@ -81,10 +85,12 @@ private struct WeekBar: View {
     }
 }
 
-private struct WeekPage: View {
+struct WeekPage: View {
     let week: Week
     let dated: Bool
     let today: String
+    /// This was the last week of the plan, and it is over.
+    var hasEnded = false
 
     var body: some View {
         Page {
@@ -101,6 +107,7 @@ private struct WeekPage: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.muted)
                 .padding(.horizontal, 4)
+            if hasEnded { CreateButton(title: "Start a new plan").padding(.top, 10) }
         }
     }
 }

@@ -4,6 +4,7 @@
 //! network or settings.
 mod checks;
 mod dates;
+mod draft;
 mod exercises;
 mod open;
 mod schema;
@@ -70,6 +71,14 @@ pub fn show(yaml: &str, week: u64, day: Option<u64>) -> String {
             .and_then(|data| open::show(&data, week, day).map_err(|problem| vec![problem]))
     });
     answer("result", result)
+}
+
+/// The finished weeks of a plan that is still being written, and the text up to
+/// the last of them: `{"text": "...", "weeks": [{"week": 1, "workouts": 4}]}`.
+/// `complete` means that nothing follows, so the last week is finished too.
+pub fn drafted(yaml: &str, complete: bool) -> String {
+    let found = safely(|| Ok(draft::drafted(yaml, complete)));
+    found.unwrap_or_else(|_| json!({"text": "", "weeks": []})).to_string()
 }
 
 fn answer(name: &str, result: Result<Option<value::V>, Vec<Problem>>) -> String {

@@ -29,6 +29,14 @@ fn show_plan(yaml: String, week: u64, day: Option<u64>) -> String {
     paicer_core::show(&yaml, week, day)
 }
 
+/// The finished weeks of a plan that is still being written, and its text up to
+/// the last of them: `{"text": "...", "weeks": [{"week": 1, "workouts": 4}]}`.
+/// `complete` means that nothing follows, so the last week is finished too.
+#[uniffi::export]
+fn drafted_plan(yaml: String, complete: bool) -> String {
+    paicer_core::drafted(&yaml, complete)
+}
+
 /// Exercise ids whose id or category contains the term.
 #[uniffi::export]
 fn search_exercises(term: String) -> Vec<String> {

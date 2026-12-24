@@ -11,9 +11,11 @@
 		A00000000000000000000021 /* CasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000031 /* CasesTests.swift */; };
 		A00000000000000000000022 /* checks.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000032 /* checks.json */; };
 		A00000000000000000000023 /* opened.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000033 /* opened.json */; };
+		A00000000000000000000070 /* drafted.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000071 /* drafted.json */; };
 		A00000000000000000000024 /* first-5k.yaml in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000035 /* first-5k.yaml */; };
 		A00000000000000000000025 /* hm-tri-combo.yaml in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000036 /* hm-tri-combo.yaml */; };
 		A00000000000000000000026 /* strength-8week.yaml in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000037 /* strength-8week.yaml */; };
+		A00000000000000000000072 /* create-plan in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000073 /* create-plan */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,9 +44,11 @@
 		A00000000000000000000031 /* CasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CasesTests.swift; path = ../bindings/swift/Tests/PaicerCoreTests/CasesTests.swift; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000032 /* checks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = checks.json; path = ../core/tests/cases/checks.json; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000033 /* opened.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = opened.json; path = ../core/tests/cases/opened.json; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000071 /* drafted.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = drafted.json; path = ../core/tests/cases/drafted.json; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000035 /* first-5k.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; name = "first-5k.yaml"; path = "../examples/first-5k.yaml"; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000036 /* hm-tri-combo.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; name = "hm-tri-combo.yaml"; path = "../examples/hm-tri-combo.yaml"; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000037 /* strength-8week.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; name = "strength-8week.yaml"; path = "../examples/strength-8week.yaml"; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000073 /* create-plan */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "create-plan"; path = "../plugins/paicer/skills/create-plan"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -108,9 +112,11 @@
 				A00000000000000000000031 /* CasesTests.swift */,
 				A00000000000000000000032 /* checks.json */,
 				A00000000000000000000033 /* opened.json */,
+				A00000000000000000000071 /* drafted.json */,
 				A00000000000000000000035 /* first-5k.yaml */,
 				A00000000000000000000036 /* hm-tri-combo.yaml */,
 				A00000000000000000000037 /* strength-8week.yaml */,
+				A00000000000000000000073 /* create-plan */,
 			);
 			name = "Shared with the rest of Paicer";
 			sourceTree = "<group>";
@@ -234,6 +240,7 @@
 				A00000000000000000000024 /* first-5k.yaml in Resources */,
 				A00000000000000000000025 /* hm-tri-combo.yaml in Resources */,
 				A00000000000000000000026 /* strength-8week.yaml in Resources */,
+				A00000000000000000000072 /* create-plan in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -243,6 +250,7 @@
 			files = (
 				A00000000000000000000022 /* checks.json in Resources */,
 				A00000000000000000000023 /* opened.json in Resources */,
+				A00000000000000000000070 /* drafted.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

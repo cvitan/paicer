@@ -3,6 +3,7 @@ import SwiftUI
 /// Example plans until there is a plan, and then that plan.
 struct RootScreen: View {
     let store: PlanStore
+    let creating: Creating
     let now: () -> String
 
     @State private var today: String
@@ -10,8 +11,9 @@ struct RootScreen: View {
     @State private var showsSettings = false
     @Environment(\.scenePhase) private var phase
 
-    init(store: PlanStore, now: @escaping () -> String) {
+    init(store: PlanStore, creating: Creating, now: @escaping () -> String) {
         self.store = store
+        self.creating = creating
         self.now = now
         let today = now()
         _today = State(initialValue: today)
@@ -46,6 +48,15 @@ struct RootScreen: View {
                     files: PlanFiles(store: store, opened: showCurrentWeek))
             }
         }
+        // Settings shows it itself, because it covers this screen.
+        .showsCreating(when: !showsSettings)
+        .onChange(of: creating.coach.isDone) {
+            if creating.coach.isDone {
+                showCurrentWeek()
+                showsSettings = false
+                creating.close()
+            }
+        }
         .onChange(of: phase) { if phase == .active { comeBack() } }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
@@ -56,6 +67,8 @@ struct RootScreen: View {
     private func comeBack() {
         let lastDay = today, lastPlan = store.plan?.id
         store.reload()
+        creating.connection.reload()
+        creating.reload()
         today = now()
         guard let plan = store.plan else { return }
         week = weekAfterReturning(

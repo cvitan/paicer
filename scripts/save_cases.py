@@ -254,6 +254,31 @@ def shown(plan, text):
     return out
 
 
+def drafts():
+    """Plans that stop somewhere: how much is finished, and which weeks."""
+    plans, out = example_plans(), []
+    for name, end, complete in (
+        ("first-5k", "- week: 1", False),
+        ("first-5k", "- week: 2", False),
+        ("first-5k", "- week: 3", False),
+        ("first-5k", "id: w5-thu", False),
+        ("first-5k", "id: w5-thu", True),
+        ("first-5k", None, False),
+        ("first-5k", None, True),
+        ("hm-tri-combo", "- phase: 2", False),
+        ("hm-tri-combo", "- week: 6", False),
+        ("strength-8week", "- week: 7", False),
+    ):
+        text = plans[name]
+        cut = text.index(end) + len(end) if end else len(text)
+        found = json.loads(_core.drafted(text[:cut], complete))
+        # Lengths count Unicode characters, as Python does.
+        case = {"plan": f"example {name}", "cut": cut, "complete": complete}
+        out.append({**case, "text": len(found["text"]), "weeks": found["weeks"]})
+        assert text.startswith(found["text"])
+    return out
+
+
 def documents():
     """Return {file name: text} for every example plan."""
     from click.testing import CliRunner
@@ -303,7 +328,12 @@ def build():
             plan = json.loads(_core.open(text))["plan"]
             case = {"computed": take_computed(plan, "$", {}), "show": shown(plan, text)}
             opened.append({"name": name, "yaml": text, **case})
-    return {"checks.json": checks, "opened.json": opened, "documents": documents()}
+    return {
+        "checks.json": checks,
+        "opened.json": opened,
+        "drafted.json": drafts(),
+        "documents": documents(),
+    }
 
 
 def load():
@@ -311,6 +341,7 @@ def load():
     return {
         "checks.json": _json("checks.json"),
         "opened.json": _json("opened.json"),
+        "drafted.json": _json("drafted.json"),
         "documents": {p.name: p.read_text(encoding="utf-8") for p in folder.iterdir()},
     }
 
@@ -322,7 +353,7 @@ def save(cases):
         old.unlink()
     for name, text in cases["documents"].items():
         (folder / name).write_text(text, encoding="utf-8", newline="\n")
-    for name in ("checks.json", "opened.json"):
+    for name in ("checks.json", "opened.json", "drafted.json"):
         text = json.dumps(cases[name], ensure_ascii=False, indent=1) + "\n"
         (CASES / name).write_text(text, encoding="utf-8", newline="\n")
         print(f"{name}: {len(cases[name])} cases, {len(text.encode()) // 1024} KB")

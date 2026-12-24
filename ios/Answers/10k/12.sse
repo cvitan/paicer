@@ -1,0 +1,111 @@
+event: response.created
+data: {"response": {"error": null, "id": "resp_x", "incomplete_details": null, "model": "gpt-6.3-astra", "output": [], "status": "in_progress", "usage": null}, "safety_buffering": false, "sequence_number": 0, "type": "response.created"}
+
+event: response.in_progress
+data: {"response": {"error": null, "id": "resp_x", "incomplete_details": null, "model": "gpt-6.3-astra", "output": [], "status": "in_progress", "usage": null}, "safety_buffering": false, "sequence_number": 1, "type": "response.in_progress"}
+
+event: response.output_item.added
+data: {"item": {"arguments": "", "call_id": "call_10", "id": "fc_x", "name": "edit_draft", "namespace": "paicer", "status": "in_progress", "type": "function_call"}, "output_index": 0, "sequence_number": 2, "type": "response.output_item.added"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "{\"", "item_id": "fc_x", "output_index": 0, "sequence_number": 3, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "old", "item_id": "fc_x", "output_index": 0, "sequence_number": 4, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "\":\"", "item_id": "fc_x", "output_index": 0, "sequence_number": 5, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "id", "item_id": "fc_x", "output_index": 0, "sequence_number": 6, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": ":", "item_id": "fc_x", "output_index": 0, "sequence_number": 7, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " w", "item_id": "fc_x", "output_index": 0, "sequence_number": 8, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "1", "item_id": "fc_x", "output_index": 0, "sequence_number": 9, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "-l", "item_id": "fc_x", "output_index": 0, "sequence_number": 10, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "ift", "item_id": "fc_x", "output_index": 0, "sequence_number": 11, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "\",\"", "item_id": "fc_x", "output_index": 0, "sequence_number": 12, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "new", "item_id": "fc_x", "output_index": 0, "sequence_number": 13, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "\":\"", "item_id": "fc_x", "output_index": 0, "sequence_number": 14, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "id", "item_id": "fc_x", "output_index": 0, "sequence_number": 15, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": ":", "item_id": "fc_x", "output_index": 0, "sequence_number": 16, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " w", "item_id": "fc_x", "output_index": 0, "sequence_number": 17, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "1", "item_id": "fc_x", "output_index": 0, "sequence_number": 18, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "-l", "item_id": "fc_x", "output_index": 0, "sequence_number": 19, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "ift", "item_id": "fc_x", "output_index": 0, "sequence_number": 20, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "\\n", "item_id": "fc_x", "output_index": 0, "sequence_number": 21, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "           ", "item_id": "fc_x", "output_index": 0, "sequence_number": 22, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " name", "item_id": "fc_x", "output_index": 0, "sequence_number": 23, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": ":", "item_id": "fc_x", "output_index": 0, "sequence_number": 24, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " Friday", "item_id": "fc_x", "output_index": 0, "sequence_number": 25, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " full", "item_id": "fc_x", "output_index": 0, "sequence_number": 26, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " body", "item_id": "fc_x", "output_index": 0, "sequence_number": 27, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": " ", "item_id": "fc_x", "output_index": 0, "sequence_number": 28, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "2", "item_id": "fc_x", "output_index": 0, "sequence_number": 29, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "x", "item_id": "fc_x", "output_index": 0, "sequence_number": 30, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "6", "item_id": "fc_x", "output_index": 0, "sequence_number": 31, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta": "\"}", "item_id": "fc_x", "output_index": 0, "sequence_number": 32, "type": "response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.done
+data: {"arguments": "{\"old\":\"id: w1-lift\",\"new\":\"id: w1-lift\\n            name: Friday full body 2x6\"}", "item_id": "fc_x", "output_index": 0, "sequence_number": 33, "type": "response.function_call_arguments.done"}
+
+event: response.output_item.done
+data: {"item": {"arguments": "{\"old\":\"id: w1-lift\",\"new\":\"id: w1-lift\\n            name: Friday full body 2x6\"}", "call_id": "call_10", "id": "fc_x", "name": "edit_draft", "namespace": "paicer", "status": "completed", "type": "function_call"}, "output_index": 0, "sequence_number": 34, "type": "response.output_item.done"}
+
+event: response.metadata
+data: {"metadata": {}, "response_id": "resp_x", "sequence_number": 35, "type": "response.metadata"}
+
+event: response.completed
+data: {"response": {"error": null, "id": "resp_x", "incomplete_details": null, "model": "gpt-6.3-astra", "output": [{"arguments": "{\"old\":\"id: w1-lift\",\"new\":\"id: w1-lift\\n            name: Friday full body 2x6\"}", "call_id": "call_10", "id": "fc_x", "name": "edit_draft", "namespace": "paicer", "status": "completed", "type": "function_call"}], "status": "completed", "usage": {"input_tokens": 13542, "input_tokens_details": {"cache_write_tokens": 0, "cache_write_tokens_details": {"ttl_12h_tokens": 0, "ttl_30m_tokens": 0}, "cached_tokens": 0}, "output_tokens": 45, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 13587}}, "safety_buffering": false, "sequence_number": 36, "type": "response.completed"}
+

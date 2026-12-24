@@ -11,7 +11,7 @@ extension Color {
     static let accent = Color(light: 0xA33F18, dark: 0xDE7848)
     /// The logo's orange, for outlines and lines. Too light for small text.
     static let brand = Color(light: 0xC95829, dark: 0xDE7848)
-    /// Workout data, such as a pace.
+    /// Workout data, such as a pace, and Coach.
     static let data = Color(light: 0x245D76, dark: 0xABD9EB)
     static let mainButton = Color(light: 0xA33F18, dark: 0xDE7848)
     static let onMainButton = Color(light: 0xFFFFFF, dark: 0x151616)
@@ -31,12 +31,12 @@ private extension UIColor {
 }
 
 extension View {
-    func card(_ background: Color = .card, outlined: Bool = false) -> some View {
+    func card(_ background: Color = .card, outlined: Bool = false, in line: Color = .brand) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12)
         return padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(background, in: shape)
-            .overlay { if outlined { shape.strokeBorder(Color.brand, lineWidth: 1.5) } }
+            .overlay { if outlined { shape.strokeBorder(line, lineWidth: 1.5) } }
             .contentShape(shape)
     }
 }
@@ -54,6 +54,36 @@ struct OutlinedButton: ButtonStyle {
         WideLabel(configuration: configuration)
             .foregroundStyle(Color.ink)
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.outline) }
+    }
+}
+
+/// The button OpenAI asks for: black, or white in the dark, with its logo.
+struct ContinueWithChatGPT: View {
+    var title = "Continue with ChatGPT"
+    let isBusy: Bool
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let isDark = scheme == .dark
+        Button(action: action) {
+            HStack(spacing: 10) {
+                // The logo has the opposite color of the page, and of the button here.
+                Image("ChatGPT").renderingMode(.template).accessibilityHidden(true)
+                Text(isBusy ? "Opening ChatGPT…" : title)
+            }
+        }
+        .buttonStyle(Style(ink: isDark ? .black : .white, page: isDark ? .white : .black))
+        .disabled(isBusy)
+    }
+
+    private struct Style: ButtonStyle {
+        let ink, page: Color
+        func makeBody(configuration: Configuration) -> some View {
+            WideLabel(configuration: configuration)
+                .foregroundStyle(ink)
+                .background(page, in: RoundedRectangle(cornerRadius: 12))
+        }
     }
 }
 
