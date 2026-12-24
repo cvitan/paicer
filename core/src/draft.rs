@@ -4,23 +4,21 @@ use crate::value::V;
 use crate::yaml;
 use serde_json::{json, Value};
 
-/// How often to look for an earlier week that can be read, to stay fast.
-const MAX_TRIES: usize = 50;
-
 /// The weeks that are finished, and the text up to the last of them. The text
 /// may stop anywhere, and mistakes the plan check would find do not matter. A
 /// week is finished when something follows it, or when the text is `complete`.
 pub fn drafted(text: &str, complete: bool) -> Value {
-    let whole = complete.then_some(text.len());
-    let ends = whole.into_iter().chain(finished_ends(text).into_iter().rev());
-    for end in ends.take(MAX_TRIES) {
+    let read = |end: usize| yaml::load(&text[..end]).map(|data| weeks(&data)).unwrap_or_default();
+    let mut ends = finished_ends(text);
+    ends.extend(complete.then_some(text.len()));
+    let mut found = ends.last().map(|end| (*end, read(*end))).unwrap_or_default();
+    if found.1.is_empty() {
         // A mistake in the YAML hides the weeks after it, not the ones before.
-        let weeks = yaml::load(&text[..end]).map(|data| weeks(&data)).unwrap_or_default();
-        if !weeks.is_empty() {
-            return json!({"text": &text[..end], "weeks": weeks});
-        }
+        let readable = ends.partition_point(|end| !read(*end).is_empty());
+        found =
+            readable.checked_sub(1).map(|last| (ends[last], read(ends[last]))).unwrap_or_default();
     }
-    json!({"text": "", "weeks": []})
+    json!({"text": &text[..found.0], "weeks": found.1})
 }
 
 /// Where the text can end after each finished week.
@@ -139,6 +137,22 @@ mod tests {
             let (text, weeks) = read(&plan, complete);
             assert_eq!(weeks, [1, 2], "{complete}");
             assert!(is_valid(&text));
+        }
+    }
+
+    #[test]
+    fn an_early_mistake_in_a_very_long_plan_keeps_the_weeks_before_it() {
+        let start = FIRST_5K.find("      - week: 1").unwrap();
+        let week = &FIRST_5K[start..FIRST_5K.find("      - week: 2").unwrap()];
+        let mut plan = FIRST_5K[..start].to_string();
+        for number in 1..=120 {
+            let ids = week.replace("id: w1-", &format!("id: w{number}-"));
+            plan += &ids.replace("- week: 1", &format!("- week: {number}"));
+        }
+        assert_eq!(read(&plan, true).1.len(), 120);
+        for (broken, left) in [(2, 1), (3, 2), (60, 59), (120, 119)] {
+            let plan = plan.replacen(&format!("id: w{broken}-"), &format!("id: \"w{broken}-"), 1);
+            assert_eq!(read(&plan, true).1.len(), left, "{broken}");
         }
     }
 

@@ -104,7 +104,7 @@ struct TroubleCard: View {
                 : "Coach got stuck. Your conversation is saved."
         case .notSaved: "Paicer couldn't save your plan. The draft is kept."
         case nil where coach.isBuilding && coach.activity == .waiting:
-            "Building stopped. The finished weeks are saved."
+            coach.saidWhileBuilding ?? "Building stopped. The finished weeks are saved."
         case nil where coach.owesAnAnswer: "Coach hasn't answered yet."
         case nil: nil
         }

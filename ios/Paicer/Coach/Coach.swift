@@ -70,6 +70,13 @@ final class Coach {
     var hasStarted: Bool { !conversation.messages.isEmpty && !isDone }
     /// The whole draft was written once, and is now being improved.
     var isRevising: Bool { conversation.isWhole == true }
+    /// Coach wrote something instead of building on. There is no chat to see it in.
+    var saidWhileBuilding: String? {
+        guard isBuilding, activity == .waiting, !isDone,
+            conversation.items.last?.object["role"] as? String == "assistant"
+        else { return nil }
+        return messages.last?.text
+    }
     /// The app was closed before Coach answered.
     var owesAnAnswer: Bool {
         guard activity == .waiting, problem == nil, hasStarted, !isBuilding, openOutline == nil
