@@ -158,9 +158,8 @@ final class SignIn: Connection {
     }
 
     private func refusal(_ error: String) -> ChatGPTProblem {
-        if error == "access_denied" { return .planNotAllowed }
         if ["invalid_client", "unauthorized_client"].contains(error) { forgetClient() }
-        return .other(Self.code(error))
+        return ChatGPTProblem(code: error)
     }
 
     private func forgetClient() {
@@ -318,10 +317,5 @@ final class SignIn: Connection {
 
     private static func random() -> String {
         SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64URL
-    }
-
-    /// Only what looks like a code is ever shown.
-    private static func code(_ text: String) -> String {
-        text.wholeMatch(of: /[a-z0-9_]{1,60}/) == nil ? "unknown" : text
     }
 }

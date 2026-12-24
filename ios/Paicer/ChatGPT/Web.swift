@@ -30,7 +30,7 @@ struct Web {
         return try await send(request)
     }
 
-    private func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
+    func send(_ request: URLRequest) async throws -> (status: Int, body: Data) {
         do {
             let (body, response) = try await session.data(for: request)
             return ((response as? HTTPURLResponse)?.statusCode ?? 0, body)

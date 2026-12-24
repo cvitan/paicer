@@ -38,8 +38,9 @@ final class FakeOpenAI: URLProtocol {
 
     static func start() -> URLSession {
         lock.withLock { answers = [:]; seen = [] }
-        return Web.session(protocols: [FakeOpenAI.self])
+        return session()
     }
+    static func session() -> URLSession { Web.session(protocols: [FakeOpenAI.self]) }
     /// The answers to one address, in order. The last one repeats.
     static func answer(_ address: String, _ new: Answer...) {
         lock.withLock { answers[address] = new }
