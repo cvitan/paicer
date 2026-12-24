@@ -38,6 +38,10 @@ The Claude Code and Codex plugin contains no logic. Its two skills tell the assi
 | `guides/` | Coaching rules and plan authoring, the originals |
 | `evals/` | Trials of the skills with a real assistant |
 
+## Website and visual identity
+
+GitHub Pages publishes `site/` directly from main. The [visual identity guide](brand/README.md) covers the website and iPhone app and links to the shared artwork and colors.
+
 ## Plans name no service
 
 A plan describes training, not Garmin workouts. It keeps the athlete's own units and Paicer's own words, such as `work`, `rpe` and `sec_per_km`. The one exception is `delivery.garmin.enabled`, which only says whether to send a workout.

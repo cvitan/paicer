@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Paicer</title>
+  <path transform="translate(-2 0)" fill="#C95829" fill-rule="evenodd"
+        stroke="#C95829" stroke-width="1.6" stroke-linejoin="round"
+        d="M5.35 100L27 38Q33 19 52 19H68C102 19 96 71 62 71H36L25.3667 100Z
+           M46 44Q49 36 57 36H66C78 36 75 54 63 54H42Z"/>
+</svg>

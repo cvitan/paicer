@@ -67,6 +67,10 @@ For tests, use temporary plans and set `PAICER_HOME` to a temporary directory.
 Mock Garmin authentication and remote operations. Use an empty `PAICER_HOME` to
 isolate configuration and Garmin tokens. Live sync replaces workouts.
 
+## Visual identity
+
+For website and iPhone interface work, follow the [visual identity guide](docs/brand/README.md) and use its shared assets.
+
 ## Plan Authoring
 
 Read `guides/plan-authoring.md` for YAML structure rules, workout types, step patterns, unit conventions, and periodization principles.
