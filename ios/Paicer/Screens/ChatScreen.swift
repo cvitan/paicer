@@ -24,7 +24,7 @@ struct ChatScreen: View {
                 // Written by the app, so opening the chat uses nothing.
                 Bubble(message: Message(id: UUID(), isCoach: true, text: "What do you want to train for?"))
                 ForEach(coach.messages) { Bubble(message: $0) }
-                if let doing = coach.activity.text(isBuilding: false) {
+                if let doing = coach.activity.text {
                     HStack(spacing: 8) {
                         ProgressView()
                         Text(doing).foregroundStyle(Color.muted)
@@ -176,14 +176,13 @@ struct MessageField: View {
 }
 
 extension Coach.Activity {
-    func text(isBuilding: Bool) -> String? {
+    /// In the chat. While a plan is built, `BuildProgress` says what happens.
+    var text: String? {
         switch self {
         case .waiting: nil
-        case .thinking: "Thinking…"
+        case .thinking, .writing, .checking: "Thinking…"
         case .reading: "Reading the training guide…"
         case .searching: "Looking up exercises…"
-        case .writing: "Writing…"
-        case .checking: isBuilding ? "Checking your plan…" : "Thinking…"
         }
     }
 }
