@@ -4,6 +4,9 @@ import SwiftUI
 enum Links {
     static let privacy = URL(string: "https://paicer.fit/privacy.html")!
     static let usage = URL(string: "https://chatgpt.com/settings/usage")!
+    /// How to install Paicer on a computer.
+    static let install = URL(string: "https://github.com/cvitan-dev/paicer#get-started")!
+    static let garmin = URL(string: "https://paicer.fit/#garmin")!
 }
 
 /// What every screen that leads to a new plan shares.
