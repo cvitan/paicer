@@ -202,6 +202,25 @@ final class AnswersTests: XCTestCase {
         XCTAssertEqual(pauses, [], "what was already shown must not be asked again")
     }
 
+    /// What OpenAI really sent on 24 December 2026. Its documentation shows the code outside `error`.
+    func testTheRealAnswerWhenThePlansLimitIsReached() async throws {
+        let events: [[String: Any]] = [
+            ["type": "response.created", "sequence_number": 0, "response": ["status": "in_progress"]],
+            ["type": "response.in_progress", "sequence_number": 1, "response": ["status": "in_progress"]],
+            ["type": "response.metadata", "sequence_number": 2, "response_id": "x", "metadata": [:]],
+            [
+                "type": "error", "sequence_number": 3,
+                "error": [
+                    "message": "The ChatGPT user has reached their Subscription Sharing usage limit.",
+                    "type": "invalid_request_error", "param": NSNull(),
+                    "code": "subscription_sharing_usage_limit_exceeded",
+                ],
+            ],
+        ]
+        FakeOpenAI.answer(responses, answer(events.map(MadeUpAnswer.event).joined()))
+        await assertThrows(ChatGPTProblem.usageLimit) { try await ask() }
+    }
+
     func testALostConnection() async throws {
         var cut = answer(MadeUpAnswer.stream([MadeUpAnswer.message("Hello there")], until: 9))
         for code in [URLError.networkConnectionLost, .timedOut, .notConnectedToInternet] {
