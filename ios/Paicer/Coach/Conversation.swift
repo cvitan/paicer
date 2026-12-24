@@ -11,6 +11,19 @@ struct Outline: Codable, Equatable {
     let title, when: String
     let days: [String]
     let progression: String
+
+    /// The days with their names apart, such as "Mon: full-body strength".
+    var rows: [(day: String?, text: String)] {
+        days.map { line in
+            let marks = [":", " – ", " — ", " - "].compactMap { line.range(of: $0) }
+            guard let mark = marks.min(by: { $0.lowerBound < $1.lowerBound }) else { return (nil, line) }
+            let day = line[..<mark.lowerBound].trimmingCharacters(in: .whitespaces)
+            let text = line[mark.upperBound...].trimmingCharacters(in: .whitespaces)
+            // Anything longer is a sentence, not a day.
+            guard !day.isEmpty, day.count <= 12, let first = text.first else { return (nil, line) }
+            return (day, first.uppercased() + text.dropFirst())
+        }
+    }
 }
 
 /// Everything needed to go on later, also after the app was closed.

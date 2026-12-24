@@ -5,6 +5,8 @@ struct ChatScreen: View {
     let coach: Coach
     @State private var text = ""
     @FocusState private var isTyping: Bool
+    /// The keyboard is closing to show the outline.
+    @State private var makesRoom = false
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.openURL) private var openURL
 
@@ -38,6 +40,18 @@ struct ChatScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: coach.messages) { place.scrollTo(Self.end) }
             .onChange(of: coach.activity) { withAnimation { place.scrollTo(Self.end) } }
+            .onChange(of: coach.outline) {
+                guard coach.outline != nil, isTyping else { return }
+                // The keyboard would cover half of the card.
+                isTyping = false
+                makesRoom = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) {
+                _ in
+                guard makesRoom else { return }
+                makesRoom = false
+                withAnimation { place.scrollTo(Self.end) }
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .onChange(of: coach.activity) {
@@ -144,6 +158,7 @@ private struct OutlineCard: View {
     let canBuild: Bool
     let build: () -> Void
     @Environment(Creating.self) private var creating
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -151,9 +166,9 @@ private struct OutlineCard: View {
                 Text(outline.title).font(.headline).accessibilityAddTraits(.isHeader)
                 Text(outline.when).foregroundStyle(Color.data)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(outline.days, id: \.self) { Text($0) }
-            }
+            Rectangle().fill(Color.divider).frame(height: 1)
+            days
+            Rectangle().fill(Color.divider).frame(height: 1)
             Text(outline.progression).foregroundStyle(Color.muted)
             Text("Want to change anything first?")
             if creating.replacesAPlan {
@@ -166,5 +181,27 @@ private struct OutlineCard: View {
                 .opacity(canBuild ? 1 : 0.4)
         }
         .card(outlined: true, in: .data)
+    }
+
+    /// A row for each day, with the days in a column of their own when there is room.
+    private var days: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 10) {
+            ForEach(Array(outline.rows.enumerated()), id: \.offset) { _, row in
+                if let day = row.day, !size.isAccessibilitySize {
+                    GridRow {
+                        // VoiceOver reads the row as one.
+                        Text(day).fontWeight(.semibold).accessibilityHidden(true)
+                        Text(row.text).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel("\(day): \(row.text)")
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let day = row.day { Text(day).fontWeight(.semibold) }
+                        Text(row.text)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 }

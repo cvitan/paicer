@@ -51,6 +51,13 @@ final class CreateTests: XCTestCase {
         tap("Send", line: line)
     }
 
+    /// The app closes it to show the outline.
+    private func waitUntilTheKeyboardIsGone(line: UInt = #line) {
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, line: line)
+    }
+
     func testCreatingAPlan() {
         start("first-5k")
         tap("Create your plan")
@@ -60,11 +67,26 @@ final class CreateTests: XCTestCase {
         see("Great goal! Which days can you train?")
         write("Tuesday, Thursday and Sunday")
         see("8 weeks · Jan 4 – Feb 28")
-        see("Sun: one round longer")
+        see("Sun: One round longer")
         tap("Build this plan")
         see("Week 1 · Jan 4 – 10")
         XCTAssertTrue(app.navigationBars["Your week"].exists)
         XCTAssertTrue(app.buttons[containing: "Today, 6 x 1 min run"].exists)
+    }
+
+    func testTheWholeOutlineCanBeSeen() {
+        start("first-5k", "-connected", "yes")
+        tap("Create your plan")
+        write("My first 5K")
+        see("Great goal! Which days can you train?")
+        write("Tuesday, Thursday and Sunday")
+        see("Build this plan")
+        waitUntilTheKeyboardIsGone()
+        // The chat has to follow when the keyboard makes room.
+        let button = app.buttons["Build this plan"], send = app.buttons["Send"]
+        let isDown = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in send.frame.minY - button.frame.maxY < 60 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [isDown], timeout: 5), .completed, "there is a gap below it")
     }
 
     func testATypedYesBuildsNothing() {
@@ -173,12 +195,14 @@ final class CreateTests: XCTestCase {
         write("Any")
         let build = app.buttons["Build this plan"]
         XCTAssertTrue(build.waitForExistence(timeout: 20))
+        waitUntilTheKeyboardIsGone()
         let field = app.textFields["Message"].exists ? app.textFields["Message"] : app.textViews["Message"]
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 20))
         XCTAssertTrue(field.isHittable)
         for _ in 1...20 where !build.isHittable {
-            let page = app.scrollViews.firstMatch
+            // The keyboard has a scroll view too.
+            let page = app.scrollViews.containing(.button, identifier: "Build this plan").firstMatch
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
                 forDuration: 0.05,
                 thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))

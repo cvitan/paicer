@@ -65,8 +65,9 @@ enum Tool: String, CaseIterable {
                 "Show the proposed plan as a card with the button Build this plan. "
                     + "title: the goal, such as 10K under 60 minutes. "
                     + "when: length and dates, such as 9 weeks · Dec 28 – Feb 28. "
-                    + "days: one short line for each training day, such as Mon: full-body strength. "
-                    + "progression: one line, such as 15 km a week, building to 24 km.",
+                    + "days: a line for each training day: its short name and at most eight words, "
+                    + "such as Mon: full-body strength. "
+                    + "progression: one short sentence, such as 15 km a week, building to 24 km.",
                 [
                     "title": text, "when": text, "progression": text,
                     "days": ["type": "array", "items": text] as [String: Any],

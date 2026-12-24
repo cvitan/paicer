@@ -60,4 +60,14 @@ final class ConversationTests: XCTestCase {
         try store.save(conversation("two"))
         XCTAssertEqual(store.unfinished()?.messages.first?.text, "two")
     }
+
+    func testAnOutlineSplitsItsDays() {
+        let outline = Outline(
+            title: "10K", when: "9 weeks",
+            days: ["Mon: strength: light legs", "Tue – Easy run", "Wednesday — intervals", "Rest on Friday"],
+            progression: "")
+        XCTAssertEqual(outline.rows.map(\.day), ["Mon", "Tue", "Wednesday", nil])
+        XCTAssertEqual(
+            outline.rows.map(\.text), ["Strength: light legs", "Easy run", "Intervals", "Rest on Friday"])
+    }
 }
