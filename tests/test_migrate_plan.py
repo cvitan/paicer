@@ -272,28 +272,28 @@ def test_unsupported_input_names_the_line(old, new, message):
 
 def run(*args):
     command = [sys.executable, str(SCRIPT), "--load-unit", "lb", *map(str, args)]
-    return subprocess.run(command, capture_output=True, text=True)
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
 
 
 def test_command_never_overwrites(tmp_path):
     source = tmp_path / "plan.yaml"
-    source.write_text(OLD)
+    source.write_text(OLD, encoding="utf-8")
     done = run(source, "--units", "imperial")
     assert done.returncode == 0, done.stderr
     output = tmp_path / "plan.v1.yaml"
-    assert validate_plan(yaml.safe_load(output.read_text())) == []
-    assert source.read_text() == OLD
+    assert validate_plan(yaml.safe_load(output.read_text(encoding="utf-8"))) == []
+    assert source.read_text(encoding="utf-8") == OLD
     assert str(output) in done.stdout
-    output.write_text("mine")
+    output.write_text("mine", encoding="utf-8")
     assert run(source, "--units", "imperial").returncode == 1
-    assert output.read_text() == "mine"
+    assert output.read_text(encoding="utf-8") == "mine"
     assert run(source, "--units", "imperial", "-o", source).returncode == 1
-    assert source.read_text() == OLD
+    assert source.read_text(encoding="utf-8") == OLD
 
 
 def test_command_writes_nothing_when_the_result_is_invalid(tmp_path):
     source = tmp_path / "plan.yaml"
-    source.write_text(OLD.replace("week: 1", "week: 2"))
+    source.write_text(OLD.replace("week: 1", "week: 2"), encoding="utf-8")
     done = run(source, "--units", "metric")
     assert done.returncode == 1 and "Expected week 1" in done.stderr
     assert list(tmp_path.iterdir()) == [source]

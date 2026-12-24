@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>8-Week Strength Block</title>
+  <style>
+    @page { size: letter; margin: 0.5in; }
+    :root { --page-height: 10in; }
+
+    :root { --bg: #f3f6fb; --panel: #fff; --line: #dfe6f0; --ink: #0f1b2e; --muted: #52627a; --link: #2b62b0; --coral: #ff6b57; --coral-ink: #c23a26; color-scheme: light; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0 auto; max-width: 960px; padding: 40px 28px 64px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif; -webkit-font-smoothing: antialiased; }
+    .plan-title { font-size: 2.3rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; }
+    .subtitle { color: var(--muted); margin: 8px 0 28px; }
+    .overview-section { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
+    h1, h2 { font-size: 1.3rem; letter-spacing: -.02em; line-height: 1.2; margin: 28px 0 8px; }
+    .overview-section>:first-child { margin-top: 0; }
+    .overview-section>:last-child { margin-bottom: 0; }
+    .overview-section p { margin: 0 0 8px; }
+    .overview-section ul { margin: 0 0 12px; padding-left: 20px; }
+    .overview-section li::marker { color: var(--coral); }
+    .overview-section table { border-collapse: collapse; }
+    .overview-section th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 20px 6px 0; }
+    .overview-section td { border-top: 1px solid var(--line); padding: 7px 20px 7px 0; }
+    .week-page { margin-top: 44px; }
+    .phase-note { margin-top: 14px; padding: 0 20px; color: var(--muted); font-size: .85rem; }
+    .phase-title { font-weight: 600; }
+    .phase-description p, .week-description p { margin: 0; }
+    .phase-description ul, .phase-description ol, .week-description ul, .week-description ol { margin: 0; padding-left: 20px; }
+    .week-header { padding: 0 20px 14px; }
+    .week-title { font-size: 1.6rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; margin-bottom: 4px; }
+    .workout-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border-radius: 18px; overflow: hidden; }
+    .workout-table th { background: var(--ink); color: #fff; text-align: left; font-weight: 600; font-size: .9rem; padding: 10px 16px; }
+    .workout-table td { vertical-align: top; padding: 14px 16px; border-top: 1px solid var(--line); }
+    .workout-table tr:nth-child(2) td { border-top: 0; }
+    .workout-table tr.same-day td { border-top: 0; padding-top: 0; }
+    .workout-table th:first-child { width: 46px; text-align: center; }
+    .workout-table th:nth-child(2) { width: 220px; }
+    .workout-table td:first-child::before { content: ""; display: block; width: 16px; height: 16px; border: 1.5px solid #9fb0c9; border-radius: 5px; margin: 3px auto 0; }
+    .workout-name { color: var(--muted); font-size: .9rem; }
+    .workout-day { font-weight: 700; letter-spacing: -.01em; }
+    .workout-steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: .93rem; }
+    .workout-steps ul { padding-left: 16px; }
+    .exercise-list { margin-top: 6px; color: var(--muted); font-size: .93rem; }
+    .exercise-label { font-weight: 600; color: var(--ink); }
+    .race-strategy { margin-top: 10px; background: #fff0ed; border: 1px solid #f3cfc8; border-radius: 12px; padding: 12px 16px; }
+    .race-strategy-header { font-weight: 700; color: var(--coral-ink); }
+    .race-strategy-notes p { margin: 0; }
+    .race-strategy-notes ul, .race-strategy-notes ol { margin: 0; padding-left: 20px; }
+    .race-strategy-target, .race-strategy-notes { color: var(--muted); font-size: .93rem; margin-top: 4px; }
+    html { scroll-behavior: smooth; }
+    .week-page { scroll-margin-top: 16px; }
+    .jump { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; align-items: baseline; margin: 0 0 24px; }
+    .jump-phase { font-weight: 600; }
+    .jump-weeks { color: var(--muted); }
+    .jump-weeks a { display: inline-block; min-width: 32px; padding: 4px 2px; text-align: center; font-variant-numeric: tabular-nums; }
+    .jump a, .to-top { color: var(--link); text-decoration: none; }
+    .jump a:hover, .to-top:hover { text-decoration: underline; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; border-radius: 6px; }
+    .week-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .to-top { font-size: .9rem; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+    @media (prefers-reduced-motion:reduce) {
+      html { scroll-behavior: auto; }
+    }
+    @media screen and (max-width:640px) {
+      .jump { grid-template-columns: 1fr; gap: 0; }
+      .jump-weeks { margin-bottom: 10px; }
+      .jump-weeks a { min-width: 27px; }
+      body { padding: 24px 14px 40px; font-size: 16px; }
+      .plan-title { font-size: 1.9rem; }
+      .overview-section { padding: 18px; }
+      .phase-note { padding: 0 4px; }
+      .week-header { padding: 0 4px 12px; }
+      .workout-table, .workout-table tbody, .workout-table tr { display: block; }
+      .workout-table tr:first-child { display: none; }
+      .workout-table tr { padding: 14px 16px; border-top: 1px solid var(--line); }
+      .workout-table tr:nth-child(2) { border-top: 0; }
+      .workout-table tr.same-day { border-top: 0; padding-top: 0; }
+      .workout-table td { display: block; padding: 0; border: 0; }
+      .workout-table td:first-child { display: none; }
+      .workout-table td+td+td { margin-top: 4px; }
+    }
+    @media print {
+      html { font-size: 12px; }
+      .jump, .to-top { display: none; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; max-width: none; padding: 0; font-size: 12px; line-height: 1.38; }
+      .overview-page { break-after: page; }
+      .overview-section { padding: 0; }
+      .week-page { margin: 0; break-after: page; break-inside: avoid; display: flex; flex-direction: column; min-height: calc(var(--page-height) - .2in); }
+      .week-page:last-child { break-after: auto; }
+      .plan-title { font-size: 26px; }
+      .subtitle { margin: 5px 0 18px; }
+      .phase-note { margin-top: auto; padding: 8px 14px 0; font-size: 10.5px; color: #6b7685; }
+      .week-header { padding: 0 14px 8px; }
+      .week-title { font-size: 19px; }
+      .workout-table { border: 1px solid #cdd7e5; border-radius: 10px; }
+      .workout-table th { padding: 5px 12px; }
+      .workout-table td { padding: 5.5px 12px; }
+      .workout-table th:first-child { width: 36px; }
+      .workout-table th:nth-child(2) { width: 175px; }
+      .workout-table td:first-child::before { width: 12px; height: 12px; border-radius: 3.5px; border-color: var(--ink); margin-top: 2px; }
+      .workout-table tr { break-inside: avoid; }
+      .workout-steps, .exercise-list, .race-strategy { margin-top: 3px; }
+      .workout-steps li { line-height: 1.28; }
+      .race-strategy { padding: 6px 12px; border-radius: 8px; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class='overview-page'>
+    <div class='plan-title'>8-Week Strength Block</div>
+    <div class='subtitle'>Plan Start: 2026-09-07 • Training Days: Mon, Tue, Wed, Thu, Fri, Sat</div>
+    <nav class='jump' aria-label='Weeks'><span class='jump-phase'>Phase 1: Accumulation</span><span class='jump-weeks'>Weeks <a href='#week-1' aria-label='Week 1'>1</a> <a href='#week-2' aria-label='Week 2'>2</a> <a href='#week-3' aria-label='Week 3'>3</a> <a href='#week-4' aria-label='Week 4'>4</a></span><span class='jump-phase'>Phase 2: Intensification</span><span class='jump-weeks'>Weeks <a href='#week-5' aria-label='Week 5'>5</a> <a href='#week-6' aria-label='Week 6'>6</a> <a href='#week-7' aria-label='Week 7'>7</a> <a href='#week-8' aria-label='Week 8'>8</a></span></nav>
+    <div class='overview-section'>
+      <p>Upper/lower split, four lifting days plus two easy runs. Lifting is the
+priority — running is held at fixed easy volume so it never competes
+with recovery.</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Session</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mon</td>
+<td>Lower A — squat focus</td>
+</tr>
+<tr>
+<td>Tue</td>
+<td>Upper A — push focus</td>
+</tr>
+<tr>
+<td>Wed</td>
+<td>Easy run 3 mi</td>
+</tr>
+<tr>
+<td>Thu</td>
+<td>Lower B — hinge focus</td>
+</tr>
+<tr>
+<td>Fri</td>
+<td>Upper B — pull focus</td>
+</tr>
+<tr>
+<td>Sat</td>
+<td>Easy run 4 mi</td>
+</tr>
+</tbody>
+</table>
+<p>Progression is one variable at a time. Weeks 1-3 add reps at a fixed
+load, week 4 deloads, weeks 5-7 repeat the climb at a heavier load, and
+week 8 tests. Load is prescribed as RPE rather than absolute weight so
+the plan stays correct as you get stronger.</p>
+    </div>
+  </div>
+  <div class='week-page' id='week-1'>
+    <div class='week-header'>
+      <div class='week-title'>Week 1: Sep 7 – 13<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Baseline week. Pick loads you could stop 2-3 reps short of failure on
+every set — you are setting a starting point, not testing.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Sep 7)</div><div class='workout-day'>Strength: Lower A 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. 3 sets of 8 on the main lift @ RPE 7.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Sep 8)</div><div class='workout-day'>Strength: Upper A 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. 3 sets of 8 on the main lift @ RPE 7.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Sep 9)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Sep 10)</div><div class='workout-day'>Strength: Lower B 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. 3 sets of 8 on the main lift @ RPE 7.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Sep 11)</div><div class='workout-day'>Strength: Upper B 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. 3 sets of 8 on the main lift @ RPE 7.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Sep 12)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Accumulation (Sep 7 – Oct 4)</div>
+      <div class='phase-description'><p>Build volume at a fixed load. Reps climb 8 -&gt; 9 -&gt; 10 across three
+weeks, then week 4 deloads. Load does not change inside this phase —
+the progression is reps, and only reps.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-2'>
+    <div class='week-header'>
+      <div class='week-title'>Week 2: Sep 14 – 20<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Same loads as week 1, one more rep per set. Nothing else changes.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Sep 14)</div><div class='workout-day'>Strength: Lower A 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. 3 sets of 9 on the main lift @ RPE 7-8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Sep 15)</div><div class='workout-day'>Strength: Upper A 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. 3 sets of 9 on the main lift @ RPE 7-8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Sep 16)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Sep 17)</div><div class='workout-day'>Strength: Lower B 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. 3 sets of 9 on the main lift @ RPE 7-8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Sep 18)</div><div class='workout-day'>Strength: Upper B 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. 3 sets of 9 on the main lift @ RPE 7-8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Sep 19)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Accumulation (Sep 7 – Oct 4)</div>
+      <div class='phase-description'><p>Build volume at a fixed load. Reps climb 8 -&gt; 9 -&gt; 10 across three
+weeks, then week 4 deloads. Load does not change inside this phase —
+the progression is reps, and only reps.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-3'>
+    <div class='week-header'>
+      <div class='week-title'>Week 3: Sep 21 – 27<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Same loads again, one more rep. Top of the rep range — this should
+feel hard by the last set.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Sep 21)</div><div class='workout-day'>Strength: Lower A 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. 3 sets of 10 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Sep 22)</div><div class='workout-day'>Strength: Upper A 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. 3 sets of 10 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Sep 23)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Sep 24)</div><div class='workout-day'>Strength: Lower B 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. 3 sets of 10 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Sep 25)</div><div class='workout-day'>Strength: Upper B 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. 3 sets of 10 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Sep 26)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Accumulation (Sep 7 – Oct 4)</div>
+      <div class='phase-description'><p>Build volume at a fixed load. Reps climb 8 -&gt; 9 -&gt; 10 across three
+weeks, then week 4 deloads. Load does not change inside this phase —
+the progression is reps, and only reps.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-4'>
+    <div class='week-header'>
+      <div class='week-title'>Week 4: Sep 28 – Oct 4<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Deload. Two sets instead of three, back to 8 reps, loads cut to
+something genuinely easy. Do not add work because you feel fresh.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Sep 28)</div><div class='workout-day'>Strength: Lower A Deload</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. Deload — 2 sets of 8 at roughly 60% of week 3's loads. Leave the gym feeling better than you arrived.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Sep 29)</div><div class='workout-day'>Strength: Upper A Deload</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. Deload — 2 sets of 8 at roughly 60% of week 3's loads. Leave the gym feeling better than you arrived.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Sep 30)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Oct 1)</div><div class='workout-day'>Strength: Lower B Deload</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. Deload — 2 sets of 8 at roughly 60% of week 3's loads. Leave the gym feeling better than you arrived.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Oct 2)</div><div class='workout-day'>Strength: Upper B Deload</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. Deload — 2 sets of 8 at roughly 60% of week 3's loads. Leave the gym feeling better than you arrived.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Oct 3)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Accumulation (Sep 7 – Oct 4)</div>
+      <div class='phase-description'><p>Build volume at a fixed load. Reps climb 8 -&gt; 9 -&gt; 10 across three
+weeks, then week 4 deloads. Load does not change inside this phase —
+the progression is reps, and only reps.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-5'>
+    <div class='week-header'>
+      <div class='week-title'>Week 5: Oct 5 – 11<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Load goes up, reps reset to 8. If week 3's top set felt like RPE 8,
+add roughly 5% to the main lifts and 2-5 lb to accessories.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Oct 5)</div><div class='workout-day'>Strength: Lower A 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. 3 sets of 8 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Oct 6)</div><div class='workout-day'>Strength: Upper A 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. 3 sets of 8 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Oct 7)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Oct 8)</div><div class='workout-day'>Strength: Lower B 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. 3 sets of 8 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Oct 9)</div><div class='workout-day'>Strength: Upper B 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. 3 sets of 8 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Oct 10)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 2: Intensification (Oct 5 – Nov 1)</div>
+      <div class='phase-description'><p>Load goes up, reps reset to 8 and climb again. Week 8 tests at 5
+reps to establish the loads for the next block.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-6'>
+    <div class='week-header'>
+      <div class='week-title'>Week 6: Oct 12 – 18<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Hold the new loads, add a rep.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Oct 12)</div><div class='workout-day'>Strength: Lower A 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. 3 sets of 9 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Oct 13)</div><div class='workout-day'>Strength: Upper A 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. 3 sets of 9 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Oct 14)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Oct 15)</div><div class='workout-day'>Strength: Lower B 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. 3 sets of 9 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Oct 16)</div><div class='workout-day'>Strength: Upper B 3x9</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. 3 sets of 9 on the main lift @ RPE 8.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Oct 17)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 2: Intensification (Oct 5 – Nov 1)</div>
+      <div class='phase-description'><p>Load goes up, reps reset to 8 and climb again. Week 8 tests at 5
+reps to establish the loads for the next block.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-7'>
+    <div class='week-header'>
+      <div class='week-title'>Week 7: Oct 19 – 25<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Peak week. Top of the rep range at the heavier loads. This is the
+hardest week of the block.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Oct 19)</div><div class='workout-day'>Strength: Lower A 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. 3 sets of 10 on the main lift @ RPE 8-9.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift, Walking Dumbbell Lunge, Standing Barbell Calf Raise, Plank</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Oct 20)</div><div class='workout-day'>Strength: Upper A 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. 3 sets of 10 on the main lift @ RPE 8-9.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Dumbbell Row, Dumbbell Lateral Raise, Triceps Pressdown</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Oct 21)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Oct 22)</div><div class='workout-day'>Strength: Lower B 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. 3 sets of 10 on the main lift @ RPE 8-9.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat, Leg Curl, Barbell Hip Thrust On Floor, Hanging Knee Raise</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Oct 23)</div><div class='workout-day'>Strength: Upper B 3x10</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. 3 sets of 10 on the main lift @ RPE 8-9.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row, Incline Dumbbell Bench Press, Dumbbell Flye, Barbell Biceps Curl</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Oct 24)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 2: Intensification (Oct 5 – Nov 1)</div>
+      <div class='phase-description'><p>Load goes up, reps reset to 8 and climb again. Week 8 tests at 5
+reps to establish the loads for the next block.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-8'>
+    <div class='week-header'>
+      <div class='week-title'>Week 8: Oct 26 – Nov 1<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Test week. Main and second lifts only at 5 reps, RPE 9 — accessories
+and supersets are dropped. Record what you hit; it seeds the next block.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Oct 26)</div><div class='workout-day'>Strength: Lower A Test</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hip and ankle mobility. Test day — Barbell Back Squat and the second lift only, 5 reps @ RPE 9. Record your loads.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Straight Leg Deadlift</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Oct 27)</div><div class='workout-day'>Strength: Upper A Test</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + shoulder mobility. Test day — Barbell Bench Press and the second lift only, 5 reps @ RPE 9. Record your loads.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Oct 28)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Oct 29)</div><div class='workout-day'>Strength: Lower B Test</div></td>
+        <td class='workout-desc'>Warm up first: 8 min bike + hamstring and glute activation. Test day — Barbell Deadlift and the second lift only, 5 reps @ RPE 9. Record your loads.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Deadlift, Barbell Front Squat</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Oct 30)</div><div class='workout-day'>Strength: Upper B Test</div></td>
+        <td class='workout-desc'>Warm up first: 8 min rower + band pull-aparts. Test day — Pull Up and the second lift only, 5 reps @ RPE 9. Record your loads.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Pull Up, Barbell Row</div></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Oct 31)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4. Zone 2 only — this is recovery, not training.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 2: Intensification (Oct 5 – Nov 1)</div>
+      <div class='phase-description'><p>Load goes up, reps reset to 8 and climb again. Week 8 tests at 5
+reps to establish the loads for the next block.</p></div>
+    </div>
+  </div>
+</body>
+</html>

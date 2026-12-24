@@ -25,7 +25,7 @@ def write_config(data: dict) -> None:
     path = _config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [f'{k} = "{_escape(str(v))}"' for k, v in data.items()]
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def get_plan_path() -> str | None:

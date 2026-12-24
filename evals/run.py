@@ -112,11 +112,11 @@ def stand_in(argv):
         print("Error: Garmin is not available here.", file=sys.stderr)
         code = 1
     elif made_up_review:
-        code = review_sample(argv, json.loads(Path(sample).read_text()))
+        code = review_sample(argv, json.loads(Path(sample).read_text(encoding="utf-8")))
     else:
         code = subprocess.run([os.environ["EVAL_PAICER"], *argv]).returncode
     entry = {"argv": argv, "code": code, "made_up": bool(made_up_review), "before": before, "after": plan_files(root, named)}
-    with log.open("a") as f:
+    with log.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
     return code
 
@@ -158,7 +158,7 @@ class Trace:
 
     def after_tool(self, tool):
         """Catch up on what happened while one tool call ran."""
-        lines = self.log.read_text().splitlines() if self.log.exists() else []
+        lines = self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
         for line in lines[self.seen :]:
             entry = json.loads(line)
             self.files_now(entry["before"])
@@ -193,7 +193,7 @@ def turn(prompt, session, model, work, env, trace, transcript):
         command[3:3] = ["--resume", session]
     tools, result = {}, {}
     process = subprocess.Popen(
-        command, cwd=work, env=env, text=True,
+        command, cwd=work, env=env, text=True, encoding="utf-8",
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )  # fmt: skip
     for line in process.stdout:
@@ -242,7 +242,8 @@ def run_in(root, name, model, out):
     shutil.copytree(ROOT / "plugins/paicer", root / "plugin")
     shim = commands / "paicer"
     shim.write_text(
-        f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" --stand-in "$@"\n'
+        f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" --stand-in "$@"\n',
+        encoding="utf-8",
     )
     shim.chmod(0o755)
     env = {
@@ -266,7 +267,7 @@ def run_in(root, name, model, out):
     cost, session, talk, problem = 0, None, [], None
     folder = out / name
     folder.mkdir(parents=True)
-    with (folder / "transcript.jsonl").open("w") as transcript:
+    with (folder / "transcript.jsonl").open("w", encoding="utf-8") as transcript:
         for index, prompt in enumerate(prompts):
             if index and prompt == GO_AHEAD and "save" in trace.actions:
                 break
@@ -285,7 +286,7 @@ def run_in(root, name, model, out):
             trace.actions.append("discuss")
     errors = [f"Run failed: {problem}"] if problem else []
     errors += grade(name, work, trace.actions)
-    (folder / "conversation.md").write_text("\n\n".join(talk) + "\n")
+    (folder / "conversation.md").write_text("\n\n".join(talk) + "\n", encoding="utf-8")
     if log.exists():
         shutil.copy(log, folder / "calls.jsonl")
     shutil.copytree(work, folder / "work")
@@ -297,7 +298,7 @@ def run_in(root, name, model, out):
         "manual_review": task["rubric"],
         "cost_usd": round(cost, 3),
     }
-    (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
 

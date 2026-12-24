@@ -30,7 +30,7 @@ def isolate(tmp_path, monkeypatch):
 )
 def test_all_paths_validate_before_auth(tmp_path, args, text):
     file = tmp_path / "p.yaml"
-    file.write_text(text)
+    file.write_text(text, encoding="utf-8")
     with patch("paicer.integrations.garmin.GarminIntegration.authenticate") as auth:
         result = CliRunner().invoke(cli, args + ["--plan", str(file)])
     assert result.exit_code == 1 and "$" in result.stderr
@@ -42,14 +42,14 @@ def test_selection_cannot_hide_duplicate(tmp_path):
     rows = data["phases"][0]["weeks"][0]["workouts"]
     rows.append(dict(rows[0], day=2, id="again"))
     file = tmp_path / "p.yaml"
-    file.write_text(yaml.safe_dump(data))
+    file.write_text(yaml.safe_dump(data), encoding="utf-8")
     result = CliRunner().invoke(cli, ["sync", "w1d2", "--dry-run", "--plan", str(file)])
     assert result.exit_code == 1 and "Duplicate Garmin" in result.stderr
 
 
 def test_serialization_before_authentication(tmp_path):
     file = tmp_path / "p.yaml"
-    file.write_text(yaml.safe_dump(plan(RUN)))
+    file.write_text(yaml.safe_dump(plan(RUN)), encoding="utf-8")
     with patch("paicer.sync._get_integration") as factory:
         factory.return_value.build_workout.return_value = {"bad": float("nan")}
         result = CliRunner().invoke(cli, ["sync", "w1", "--plan", str(file)])
@@ -60,7 +60,7 @@ def test_serialization_before_authentication(tmp_path):
 def test_render_aliases(tmp_path):
     file = tmp_path / "p.yaml"
     raw = yaml.safe_dump(plan(RUN))
-    file.write_text(raw)
+    file.write_text(raw, encoding="utf-8")
     symlink, hardlink = tmp_path / "sym", tmp_path / "hard"
     symlink.symlink_to(file)
     hardlink.hardlink_to(file)
@@ -69,7 +69,7 @@ def test_render_aliases(tmp_path):
             cli, ["render", "--plan", str(file), "-o", str(path)]
         )
         assert result.exit_code == 1 and "overwrite" in result.stderr
-        assert file.read_text() == raw
+        assert file.read_text(encoding="utf-8") == raw
 
 
 def test_review_no_prompt(tmp_path):
@@ -103,11 +103,11 @@ def test_optional_nested_swim(tmp_path):
     )
     data = plan(RUN, swim)
     file = tmp_path / "p.yaml"
-    file.write_text(yaml.safe_dump(data))
+    file.write_text(yaml.safe_dump(data), encoding="utf-8")
     for options in ([], ["--html"]):
         result = CliRunner().invoke(cli, ["render", "--plan", str(file), *options])
         assert result.exit_code == 0, result.output
-        text = file.with_suffix(".html" if options else ".md").read_text()
+        text = file.with_suffix(".html" if options else ".md").read_text(encoding="utf-8")
         assert "Optional" in text and "Kick drill" in text and text.count("2x:") == 2
     with patch("paicer.sync._get_integration") as factory:
         factory.return_value.build_workout.return_value = {}

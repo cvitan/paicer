@@ -119,7 +119,7 @@ def write(path, rows):
 
 def main() -> None:
     mapping = assign_ids(garmin_names())
-    check_stable(json.loads((DATA / "garmin-exercises.json").read_text()), mapping)
+    check_stable(json.loads((DATA / "garmin-exercises.json").read_text(encoding="utf-8")), mapping)
     write(
         DATA / "exercises.json",
         {

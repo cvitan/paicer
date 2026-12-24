@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Reference Plan - Imperial (Sprint Tri)</title>
+  <style>
+    @page { size: letter; margin: 0.5in; }
+    :root { --page-height: 10in; }
+
+    :root { --bg: #f3f6fb; --panel: #fff; --line: #dfe6f0; --ink: #0f1b2e; --muted: #52627a; --link: #2b62b0; --coral: #ff6b57; --coral-ink: #c23a26; color-scheme: light; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0 auto; max-width: 960px; padding: 40px 28px 64px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif; -webkit-font-smoothing: antialiased; }
+    .plan-title { font-size: 2.3rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; }
+    .subtitle { color: var(--muted); margin: 8px 0 28px; }
+    .overview-section { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
+    h1, h2 { font-size: 1.3rem; letter-spacing: -.02em; line-height: 1.2; margin: 28px 0 8px; }
+    .overview-section>:first-child { margin-top: 0; }
+    .overview-section>:last-child { margin-bottom: 0; }
+    .overview-section p { margin: 0 0 8px; }
+    .overview-section ul { margin: 0 0 12px; padding-left: 20px; }
+    .overview-section li::marker { color: var(--coral); }
+    .overview-section table { border-collapse: collapse; }
+    .overview-section th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 20px 6px 0; }
+    .overview-section td { border-top: 1px solid var(--line); padding: 7px 20px 7px 0; }
+    .week-page { margin-top: 44px; }
+    .phase-note { margin-top: 14px; padding: 0 20px; color: var(--muted); font-size: .85rem; }
+    .phase-title { font-weight: 600; }
+    .phase-description p, .week-description p { margin: 0; }
+    .phase-description ul, .phase-description ol, .week-description ul, .week-description ol { margin: 0; padding-left: 20px; }
+    .week-header { padding: 0 20px 14px; }
+    .week-title { font-size: 1.6rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; margin-bottom: 4px; }
+    .workout-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border-radius: 18px; overflow: hidden; }
+    .workout-table th { background: var(--ink); color: #fff; text-align: left; font-weight: 600; font-size: .9rem; padding: 10px 16px; }
+    .workout-table td { vertical-align: top; padding: 14px 16px; border-top: 1px solid var(--line); }
+    .workout-table tr:nth-child(2) td { border-top: 0; }
+    .workout-table tr.same-day td { border-top: 0; padding-top: 0; }
+    .workout-table th:first-child { width: 46px; text-align: center; }
+    .workout-table th:nth-child(2) { width: 220px; }
+    .workout-table td:first-child::before { content: ""; display: block; width: 16px; height: 16px; border: 1.5px solid #9fb0c9; border-radius: 5px; margin: 3px auto 0; }
+    .workout-name { color: var(--muted); font-size: .9rem; }
+    .workout-day { font-weight: 700; letter-spacing: -.01em; }
+    .workout-steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: .93rem; }
+    .workout-steps ul { padding-left: 16px; }
+    .exercise-list { margin-top: 6px; color: var(--muted); font-size: .93rem; }
+    .exercise-label { font-weight: 600; color: var(--ink); }
+    .race-strategy { margin-top: 10px; background: #fff0ed; border: 1px solid #f3cfc8; border-radius: 12px; padding: 12px 16px; }
+    .race-strategy-header { font-weight: 700; color: var(--coral-ink); }
+    .race-strategy-notes p { margin: 0; }
+    .race-strategy-notes ul, .race-strategy-notes ol { margin: 0; padding-left: 20px; }
+    .race-strategy-target, .race-strategy-notes { color: var(--muted); font-size: .93rem; margin-top: 4px; }
+    html { scroll-behavior: smooth; }
+    .week-page { scroll-margin-top: 16px; }
+    .jump { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; align-items: baseline; margin: 0 0 24px; }
+    .jump-phase { font-weight: 600; }
+    .jump-weeks { color: var(--muted); }
+    .jump-weeks a { display: inline-block; min-width: 32px; padding: 4px 2px; text-align: center; font-variant-numeric: tabular-nums; }
+    .jump a, .to-top { color: var(--link); text-decoration: none; }
+    .jump a:hover, .to-top:hover { text-decoration: underline; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; border-radius: 6px; }
+    .week-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .to-top { font-size: .9rem; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+    @media (prefers-reduced-motion:reduce) {
+      html { scroll-behavior: auto; }
+    }
+    @media screen and (max-width:640px) {
+      .jump { grid-template-columns: 1fr; gap: 0; }
+      .jump-weeks { margin-bottom: 10px; }
+      .jump-weeks a { min-width: 27px; }
+      body { padding: 24px 14px 40px; font-size: 16px; }
+      .plan-title { font-size: 1.9rem; }
+      .overview-section { padding: 18px; }
+      .phase-note { padding: 0 4px; }
+      .week-header { padding: 0 4px 12px; }
+      .workout-table, .workout-table tbody, .workout-table tr { display: block; }
+      .workout-table tr:first-child { display: none; }
+      .workout-table tr { padding: 14px 16px; border-top: 1px solid var(--line); }
+      .workout-table tr:nth-child(2) { border-top: 0; }
+      .workout-table tr.same-day { border-top: 0; padding-top: 0; }
+      .workout-table td { display: block; padding: 0; border: 0; }
+      .workout-table td:first-child { display: none; }
+      .workout-table td+td+td { margin-top: 4px; }
+    }
+    @media print {
+      html { font-size: 12px; }
+      .jump, .to-top { display: none; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; max-width: none; padding: 0; font-size: 12px; line-height: 1.38; }
+      .overview-page { break-after: page; }
+      .overview-section { padding: 0; }
+      .week-page { margin: 0; break-after: page; break-inside: avoid; display: flex; flex-direction: column; min-height: calc(var(--page-height) - .2in); }
+      .week-page:last-child { break-after: auto; }
+      .plan-title { font-size: 26px; }
+      .subtitle { margin: 5px 0 18px; }
+      .phase-note { margin-top: auto; padding: 8px 14px 0; font-size: 10.5px; color: #6b7685; }
+      .week-header { padding: 0 14px 8px; }
+      .week-title { font-size: 19px; }
+      .workout-table { border: 1px solid #cdd7e5; border-radius: 10px; }
+      .workout-table th { padding: 5px 12px; }
+      .workout-table td { padding: 5.5px 12px; }
+      .workout-table th:first-child { width: 36px; }
+      .workout-table th:nth-child(2) { width: 175px; }
+      .workout-table td:first-child::before { width: 12px; height: 12px; border-radius: 3.5px; border-color: var(--ink); margin-top: 2px; }
+      .workout-table tr { break-inside: avoid; }
+      .workout-steps, .exercise-list, .race-strategy { margin-top: 3px; }
+      .workout-steps li { line-height: 1.28; }
+      .race-strategy { padding: 6px 12px; border-radius: 8px; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class='overview-page'>
+    <div class='plan-title'>Reference Plan - Imperial (Sprint Tri)</div>
+    <div class='subtitle'>Plan Start: 2026-06-01 • Training Days: Mon, Tue, Wed, Thu, Fri, Sat</div>
+    <nav class='jump' aria-label='Weeks'><span class='jump-phase'>Phase 1: Base</span><span class='jump-weeks'>Weeks <a href='#week-1' aria-label='Week 1'>1</a> <a href='#week-2' aria-label='Week 2'>2</a></span></nav>
+    <div class='overview-section'>
+      <p>Minimal reference plan demonstrating all paicer patterns (imperial units).</p>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Easy run (HR zone)</td>
+<td>W1D1</td>
+</tr>
+<tr>
+<td>Tempo run (pace target)</td>
+<td>W1D2</td>
+</tr>
+<tr>
+<td>Track session (anchor)</td>
+<td>W2D2</td>
+</tr>
+<tr>
+<td>Steady bike (HR zone)</td>
+<td>W1D3</td>
+</tr>
+<tr>
+<td>Swim session (anchor)</td>
+<td>W2D1</td>
+</tr>
+<tr>
+<td>Multisport brick</td>
+<td>W2D5</td>
+</tr>
+<tr>
+<td>Strength (superset, timed)</td>
+<td>W1D6, W2D6</td>
+</tr>
+<tr>
+<td>Optional, not synced</td>
+<td>W1D4</td>
+</tr>
+<tr>
+<td>Weekly review</td>
+<td>reviews section</td>
+</tr>
+</tbody>
+</table>
+    </div>
+  </div>
+  <div class='week-page' id='week-1'>
+    <div class='week-header'>
+      <div class='week-title'>Week 1: Jun 1 – 7<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Introductory week. Easy volume, learn the patterns.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Jun 1)</div><div class='workout-day'>Run: Easy 3 mi</div></td>
+        <td class='workout-desc'>3 mi easy at RPE 4-5. Conversational pace.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Jun 2)</div><div class='workout-day'>Run: Tempo 3x5 min</div></td>
+        <td class='workout-desc'>4.5 mi with 3x5 min @ tempo pace (RPE 6-7). 2 min easy between.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Jun 3)</div><div class='workout-day'>Bike: Steady 10 mi</div></td>
+        <td class='workout-desc'>10 mi steady at RPE 5. HR zone 2.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Jun 4)</div><div class='workout-day'>Run: Recovery Jog (Optional)</div></td>
+        <td class='workout-desc'>20-30 min very easy jog at RPE 3-4. Skip if tired.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Jun 5)</div><div class='workout-day'>Run: Easy 3 mi + Strides</div></td>
+        <td class='workout-desc'>3 mi easy + 4x20sec strides with walk recovery.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Jun 6)</div><div class='workout-day'>Strength: Full Body 3x8</div></td>
+        <td class='workout-desc'>Warm up first: 5 min mobility + light cardio. Compound lifts, 3 sets of 8. Leave 2 reps in reserve.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Back Squat, Barbell Row</div></td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Base (Jun 1 – Jun 14)</div>
+      <div class='phase-description'><p>Build aerobic base. 3 runs + 1 bike + 1 optional session per week.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-2'>
+    <div class='week-header'>
+      <div class='week-title'>Week 2: Jun 8 – 14<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Add swim and brick. Small volume increase.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Mon (Jun 8)</div><div class='workout-day'>Swim Drills</div></td>
+        <td class='workout-desc'>1000 yds. Drills and intervals at RPE 5-6.<ol class='workout-steps'><li>200 yds easy freestyle</li><li>4x50 yds catch-up drill</li><li>4x:<ul><li>100 yds freestyle @ RPE 6</li></ul></li><li>200 yds easy</li></ol></td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Jun 9)</div><div class='workout-day'>Track 4x400m</div></td>
+        <td class='workout-desc'>Track session. 1 mi WU, 4x400m @ RPE 8-9, 1 mi CD.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Wed (Jun 10)</div><div class='workout-day'>Bike Intervals</div></td>
+        <td class='workout-desc'>12 mi with 4x3 min @ power zone 4. 2 min recovery between.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Jun 11)</div><div class='workout-day'>Run: Easy 4 mi</div></td>
+        <td class='workout-desc'>4 mi easy at RPE 4-5.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Fri (Jun 12)</div><div class='workout-day'>Brick 6 mi Bike + 2 mi Run</div></td>
+        <td class='workout-desc'>6 mi bike @ RPE 5-6 → 2 mi run @ RPE 6. Focus on smooth transition.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sat (Jun 13)</div><div class='workout-day'>Strength: Upper + Core</div></td>
+        <td class='workout-desc'>Warm up first: 5 min mobility + light cardio. Push/pull pairing, 3 sets at RPE 7, then one 45-second plank.<div class='exercise-list'><span class='exercise-label'>Exercises:</span> Barbell Bench Press, Barbell Shoulder Press, Plank</div></td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Base (Jun 1 – Jun 14)</div>
+      <div class='phase-description'><p>Build aerobic base. 3 runs + 1 bike + 1 optional session per week.</p></div>
+    </div>
+  </div>
+</body>
+</html>

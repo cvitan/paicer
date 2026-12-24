@@ -5,6 +5,7 @@ on: pull_request
 jobs:
   # Merges small updates once the required test check passes. Major versions
   # wait for a person, and so do Garmin libraries: the tests never contact Garmin.
+  # So does the YAML parser, because core/src/yaml.rs corrects one exact version.
   auto-merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -17,6 +18,7 @@ jobs:
       - if: >-
           contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
           && !contains(steps.metadata.outputs.dependency-names, 'garmin')
+          && !contains(steps.metadata.outputs.dependency-names, 'saphyr')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}

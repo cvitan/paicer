@@ -47,8 +47,8 @@ def configured(tmp_path):
     )
     data["phases"][0]["training_days"] = [3]
     data["reviews"] = [{"week": 1, "date": "2026-01-12", "notes": "private"}]
-    path.write_text(yaml.safe_dump(data))
-    (tmp_path / "config").write_text(f'plan = "{path}"')
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    (tmp_path / "config").write_text(f"plan = '{path}'", encoding="utf-8")
     return path
 
 
@@ -98,7 +98,7 @@ def test_explicit_plan_overrides_config_and_uses_validation_errors(
     configured, tmp_path
 ):
     path = tmp_path / "invalid.yaml"
-    path.write_text("plan: [")
+    path.write_text("plan: [", encoding="utf-8")
     args = ["--plan", str(path), "--json"]
     result = show("w1", *args)
     validation = CliRunner().invoke(cli, ["validate", *args])

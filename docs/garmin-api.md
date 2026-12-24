@@ -57,6 +57,8 @@ Connect stores whatever it receives without checking it. Paicer 0.3 and earlier 
 
 A repeat is a `RepeatGroupDTO` with its own `childStepId`. Steps directly inside carry the same `childStepId`. The adapter assigns these.
 
+Connect numbers `stepOrder` across the whole workout and corrects other numbering on upload.
+
 ## Swim Steps
 
 Every swim step has a null `targetType`.
@@ -96,9 +98,7 @@ a load, then converts: `metric` to kilograms, `statute_us` to pounds. Any
 other value stops the sync before anything uploads. The step note repeats
 the load in the unit the plan uses.
 
-Note the asymmetry with the activity side: logged weight in an
-`exerciseSets` response really is in grams (a logged set came back as
-22687 g = 50.0 lb). Prescription and measurement use different encodings.
+Logged weight uses a different encoding. See [Logged Strength Sets](#logged-strength-sets).
 
 `weightUnit` is a constant. Connect writes `{unitId: 9, unitKey: "pound", factor: 453.59237}` on
 every strength step regardless of the Garmin account's measurement system —
@@ -109,6 +109,16 @@ than inventing one.
 
 Despite the name it does not control display. It is nonetheless **required**:
 uploading a step without it makes Garmin silently discard `weightValue`.
+
+## Logged Strength Sets
+
+`get_activity_exercise_sets()` returns `{activityId, exerciseSets}` for a finished strength activity. Checked against a real session on 2026-08-18; `tests/test_strength.py` holds a part of that response.
+
+- `setType: "REST"` entries sit between the sets.
+- `repetitionCount` is the count, and `weight` is in **grams** (22687 is 50.0 lb). A weight of `0.0` means nothing was recorded.
+- `exercises` is a list of guesses with a `probability`. Nothing documents its order, so take the most likely one.
+- Warmup and trailing blocks have the category `UNKNOWN` and no name.
+- `wktStepIndex` links a set to its step in the planned workout.
 
 ## Swim Distance Tracking (`SWIM_TRACKING`)
 

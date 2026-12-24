@@ -35,14 +35,14 @@ def test_render_with_plan_flag(config_home, tmp_path):
 
     plan = make_plan(workout(name="Easy run"))
     plan_file = tmp_path / "plan.yaml"
-    plan_file.write_text(yaml.dump(plan))
+    plan_file.write_text(yaml.dump(plan), encoding="utf-8")
 
     runner = CliRunner()
     result = runner.invoke(cli, ["render", "--plan", str(plan_file)])
     assert result.exit_code == 0
     out_file = tmp_path / "plan.md"
     assert out_file.exists()
-    assert "Easy run" in out_file.read_text()
+    assert "Easy run" in out_file.read_text(encoding="utf-8")
     assert str(out_file) in result.output
 
 
@@ -52,14 +52,14 @@ def test_render_html_with_plan_flag(config_home, tmp_path):
 
     plan = make_plan(workout(name="Easy run"))
     plan_file = tmp_path / "plan.yaml"
-    plan_file.write_text(yaml.dump(plan))
+    plan_file.write_text(yaml.dump(plan), encoding="utf-8")
 
     runner = CliRunner()
     result = runner.invoke(cli, ["render", "--html", "--plan", str(plan_file)])
     assert result.exit_code == 0
     out_file = tmp_path / "plan.html"
     assert out_file.exists()
-    assert "<html" in out_file.read_text().lower()
+    assert "<html" in out_file.read_text(encoding="utf-8").lower()
     assert str(out_file) in result.output
 
 
@@ -69,14 +69,14 @@ def test_render_output_flag(config_home, tmp_path):
 
     plan = make_plan(workout(name="Easy run"))
     plan_file = tmp_path / "plan.yaml"
-    plan_file.write_text(yaml.dump(plan))
+    plan_file.write_text(yaml.dump(plan), encoding="utf-8")
     out_file = tmp_path / "out.md"
 
     runner = CliRunner()
     result = runner.invoke(cli, ["render", "--plan", str(plan_file), "-o", str(out_file)])
     assert result.exit_code == 0
     assert out_file.exists()
-    assert "Easy run" in out_file.read_text()
+    assert "Easy run" in out_file.read_text(encoding="utf-8")
 
 
 def test_sync_missing_scope():
@@ -99,7 +99,7 @@ def test_config_set_plan(config_home, tmp_path):
     from paicer.cli import cli
     from paicer.config import read_config
     plan = tmp_path / "plan.yaml"
-    plan.write_text("plan: {}")
+    plan.write_text("plan: {}", encoding="utf-8")
     runner = CliRunner()
     result = runner.invoke(cli, ["config", "set", "plan", str(plan)])
     assert result.exit_code == 0
@@ -156,7 +156,7 @@ def review_plan(tmp_path):
         workout(day=2, name="Tempo 5km"),
     )
     f = tmp_path / "plan.yaml"
-    f.write_text(yaml.dump(plan))
+    f.write_text(yaml.dump(plan), encoding="utf-8")
     return f
 
 
@@ -269,9 +269,9 @@ def test_review_pair_and_failed_details(config_home, review_plan):
     import yaml
     from paicer.cli import cli
 
-    plan = yaml.safe_load(review_plan.read_text())
+    plan = yaml.safe_load(review_plan.read_text(encoding="utf-8"))
     plan["phases"][0]["weeks"][0]["workouts"][1]["day"] = 1
-    review_plan.write_text(yaml.safe_dump(plan))
+    review_plan.write_text(yaml.safe_dump(plan), encoding="utf-8")
     garmin = _garmin_mock()
     garmin.client.get_activity_typed_splits.side_effect = RuntimeError("offline")
     with patch("paicer.integrations.garmin.GarminIntegration", return_value=garmin):
@@ -314,9 +314,9 @@ def test_review_only_counts_syncable_duplicates():
 
 def test_review_reports_sync_state_and_plan_units(config_home, review_plan):
     from paicer.cli import cli
-    data = yaml.safe_load(review_plan.read_text())
+    data = yaml.safe_load(review_plan.read_text(encoding="utf-8"))
     data["plan"]["units"] = "imperial"
-    review_plan.write_text(yaml.dump(data))
+    review_plan.write_text(yaml.dump(data), encoding="utf-8")
     lift = dict(MOCK_ACTIVITY, activityType="strength_training")
     garmin = _garmin_mock()
     garmin.client.get_activities_by_date.return_value = [lift]
