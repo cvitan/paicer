@@ -1,3 +1,5 @@
+import sys
+
 import click
 from . import __version__
 
@@ -25,7 +27,6 @@ def version():
 @cli.command()
 def login():
     """Sign in to Garmin from a trusted terminal and save a session."""
-    import sys
     from .integrations.garmin import GarminIntegration
 
     if not sys.stdin.isatty():
@@ -220,6 +221,11 @@ def review(scope, plan_path):
 
 
 def main():
+    # Windows gives output that another program reads, such as a coding agent,
+    # an older encoding. Without this, printing ✓ or emoji ends in an error.
+    for stream in (sys.stdout, sys.stderr):
+        if not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
     cli()
 
 
