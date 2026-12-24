@@ -32,6 +32,7 @@ final class Coach {
     private(set) var isDone = false
     /// The saved conversation could not be read, so nothing here may replace it.
     let isLockedOut: Bool
+    let times = BuildTimes()
 
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var writing: Writing?
@@ -90,6 +91,7 @@ final class Coach {
     func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard activity == .waiting, !isDone, !text.isEmpty else { return }
+        times.forget()
         // Even "yes" needs the tap.
         conversation.mayBuild = false
         conversation.messages.append(Message(id: UUID(), isCoach: false, text: text))
@@ -105,6 +107,7 @@ final class Coach {
     /// Only the button calls this.
     func build() {
         guard activity == .waiting, !isDone, let outline else { return }
+        times.tapped()
         conversation.mayBuild = true
         // What an earlier outline led to doesn't count any more.
         conversation.draft = ""
@@ -128,6 +131,7 @@ final class Coach {
     /// Goes on after a problem, or after the app was closed.
     func carryOn() {
         guard activity == .waiting, !isDone, openOutline == nil else { return }
+        times.goesOn()
         if conversation.mayBuild {
             if conversation.isCutOff {
                 conversation.isCutOff = false
@@ -149,6 +153,7 @@ final class Coach {
     /// Back to the conversation. Building then needs another tap.
     func changeOutline() {
         guard activity == .waiting, isBuilding, !isDone else { return }
+        times.forget()
         conversation.mayBuild = false
         refuseOpenCalls()
         conversation.items.append(
@@ -189,6 +194,7 @@ final class Coach {
 
     func startOver() {
         stop()
+        times.forget()
         conversations.discard()
         conversation = Conversation()
         weeks = []
@@ -212,6 +218,7 @@ final class Coach {
         arriving = ""
         self.problem = problem
         activity = .waiting
+        times.ended()
         save()
     }
 
@@ -239,7 +246,7 @@ final class Coach {
                     continue
                 }
                 if let writing {
-                    let finished = await Finished.of(writing.text)
+                    let finished = await times.phone { await Finished.of(writing.text) }
                     guard !Task.isCancelled else { return }
                     keepFinishedWeeks(finished)
                 }
@@ -256,22 +263,28 @@ final class Coach {
             instructions: instructions, items: conversation.items,
             tools: Tool.list(mayBuild: mayBuild))
         let draft = conversation.draft
+        times.asks()
         for try await event in answers.ask(question) {
             guard !Task.isCancelled else { return }
             switch event {
+            case .retrying:
+                times.retries()
             case .text(let piece):
+                times.receives(draft: false)
                 activity = .thinking
                 arriving += piece
             case .toolText(let name, let piece):
                 guard mayBuild else { continue }
+                times.receives(draft: true)
                 activity = .writing
                 let start = Tool(rawValue: name) == .addToDraft ? draft : ""
                 if writing == nil { writing = Writing(after: start) }
                 guard writing?.add(piece) == true, let text = writing?.text else { continue }
-                let finished = await Finished.of(text)
+                let finished = await times.phone { await Finished.of(text) }
                 guard !Task.isCancelled else { return }
                 keepFinishedWeeks(finished)
-            case .finished(let items):
+            case .finished(let items, let tokens):
+                times.answered(items.lazy.compactMap(ToolCall.init).first?.tool, tokens: tokens)
                 // Asking again would only use up the athlete's plan.
                 guard !items.isEmpty else { throw ChatGPTProblem.interrupted }
                 if !arriving.isEmpty {
@@ -366,9 +379,11 @@ final class Coach {
     /// Keeps the draft and returns the core's problems.
     private func check(_ draft: String) async -> String? {
         activity = .checking
-        let (finished, problems) = await Task.detached {
-            (Finished(draft, complete: true), checkPlan(yaml: draft))
-        }.value
+        let (finished, problems) = await times.phone {
+            await Task.detached {
+                (Finished(draft, complete: true), checkPlan(yaml: draft))
+            }.value
+        }
         guard !Task.isCancelled else { return nil }
         conversation.draft = draft
         conversation.isCutOff = false
@@ -376,6 +391,7 @@ final class Coach {
         show(finished)
         let list = (try? JSONSerialization.jsonObject(with: Data(problems.utf8)) as? [Any]) ?? []
         let count = problems == "[]" ? 0 : max(list.count, 1)
+        times.checked(failed: count > 0)
         if count == 0 {
             lastProblems = .max
             failedChecks = 0
@@ -403,10 +419,14 @@ final class Coach {
     private func finish() async -> String? {
         activity = .checking
         let draft = conversation.draft
-        let result = await Task.detached { Result { try Plan.read(draft) } }.value
+        let result = await times.phone {
+            await Task.detached { Result { try Plan.read(draft) } }.value
+        }
         guard !Task.isCancelled else { return nil }
+        times.checked(failed: (try? result.get()) == nil)
         switch result {
         case .success(let plan):
+            times.isValid()
             do { try plans.use(Candidate(yaml: draft, plan: plan)) } catch {
                 // The call stays open, so trying again needs no other request.
                 end(.notSaved)
@@ -438,7 +458,10 @@ final class Coach {
 
     private func show(_ finished: Finished) {
         weeks = finished.weeks
-        if let plan = finished.plan { preview = plan }
+        if let plan = finished.plan {
+            preview = plan
+            times.showsWeek()
+        }
     }
 
     private func save() {

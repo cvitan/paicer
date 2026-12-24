@@ -208,6 +208,16 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(coach.weeks.map(\.week), Array(1...9))
         XCTAssertEqual(plans.plan?.name, "Sub-60 10K and dumbbell strength")
         XCTAssertEqual(plans.plan?.weeks.count, 9)
+
+        let times = coach.times
+        XCTAssertEqual(times.requests.count, 12)
+        XCTAssertEqual(times.corrections, 4)
+        XCTAssertEqual(times.requests[6].tool, "write_draft")
+        XCTAssertEqual(times.requests[6].outputTokens, 2821)
+        let first = try XCTUnwrap(times.firstWeek), valid = try XCTUnwrap(times.valid)
+        XCTAssertLessThan(try XCTUnwrap(times.firstDraft), first)
+        XCTAssertLessThan(first, valid)
+        XCTAssertFalse(times.report.contains("goblet"), "nothing anyone wrote")
     }
 
     func testTheWeeksOfARealPlanAppearOneByOne() async throws {

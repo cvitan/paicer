@@ -79,7 +79,7 @@ final class AnswersTests: XCTestCase {
         let events = try await ask()
         XCTAssertEqual(text(events), said)
         XCTAssertGreaterThan(events.count, 3)
-        guard case .finished(let items) = events.last else { return XCTFail("not finished") }
+        guard case .finished(let items, _) = events.last else { return XCTFail("not finished") }
         var want = MadeUpAnswer.message(said)
         want["status"] = nil
         XCTAssertEqual(items.count, 1)
@@ -239,6 +239,7 @@ final class AnswersTests: XCTestCase {
             answer(failed("subscription_sharing_user_unavailable")), good)
         let events = try await ask()
         XCTAssertEqual(text(events), "Hi")
+        XCTAssertEqual(events.filter { $0 == .retrying }.count, 3)
         XCTAssertEqual(pauses, [2, 4, 8])
 
         FakeOpenAI.answer(responses, answer("", status: 503))
@@ -281,7 +282,7 @@ final class AnswersTests: XCTestCase {
         await fulfillment(of: [started], timeout: 10)
         work.cancel()
         let result = await work.result
-        if case .success(let events) = result { XCTAssertEqual(events, []) }
+        if case .success(let events) = result { XCTAssertEqual(events, [.retrying]) }
         XCTAssertEqual(FakeOpenAI.requests(responses).count, 1)
     }
 
