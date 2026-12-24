@@ -63,7 +63,28 @@ jobs:
           path: dist/*.whl
           retention-days: 7
 
+  # Whether a pull request changes anything the iPhone app is built from. Its
+  # tests take over ten minutes. After a merge they always run.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.app.outputs.app }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The merged code and, as its first parent, the base branch.
+          fetch-depth: 2
+      - id: app
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+            .github/workflows/test.yml Cargo.lock Cargo.toml bindings/swift core \
+            examples ios scripts/build_swift.py src/paicer/data
+          then app=false; else app=true; fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
   swift:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -71,20 +92,28 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings/swift
-      - name: Build for iPhone, then test the package and the app in a simulator
+      - name: Build for iPhone, then test the app in a simulator
+        # The app's tests include those of the package, so there is no --test.
         # Tapping through the app takes over ten minutes here, so it waits until
         # a pull request is merged.
-        run: python3 scripts/build_swift.py --test --app ${{ github.event_name == 'push' && '--taps' || '' }}
+        run: python3 scripts/build_swift.py --app ${{ github.event_name == 'push' && '--taps' || '' }}
 
   # The check that protects main. It always runs, because GitHub counts a
   # skipped check as passed.
   test:
-    needs: [rust, python, swift]
+    needs: [rust, python, changes, swift]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RUST" = success && test "$PYTHON" = success && test "$SWIFT" = success
+      - run: |
+          # One per line: the shell stops at a failing line, but not inside "a && b".
+          test "$RUST" = success
+          test "$PYTHON" = success
+          test "$CHANGES" = success
+          test "$SWIFT" = success || { test "$SWIFT" = skipped && test "$APP" = false; }
         env:
+          APP: ${{ needs.changes.outputs.app }}
+          CHANGES: ${{ needs.changes.result }}
           RUST: ${{ needs.rust.result }}
           PYTHON: ${{ needs.python.result }}
           SWIFT: ${{ needs.swift.result }}
