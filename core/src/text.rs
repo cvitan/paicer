@@ -154,22 +154,40 @@ fn describe(step: &V) -> String {
     size.map_or("Until done".into(), |size| measure(size))
 }
 
+/// The ways people write each unit, besides a plural "s".
+const SPELLINGS: [(&str, &[&str]); 7] = [
+    ("s", &["s", "sec", "second"]),
+    ("min", &["min", "minute"]),
+    ("h", &["h", "hr", "hour"]),
+    ("m", &["m", "meter", "metre"]),
+    ("km", &["km", "k", "kilometer", "kilometre"]),
+    ("mi", &["mi", "mile"]),
+    ("yd", &["yd", "yard"]),
+];
+
 /// How long a step is, when its own description leaves that out.
 fn missing_size(step: &V) -> Option<String> {
     let text = step.get("description")?.str().to_lowercase();
     let size = step.get("duration").or(step.get("distance"))?;
-    let (value, unit) = (number(size.get("value")?), size.get("unit")?.str());
-    // "5 min", "5min" or "100 yds", but not the end of "15 min" or the start of "5 minutes".
+    let (value, unit) = (size.get("value")?.number()?, size.get("unit")?.str());
+    // "5 min" or "100 yds", but not the end of "15 min", nor the start of "5 mind" or "5 km/h".
     let says = |size: &str| {
         text.match_indices(size).any(|(start, _)| {
             let after = &text[start + size.len()..];
             let after = after.strip_prefix('s').unwrap_or(after);
             !text[..start].ends_with(|c: char| c.is_ascii_digit() || c == '.')
-                && !after.starts_with(char::is_alphanumeric)
+                && !after.starts_with(|c: char| c.is_alphanumeric() || c == '/')
         })
     };
-    let written = [format!("{value} {unit}"), format!("{value}{unit}"), measure(size)];
-    (!written.iter().any(|size| says(size))).then(|| measure(size))
+    // The description may use another unit: "90 min" for 1.5 h.
+    let written = SPELLINGS.iter().any(|(other, names)| {
+        let Some(value) = convert(value, unit, other).map(short) else { return false };
+        names
+            .iter()
+            .any(|name| [" ", "", "-"].iter().any(|gap| says(&format!("{value}{gap}{name}"))))
+    });
+    let size = measure(size);
+    (!written && !says(&size)).then_some(size)
 }
 
 fn is_work(step: &V) -> bool {
@@ -191,10 +209,9 @@ pub fn step_label(step: &V) -> String {
 pub fn step_text(step: &V) -> String {
     let note = (!is_work(step)).then(|| describe(step));
     let aim = step.get("target").map(|aim| target(aim));
-    let effort = match step.get("description") {
-        Some(_) => None,
-        None => step.get("rpe").map(|rpe| effort(rpe)),
-    };
+    let says_effort =
+        step.get("description").is_some_and(|text| text.str().to_lowercase().contains("rpe"));
+    let effort = step.get("rpe").filter(|_| !says_effort).map(|rpe| effort(rpe));
     let parts: Vec<String> =
         missing_size(step).into_iter().chain(note).chain(aim).chain(effort).collect();
     capital(&parts.join(" · "))
@@ -207,11 +224,27 @@ fn first_work(parent: &V) -> Option<&V> {
     })
 }
 
+/// A line of Markdown without the start of a heading or list item.
+fn without_marker(line: &str) -> &str {
+    let Some((marker, text)) = line.split_once(' ') else { return line };
+    let number = marker.strip_suffix(['.', ')']).unwrap_or_default();
+    let is_marker = matches!(marker, "-" | "*" | "+")
+        || (marker.len() <= 6 && marker.chars().all(|c| c == '#'))
+        || (!number.is_empty() && number.chars().all(|c| c.is_ascii_digit()));
+    if is_marker {
+        text.trim_start()
+    } else {
+        line
+    }
+}
+
 /// One short line that says what a workout is about.
 pub fn summary(workout: &V) -> String {
     let first_line = || {
         let text = workout.get("description").map_or("", |text| text.str());
-        text.trim().lines().next().unwrap_or_default().trim_end().to_string()
+        let is_rule = |line: &str| line.len() >= 3 && line.chars().all(|c| "-*_".contains(c));
+        let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+        without_marker(lines.find(|line| !is_rule(line)).unwrap_or_default()).to_string()
     };
     match workout.get("type").map_or("", |kind| kind.str()) {
         "strength" => match exercise_names(workout).len() {
@@ -426,6 +459,15 @@ mod tests {
             ("{type: warmup, distance: {value: 100, unit: yd}, description: 100 yds easy}", "Warm-up", "100 yds easy"),
             ("{type: recovery, duration: {value: 90, unit: s}, description: 90 s jog}", "Recovery", "90 s jog"),
             ("{type: recovery, duration: {value: 90, unit: s}, description: easy jog}", "Recovery", "1:30 · easy jog"),
+            ("{type: work, duration: {value: 1, unit: min}, rpe: 4, description: Run easy}", "Run easy", "1 min · RPE 4"),
+            ("{type: work, duration: {value: 1, unit: min}, rpe: 4, description: 1 min at rpe 4}", "1 min at rpe 4", ""),
+            ("{type: recovery, duration: {value: 2, unit: min}, rpe: 2, description: Walk 2 min}", "Recovery", "Walk 2 min · RPE 2"),
+            ("{type: warmup, duration: {value: 300, unit: s}, description: Walk 5 min}", "Warm-up", "Walk 5 min"),
+            ("{type: work, duration: {value: 1.5, unit: h}, description: Long run 90 min}", "Long run 90 min", ""),
+            ("{type: warmup, distance: {value: 100, unit: yd}, description: 100 yards easy}", "Warm-up", "100 yards easy"),
+            ("{type: warmup, distance: {value: 1000, unit: m}, description: 1 kilometre easy}", "Warm-up", "1 kilometre easy"),
+            ("{type: warmup, duration: {value: 5, unit: min}, description: a 5-minute walk}", "Warm-up", "A 5-minute walk"),
+            ("{type: warmup, duration: {value: 5, unit: min}, description: 5 km/h walk}", "Warm-up", "5 min · 5 km/h walk"),
             ("{type: rest, manual: true, description: until ready}", "Rest", "Until ready"),
             (
                 "{type: work, duration: {value: 3, unit: min}, target: {type: cadence, min: 85, max: 95, unit: rpm}, description: Spin}",
@@ -477,6 +519,13 @@ mod tests {
                 "Easy run.",
             ),
             ("{type: swim, description: Just swim}".into(), "Just swim"),
+            ("{type: run, description: \"## Tempo\\nHold it\"}".into(), "Tempo"),
+            ("{type: run, description: \"- Easy 30 min\\n- strides\"}".into(), "Easy 30 min"),
+            ("{type: run, description: \"1. Easy first\"}".into(), "Easy first"),
+            ("{type: run, description: \"---\\n\\n**Key:** easy\"}".into(), "**Key:** easy"),
+            ("{type: run, description: \"5.5 km easy\"}".into(), "5.5 km easy"),
+            ("{type: run, description: \"#1 goal: finish\"}".into(), "#1 goal: finish"),
+            ("{type: run, description: \"- \"}".into(), "-"),
             ("{type: strength, description: Free lifting}".into(), "Free lifting"),
             ("{type: multisport, description: Both sports}".into(), "Both sports"),
         ] {
