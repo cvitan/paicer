@@ -19,12 +19,21 @@ import sys
 import unicodedata
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
 
-from paicer import _core
-from paicer.config import read_config
-from paicer.integrations.garmin_exercises import paicer_exercise
-from paicer.validation import check_text
+    from paicer import _core
+    from paicer.config import read_config
+    from paicer.integrations.garmin_exercises import paicer_exercise
+    from paicer.validation import check_text
+except ImportError:
+    # This copy belongs to a checkout. An installed Paicer lacks what it needs.
+    sys.exit(
+        "Convert the plan with this command instead:\n"
+        "uv run --no-project --with paicer==0.4.1 "
+        "https://raw.githubusercontent.com/cvitan-dev/paicer/0.4.1/scripts/migrate_plan.py "
+        "my-plan.yaml"
+    )
 
 STEP_TYPES = {
     1: "warmup",

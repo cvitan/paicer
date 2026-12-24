@@ -28,10 +28,10 @@ The [plan authoring guide](../guides/plan-authoring.md) covers every field. Othe
 
 ## Convert an older plan
 
-Paicer 0.4 reads only the new format. From a checkout, run:
+Paicer 0.4 and later read only the new format. This runs the converter with the version it was made for, and leaves your installed Paicer alone:
 
 ```bash
-uv run python scripts/migrate_plan.py my-plan.yaml --units imperial
+uv run --no-project --with paicer==0.4.1 https://raw.githubusercontent.com/cvitan-dev/paicer/0.4.1/scripts/migrate_plan.py my-plan.yaml --units imperial
 ```
 
 This writes `my-plan.v1.yaml` and leaves the original alone. Comments outside the workout steps, shared sessions and wording are kept. The script lists any comment it had to drop, apart from unit notes such as `# 5 mi`, and names the line of anything it cannot convert. If the plan sets weights with `weightValue`, also pass `--load-unit lb` or `--load-unit kg`, whichever your Garmin account shows, because older plans did not record it. Preview the result with `paicer sync all --dry-run --plan my-plan.v1.yaml`. Then replace the original, with a backup, through [`paicer plan apply`](#preview-and-save-an-edit).

@@ -2102,7 +2102,7 @@
    {
     "code": "invalid_yaml",
     "path": "$",
-    "message": "While scanning a plain scalar, found a tab (line 9, column 5)"
+    "message": "Use spaces here. Tabs only work inside quotes and comments (line 10, column 3)"
    }
   ]
  },
@@ -3602,7 +3602,7 @@
    {
     "code": "invalid_yaml",
     "path": "$",
-    "message": "While scanning a plain scalar, found a tab (line 7, column 5)"
+    "message": "Use spaces here. Tabs only work inside quotes and comments (line 8, column 2)"
    }
   ]
  },

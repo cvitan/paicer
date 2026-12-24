@@ -509,3 +509,11 @@ def test_byte_order_mark(tmp_path):
     source = tmp_path / "plan.yaml"
     source.write_text(OLD, encoding="utf-8-sig")
     assert run(source, "--units", "metric").returncode == 0
+
+
+def test_outside_a_checkout_it_says_what_to_run():
+    # -S hides every installed package, as in a Python without Paicer.
+    command = [sys.executable, "-I", "-S", str(SCRIPT), "plan.yaml"]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 1
+    assert "--with paicer==0.4.1" in result.stderr and "Traceback" not in result.stderr
