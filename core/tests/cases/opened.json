@@ -21282,7 +21282,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[2].steps[1]": {
     "label": "Rest",
-    "text": "Hidden"
+    "text": "30s · Hidden"
    },
    "$.phases[0].weeks[0].workouts[0].steps[2].steps[2].steps[0]": {
     "label": "Rest",
@@ -22068,7 +22068,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[2].steps[1]": {
     "label": "Rest",
-    "text": "Hidden"
+    "text": "30s · Hidden"
    },
    "$.phases[0].weeks[0].workouts[0].steps[2].steps[2].steps[0]": {
     "label": "Rest",
@@ -22854,7 +22854,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[2].steps[1]": {
     "label": "Rest",
-    "text": "Hidden"
+    "text": "30s · Hidden"
    },
    "$.phases[0].weeks[0].workouts[0].steps[2].steps[2].steps[0]": {
     "label": "Rest",
@@ -23733,11 +23733,11 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[6]": {
     "label": "Strides",
-    "text": "3–4 m/s"
+    "text": "3 min · 3–4 m/s"
    },
    "$.phases[0].weeks[0].workouts[0].steps[7]": {
     "label": "Cool-down",
-    "text": "Easy spin · 85–95 rpm"
+    "text": "5 min · easy spin · 85–95 rpm"
    }
   },
   "show": {
@@ -49768,7 +49768,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[0]": {
     "label": "Yes",
-    "text": ""
+    "text": "1 min"
    }
   },
   "show": {
@@ -49876,7 +49876,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[0]": {
     "label": "no",
-    "text": ""
+    "text": "1 min"
    }
   },
   "show": {
@@ -49984,7 +49984,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[0]": {
     "label": "null",
-    "text": ""
+    "text": "1 min"
    }
   },
   "show": {
@@ -50092,7 +50092,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[0]": {
     "label": "On",
-    "text": ""
+    "text": "1 min"
    }
   },
   "show": {
@@ -50200,7 +50200,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[0]": {
     "label": "Rep #1",
-    "text": "5:10–5:40 per km"
+    "text": "5 km · 5:10–5:40 per km"
    }
   },
   "show": {
@@ -65544,7 +65544,7 @@
    },
    "$.phases[0].weeks[0].workouts[0].steps[0]": {
     "label": "Rep #1",
-    "text": "5:10–5:40 per km"
+    "text": "5 km · 5:10–5:40 per km"
    }
   },
   "show": {

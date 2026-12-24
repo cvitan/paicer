@@ -84,7 +84,7 @@ struct TitleAndDetail: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
             if !detail.isEmpty {
-                Text(inline(detail)).font(.subheadline).foregroundStyle(Color.muted)
+                Text(detail).font(.subheadline).foregroundStyle(Color.muted)
                     .lineLimit(detailLines)
             }
         }

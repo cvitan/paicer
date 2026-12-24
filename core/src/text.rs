@@ -154,6 +154,24 @@ fn describe(step: &V) -> String {
     size.map_or("Until done".into(), |size| measure(size))
 }
 
+/// How long a step is, when its own description leaves that out.
+fn missing_size(step: &V) -> Option<String> {
+    let text = step.get("description")?.str().to_lowercase();
+    let size = step.get("duration").or(step.get("distance"))?;
+    let (value, unit) = (number(size.get("value")?), size.get("unit")?.str());
+    // "5 min", "5min" or "100 yds", but not the end of "15 min" or the start of "5 minutes".
+    let says = |size: &str| {
+        text.match_indices(size).any(|(start, _)| {
+            let after = &text[start + size.len()..];
+            let after = after.strip_prefix('s').unwrap_or(after);
+            !text[..start].ends_with(|c: char| c.is_ascii_digit() || c == '.')
+                && !after.starts_with(char::is_alphanumeric)
+        })
+    };
+    let written = [format!("{value} {unit}"), format!("{value}{unit}"), measure(size)];
+    (!written.iter().any(|size| says(size))).then(|| measure(size))
+}
+
 fn is_work(step: &V) -> bool {
     step.get("type").is_some_and(|kind| kind.str() == "work")
 }
@@ -171,13 +189,14 @@ pub fn step_label(step: &V) -> String {
 
 /// What the label leaves out, such as `2 km · heart rate zone 2`. May be empty.
 pub fn step_text(step: &V) -> String {
-    let size = (!is_work(step)).then(|| describe(step));
+    let note = (!is_work(step)).then(|| describe(step));
     let aim = step.get("target").map(|aim| target(aim));
     let effort = match step.get("description") {
         Some(_) => None,
         None => step.get("rpe").map(|rpe| effort(rpe)),
     };
-    let parts: Vec<String> = size.into_iter().chain(aim).chain(effort).collect();
+    let parts: Vec<String> =
+        missing_size(step).into_iter().chain(note).chain(aim).chain(effort).collect();
     capital(&parts.join(" · "))
 }
 
@@ -399,7 +418,19 @@ mod tests {
             (
                 "{type: cooldown, distance: {value: 1, unit: km}, description: easy jog}",
                 "Cool-down",
-                "Easy jog",
+                "1 km · easy jog",
+            ),
+            ("{type: warmup, duration: {value: 5, unit: min}, description: Walk 5 min}", "Warm-up", "Walk 5 min"),
+            ("{type: warmup, duration: {value: 5, unit: min}, description: walk 15 min}", "Warm-up", "5 min · walk 15 min"),
+            ("{type: warmup, distance: {value: 5, unit: m}, description: walk 5 min}", "Warm-up", "5 m · walk 5 min"),
+            ("{type: warmup, distance: {value: 100, unit: yd}, description: 100 yds easy}", "Warm-up", "100 yds easy"),
+            ("{type: recovery, duration: {value: 90, unit: s}, description: 90 s jog}", "Recovery", "90 s jog"),
+            ("{type: recovery, duration: {value: 90, unit: s}, description: easy jog}", "Recovery", "1:30 · easy jog"),
+            ("{type: rest, manual: true, description: until ready}", "Rest", "Until ready"),
+            (
+                "{type: work, duration: {value: 3, unit: min}, target: {type: cadence, min: 85, max: 95, unit: rpm}, description: Spin}",
+                "Spin",
+                "3 min · 85–95 rpm",
             ),
             ("{type: recovery, duration: {value: 90, unit: s}}", "Recovery", "1:30"),
             ("{type: rest, manual: true}", "Rest", "Until done"),

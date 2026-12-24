@@ -46,7 +46,11 @@ extension Week {
 }
 
 /// Which week to show when the athlete comes back. A new day starts at the
-/// current week, and until then the week they chose stays.
-func weekAfterReturning(selected: Int, lastDay: String, today: String, plan: Plan) -> Int {
-    lastDay == today ? min(selected, plan.weeks.count - 1) : plan.currentWeek(on: today)
+/// current week, and so does a plan that was not there before, such as a broken
+/// file that was fixed. Otherwise the week they chose stays. `lastPlan` is an id.
+func weekAfterReturning(
+    selected: Int, lastDay: String, today: String, lastPlan: String?, plan: Plan
+) -> Int {
+    lastDay == today && lastPlan == plan.id
+        ? min(selected, plan.weeks.count - 1) : plan.currentWeek(on: today)
 }

@@ -6,7 +6,8 @@ enum Block: Equatable {
     case heading(String), paragraph(String), item(marker: String, text: String), table([[String]])
 }
 
-func blocks(_ markdown: String) -> [Block] {
+/// With `keepsLineBreaks`, every line is its own paragraph.
+func blocks(_ markdown: String, keepsLineBreaks: Bool = false) -> [Block] {
     var out: [Block] = []
     var joins = false  // whether a plain line continues the last block
 
@@ -28,14 +29,14 @@ func blocks(_ markdown: String) -> [Block] {
             joins = false
         } else if let match = line.firstMatch(of: /^(?:[-*+]|(\d{1,3}[.)]))\s+(.+)$/) {
             out.append(.item(marker: match.1.map(String.init) ?? "•", text: String(match.2)))
-            joins = true
+            joins = !keepsLineBreaks
         } else if joins, case .paragraph(let text) = out.last {
             out[out.count - 1] = .paragraph(text + " " + line)
         } else if joins, case .item(let marker, let text) = out.last {
             out[out.count - 1] = .item(marker: marker, text: text + " " + line)
         } else {
             out.append(.paragraph(line))
-            joins = true
+            joins = !keepsLineBreaks
         }
     }
     return out
@@ -54,14 +55,33 @@ private func cells(_ line: String) -> [String] {
 func inline(_ markdown: String) -> AttributedString {
     let options = AttributedString.MarkdownParsingOptions(
         interpretedSyntax: .inlineOnlyPreservingWhitespace)
-    return (try? AttributedString(markdown: markdown, options: options))
+    return (try? AttributedString(markdown: keepingSigns(markdown), options: options))
         ?? AttributedString(markdown)
+}
+
+/// Markdown would take the signs out of `3*8, 3*10` and `1~2, 3~4`, and leave
+/// other numbers behind. Between letters or digits they are never formatting here.
+private func keepingSigns(_ markdown: String) -> String {
+    let letters = Array(markdown)
+    var out = ""
+    for (index, letter) in letters.enumerated() {
+        if letter == "*" || letter == "~", index > 0, index + 1 < letters.count {
+            let around = [letters[index - 1], letters[index + 1]]
+            if around.allSatisfy({ $0.isLetter || $0.isNumber }), around.contains(where: \.isNumber) {
+                out.append("\\")
+            }
+        }
+        out.append(letter)
+    }
+    return out
 }
 
 struct MarkdownView: View {
     private let shown: [Block]
 
-    init(_ markdown: String) { shown = blocks(markdown) }
+    init(_ markdown: String, keepsLineBreaks: Bool = false) {
+        shown = blocks(markdown, keepsLineBreaks: keepsLineBreaks)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

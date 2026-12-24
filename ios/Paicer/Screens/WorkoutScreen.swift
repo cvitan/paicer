@@ -108,7 +108,7 @@ private struct StrategyCard: View {
             Text(strategy.rule).font(.headline)
             Text(strategy.cap)
             if let target = strategy.target { Text(target) }
-            if let notes = strategy.notes { MarkdownView(notes).foregroundStyle(Color.muted) }
+            if let notes = strategy.notes { MarkdownView(notes, keepsLineBreaks: true).foregroundStyle(Color.muted) }
         }
         .card(.raised)
     }

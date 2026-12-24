@@ -116,7 +116,9 @@ private struct WorkoutRow: View {
     }
 
     private var detail: String {
-        let parts = [workout.optional ? "Optional" : "", workout.summary]
+        // A summary can be the start of the description, which is Markdown.
+        let summary = String(inline(workout.summary).characters)
+        let parts = [workout.optional ? "Optional" : "", summary]
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

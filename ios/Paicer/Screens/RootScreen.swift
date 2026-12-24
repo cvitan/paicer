@@ -54,11 +54,12 @@ struct RootScreen: View {
     }
 
     private func comeBack() {
+        let lastDay = today, lastPlan = store.plan?.id
         store.reload()
-        let lastDay = today
         today = now()
         guard let plan = store.plan else { return }
-        week = weekAfterReturning(selected: week, lastDay: lastDay, today: today, plan: plan)
+        week = weekAfterReturning(
+            selected: week, lastDay: lastDay, today: today, lastPlan: lastPlan, plan: plan)
     }
 
     private func showCurrentWeek() {

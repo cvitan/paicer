@@ -41,6 +41,23 @@ final class MarkdownTests: XCTestCase {
             ])
     }
 
+    /// Race notes, which Paicer's documents also show line by line.
+    func testLineBreaksCanBeKept() {
+        XCTAssertEqual(
+            blocks("Swim easy.\nBike:\n- drink\nRun last.", keepsLineBreaks: true),
+            [
+                .paragraph("Swim easy."), .paragraph("Bike:"), .item(marker: "•", text: "drink"),
+                .paragraph("Run last."),
+            ])
+    }
+
+    func testNumbersKeepTheirSigns() {
+        for text in ["3*8 squats, 3*10 rows", "5*400 m, 3*200 m", "Rest 1~2 min, then 3~4 more", "~44 km, ~50 km"] {
+            XCTAssertEqual(String(inline(text).characters), text)
+        }
+        XCTAssertEqual(String(inline("**5 km** easy, *3 km* hard").characters), "5 km easy, 3 km hard")
+    }
+
     func testUnknownThingsStayReadable() {
         XCTAssertEqual(blocks("> Quote\n\n```\ncode\n```"), [.paragraph("> Quote"), .paragraph("``` code ```")])
         XCTAssertEqual(blocks(""), [])
@@ -64,6 +81,7 @@ final class MarkdownTests: XCTestCase {
                     text.split { !$0.isLetter && !$0.isNumber }.map(String.init)
                 }
                 XCTAssertEqual(words(shown), words(text), example.id)
+                XCTAssertEqual(words(String(inline(shown).characters)), words(text), example.id)
             }
         }
     }

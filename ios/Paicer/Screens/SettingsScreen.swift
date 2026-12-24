@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct SettingsScreen: View {
+    /// Links here carry a value, like the ones in Example plans. iOS puts screens
+    /// in the wrong order when a link that names its screen comes before those.
+    private enum Destination { case examples }
+
     let files: PlanFiles
     @State private var isPicking = false
     @Environment(\.dismiss) private var dismiss
@@ -9,7 +13,7 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Page {
-                NavigationLink { ExamplesScreen() } label: {
+                NavigationLink(value: Destination.examples) {
                     LinkRow(title: "Example plans", detail: "")
                 }
                 Button { isPicking = true } label: {
@@ -23,6 +27,7 @@ struct SettingsScreen: View {
                 .accessibilityAddTraits(.isLink)
             }
             .buttonStyle(.plain)
+            .navigationDestination(for: Destination.self) { _ in ExamplesScreen() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { CloseButton { dismiss() } }
