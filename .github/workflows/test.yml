@@ -72,7 +72,9 @@ jobs:
         with:
           workspaces: bindings/swift
       - name: Build for iPhone, then test the package and the app in a simulator
-        run: python3 scripts/build_swift.py --test --app
+        # Tapping through the app takes over ten minutes here, so it waits until
+        # a pull request is merged.
+        run: python3 scripts/build_swift.py --test --app ${{ github.event_name == 'push' && '--taps' || '' }}
 
   # The check that protects main. It always runs, because GitHub counts a
   # skipped check as passed.

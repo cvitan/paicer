@@ -36,7 +36,8 @@ paicer exercises --search bench    # Look up strength exercise ids
 uv run pytest                      # Run Python tests
 cargo test                         # Run Rust tests
 python3 scripts/build_swift.py --test  # Run the Swift tests in a simulator (Mac with Xcode)
-python3 scripts/build_swift.py --app   # Run the iPhone app's tests in a simulator
+python3 scripts/build_swift.py --app   # Run the iPhone app's quick tests in a simulator
+python3 scripts/build_swift.py --taps  # Tap through the iPhone app in a simulator
 uv run python scripts/save_cases.py  # Save the core's answers after changing a rule
 ```
 

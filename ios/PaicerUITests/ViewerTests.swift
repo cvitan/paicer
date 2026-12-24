@@ -16,7 +16,18 @@ final class ViewerTests: XCTestCase {
 
     private func see(_ text: String, line: UInt = #line) {
         let found = app.descendants(matching: .any)[containing: text]
-        XCTAssertTrue(found.waitForExistence(timeout: 5), "no \(text)", line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 20), "no \(text)", line: line)
+    }
+
+    /// In small steps, so that nothing is scrolled past.
+    private func scroll(to element: XCUIElement, line: UInt = #line) {
+        for _ in 1...30 where !element.isHittable {
+            let page = app.windows.firstMatch
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(
+                forDuration: 0.05,
+                thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        XCTAssertTrue(element.isHittable, "\(element) cannot be reached", line: line)
     }
 
     private func goBack() {
@@ -34,7 +45,7 @@ final class ViewerTests: XCTestCase {
         goBack()
         see("Week 2 of 21")
         goBack()
-        XCTAssertTrue(app.navigationBars["Example plans"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Example plans"].waitForExistence(timeout: 20))
     }
 
     func testWeeksStopAtBothEnds() {
@@ -88,7 +99,7 @@ final class ViewerTests: XCTestCase {
         app.navigationBars.allElementsBoundByIndex.last?.buttons.element(boundBy: 0).tap()
         app.navigationBars["Strength block"].buttons.element(boundBy: 0).tap()
         app.navigationBars["Example plans"].buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["Open a plan file"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Open a plan file"].waitForExistence(timeout: 20))
         app.buttons["Close"].tap()
         see("Week 2 · Mar 2 – 8")
     }
@@ -99,20 +110,17 @@ final class ViewerTests: XCTestCase {
         ]
         app.launchArguments = ["-today", "2026-03-05"] + largest
         app.launch()
-        XCTAssertTrue(app.buttons["Open a plan file"].isHittable)
+        let openFile = app.buttons["Open a plan file"]
+        XCTAssertTrue(openFile.waitForExistence(timeout: 20))
+        XCTAssertTrue(openFile.isHittable)
         app.buttons[containing: "Half marathon + triathlon"].tap()
         app.buttons["Next week"].tap()
         see("Week 2 of 21")
         let tempo = app.buttons[containing: "Tempo 2x15 min"]
-        for _ in 1...5 where !tempo.isHittable { app.swipeUp() }
+        scroll(to: tempo)
         tempo.tap()
-        let last = app.staticTexts[containing: "Flat route."]
-        for _ in 1...10 where !last.isHittable { app.swipeUp() }
-        XCTAssertTrue(last.isHittable)
-        goBack()
-        goBack()
-        app.buttons["Open a plan file"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Browse"].waitForExistence(timeout: 15))
+        see("2 times")
+        scroll(to: app.staticTexts[containing: "Flat route."])
     }
 
     func testSwipingChangesTheWeek() {

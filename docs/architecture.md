@@ -121,7 +121,7 @@ It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` return
 
 The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Nothing replaces a plan before a copy of it is kept.
 
-`Config.xcconfig` holds the app ID and version. Your own `Local.xcconfig`, which Git ignores, holds the Apple team ID needed to run on a phone: `DEVELOPMENT_TEAM = <your team ID>`. Run `scripts/build_swift.py` before opening the project in Xcode, and again after changing the core. With `--app` it also runs the app's tests in a simulator. The saved cases run inside the app too, so running `PaicerTests` on a phone checks the core there.
+`Config.xcconfig` holds the app ID and version. Your own `Local.xcconfig`, which Git ignores, holds the Apple team ID needed to run on a phone: `DEVELOPMENT_TEAM = <your team ID>`. Run `scripts/build_swift.py` before opening the project in Xcode, and again after changing the core. With `--app` it also runs the app's quick tests in a simulator, and with `--taps` it taps through the app. GitHub taps through it only after a merge, because that is slow there, so run `--taps` before changing a screen. The saved cases run inside the app too, so running `PaicerTests` on a phone checks the core there.
 
 In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders.
 
@@ -131,4 +131,4 @@ In debug builds, `-plan <example id>` and `-today <date>` start the app with tha
 
 `scripts/check_packages.py` requires that a package contains the tracked source files and nothing else, so local settings and athletes' plans can never leak into a release. It then installs the package in an empty environment and uses it.
 
-Pull requests run the Rust checks on Linux, the Python tests and package checks on Linux, Mac and Windows, and the tests of the Swift package and the iPhone app in a simulator. The job named `test` passes only if all of them do, and it protects `main`. A release builds and tries every package on its own system, then uploads all of them together or none. The steps are in [releasing.md](releasing.md).
+Pull requests run the Rust checks on Linux, the Python tests and package checks on Linux, Mac and Windows, and the tests of the Swift package and the quick tests of the iPhone app in a simulator. The job named `test` passes only if all of them do, and it protects `main`. A release builds and tries every package on its own system, then uploads all of them together or none. The steps are in [releasing.md](releasing.md).

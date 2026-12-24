@@ -4,7 +4,8 @@ Needs a Mac with Xcode and Rust.
 
     python3 scripts/build_swift.py          # build the core and its Swift code
     python3 scripts/build_swift.py --test   # then run the package's tests in a simulator
-    python3 scripts/build_swift.py --app    # then run the app's tests in a simulator
+    python3 scripts/build_swift.py --app    # then run the app's quick tests in a simulator
+    python3 scripts/build_swift.py --taps   # then tap through the app in a simulator
 
 Builds for iPhone and for the simulator of the Mac it runs on.
 """
@@ -73,24 +74,47 @@ def simulator():
     ]
     if not phones or max(phones)[0] < [17]:
         raise SystemExit("No simulator with iOS 17 or later. Add one in Xcode's settings.")
-    return max(phones)[1]
+    phone = max(phones)[1]
+    # Tests that start while it is still booting can fail on a slow Mac.
+    run("xcrun", "simctl", "bootstatus", phone, "-b")
+    return phone
+
+
+def test(*options, cwd=PACKAGE, results):
+    """Run tests in a simulator, and say why they failed: xcodebuild may only name them."""
+    phone, results = f"id={simulator()}", ROOT / results
+    shutil.rmtree(results, ignore_errors=True)
+    try:
+        run(
+            *("xcodebuild", "test", "-quiet", *options, "-destination", phone),
+            *("-resultBundlePath", str(results)),
+            cwd=cwd,
+        )
+    except subprocess.CalledProcessError:
+        if results.exists():
+            summary = ("get", "test-results", "summary", "--path", str(results))
+            subprocess.run(["xcrun", "xcresulttool", *summary])
+        raise SystemExit("The tests failed.") from None
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--test", action="store_true", help="also test the package in a simulator")
-    parser.add_argument("--app", action="store_true", help="also test the app in a simulator")
+    parser.add_argument("--app", action="store_true", help="also run the app's quick tests")
+    parser.add_argument("--taps", action="store_true", help="also tap through the app")
     args = parser.parse_args()
     build()
     if args.test:
-        run(
-            *("xcodebuild", "test", "-quiet", "-scheme", "PaicerCore"),
-            *("-destination", f"id={simulator()}", "-derivedDataPath", "build/derived"),
+        test(
+            *("-scheme", "PaicerCore", "-derivedDataPath", "build/derived"),
+            results="bindings/swift/build/tests.xcresult",
         )
-    if args.app:
-        run(
-            *("xcodebuild", "test", "-quiet", "-project", "ios/Paicer.xcodeproj"),
-            *("-scheme", "Paicer", "-destination", f"id={simulator()}"),
+    targets = ["PaicerTests"] * args.app + ["PaicerUITests"] * args.taps
+    if targets:
+        test(
+            *("-project", "ios/Paicer.xcodeproj", "-scheme", "Paicer"),
             *("-derivedDataPath", "ios/build", "CODE_SIGNING_ALLOWED=NO"),
+            *(f"-only-testing:{target}" for target in targets),
             cwd=ROOT,
+            results="ios/build/tests.xcresult",
         )
