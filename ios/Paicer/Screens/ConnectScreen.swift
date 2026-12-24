@@ -18,9 +18,21 @@ struct ConnectScreen: View {
             )
             .font(.title2.bold())
             .padding(.horizontal, 4)
-            .padding(.bottom, 8)
+            // OpenAI's pages disagree about the other accounts.
+            Text("Works with ChatGPT Plus and Pro. Other accounts may not work.")
+                .foregroundStyle(Color.muted)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 8)
             TitleAndDetail(title: "Sent to OpenAI", detail: "What you type and your plan").card()
             TitleAndDetail(title: "Sent to Paicer", detail: "Nothing").card()
+            Button { openURL(Links.install) } label: {
+                LinkRow(
+                    title: "Can't use ChatGPT here?",
+                    detail: "Make your plan on a computer with Claude Code or Codex, then open the file in Paicer."
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isLink)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {

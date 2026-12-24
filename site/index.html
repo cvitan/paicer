@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light only">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Paicer: AI-powered training plans for your Garmin watch</title>
-  <meta name="description" content="Create a training plan with Claude Code or Codex, sync the workouts to your Garmin watch and adjust it as you go. Free and open source.">
+  <title>Paicer: A training plan that fits your week</title>
+  <meta name="description" content="Tell AI your goal and the days you can train. Mix running, cycling, swimming and lifting in one plan and follow it on your Garmin watch. Free and open source.">
   <link rel="icon" href="paicer.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -25,8 +25,8 @@
     <div class="intro">
       <div class="wrap hero">
         <div>
-          <h1>AI-powered training plans for your Garmin watch</h1>
-          <p>Build a plan around your goals and schedule with Claude Code or Codex. Sync workouts to your watch and adjust each week as you train.</p>
+          <h1>A training plan that fits your week</h1>
+          <p>Tell AI your goal and the days you can train. Mix running, cycling, swimming and lifting in one plan, follow it on your Garmin watch and adjust it each week.</p>
           <div class="actions">
             <a class="button" href="#install">Install Paicer</a>
             <a href="https://github.com/cvitan-dev/paicer/tree/main/examples">See example plans →</a>
@@ -71,7 +71,7 @@
         <h2>How it works</h2>
         <ol class="steps">
           <li><h3>Create a plan</h3><p><q>Help me train for a half marathon in October. I can run four days a week and want to keep lifting twice a week.</q> Paicer asks about your recent training and helps you fit the sessions into your week.</p></li>
-          <li><h3>Train</h3><p>Read or print your plan, or sync it to Garmin Connect and follow the workouts on your watch.</p></li>
+          <li><h3>Train</h3><p>Read or print your plan, or <a href="#garmin">sync it to Garmin Connect</a> and follow the workouts on your watch.</p></li>
           <li><h3>Review progress</h3><p><q>Friday’s long run felt harder than expected. Can we talk about what to change?</q> Use your Garmin activities or describe the sessions yourself. Paicer proposes adjustments and waits for your approval before changing the plan.</p></li>
         </ol>
       </div>
@@ -140,6 +140,26 @@ claude plugin install paicer@paicer</code></pre>
           <pre tabindex="0"><code>codex plugin marketplace add cvitan-dev/paicer
 codex plugin add paicer@paicer</code></pre>
           <p>Then ask it to help you train for something. The <a href="https://github.com/cvitan-dev/paicer#readme">README</a> covers the rest.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="garmin">
+      <div class="wrap split">
+        <h2>Get your plan on your Garmin</h2>
+        <div>
+          <p>Workouts go to your watch from a computer, even if you made the plan on your iPhone.</p>
+          <ol class="steps">
+            <li><h3>Install Paicer</h3><p>On your computer, run the first command under <a href="#install">Install</a>. You don’t need Claude Code or Codex for this.</p></li>
+            <li><h3>Find your plan file</h3><p>Is your plan on your iPhone? Open the Files app, go to On My iPhone, then Paicer, and send <code>Plan.yaml</code> to your computer.</p></li>
+            <li>
+              <h3>Send a week to Garmin</h3>
+              <p>Open a terminal in the folder with your plan, sign in to Garmin and send week&nbsp;1.</p>
+              <pre tabindex="0"><code>paicer login
+paicer sync w1 --plan Plan.yaml</code></pre>
+              <p>The workouts appear in your Garmin Connect calendar, and on your watch after its next sync. Use <code>w2</code> for week 2 or <code>all</code> for the whole plan. Sending a week again replaces its workouts.</p>
+            </li>
+          </ol>
         </div>
       </div>
     </section>

@@ -122,8 +122,8 @@ It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` return
 | Example plans | The examples, with weekdays instead of dates, **Create your plan** and **Open a plan file**. The first screen until there is a plan |
 | Week and Plan | Two tabs for one plan. Your own plan opens on the current week and marks today |
 | Workout | Steps, legs or exercises, the race strategy and the description |
-| Create your plan | Connecting ChatGPT, the chat, the outline and blocks that fall into place while the plan is built |
-| Settings | Starting a new plan, example plans, opening another file, ChatGPT, privacy |
+| Create your plan | Connecting ChatGPT, with a link to the computer version for people who can't, the chat, the outline and blocks that fall into place while the plan is built |
+| Settings | Starting a new plan, example plans, opening another file, ChatGPT, privacy, and a link to the website's steps for a Garmin watch, because only a computer can send workouts |
 | Your plan | What is wrong when the plan file no longer works, with a way out |
 
 The look follows the [visual guide](brand/README.md), light or dark like the phone. `Theme.swift` holds its colors.

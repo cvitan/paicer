@@ -19,13 +19,13 @@ final class ViewerTests: XCTestCase {
         XCTAssertTrue(found.waitForExistence(timeout: 20), "no \(text)", line: line)
     }
 
-    /// In small steps, so that nothing is scrolled past.
-    private func scroll(to element: XCUIElement, line: UInt = #line) {
+    /// In small steps, so that nothing is scrolled past. Start above any buttons at the bottom.
+    private func scroll(to element: XCUIElement, from start: Double = 0.7, line: UInt = #line) {
         for _ in 1...30 where !element.isHittable {
             let page = app.windows.firstMatch
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start)).press(
                 forDuration: 0.05,
-                thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+                thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start - 0.25)))
         }
         XCTAssertTrue(element.isHittable, "\(element) cannot be reached", line: line)
     }
@@ -126,6 +126,20 @@ final class ViewerTests: XCTestCase {
         tempo.tap()
         see("2 times")
         scroll(to: app.staticTexts[containing: "Flat route."])
+    }
+
+    func testTheOtherWaysCanBeReachedWithTheLargestText() {
+        app.launchArguments = [
+            "-plan", "first-5k", "-today", "2026-03-05",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        app.buttons["Settings"].tap()
+        see("Garmin watch")
+        scroll(to: app.descendants(matching: .any)[containing: "Garmin watch"])
+        app.buttons["Start a new plan"].tap()
+        see("Works with ChatGPT Plus and Pro")
+        scroll(to: app.descendants(matching: .any)[containing: "Can't use ChatGPT here?"], from: 0.45)
     }
 
     func testSwipingChangesTheWeek() {

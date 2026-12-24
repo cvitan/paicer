@@ -105,10 +105,12 @@ header, .intro, .preview { background: var(--oat); }
 
 .split > div > p { max-width: 65ch; }
 .steps { margin: 0; padding: 0; list-style: decimal-leading-zero; }
+p + .steps { margin-top: 2rem; }
 .steps li { margin-left: 2.3rem; padding-left: 16px; }
 .steps li::marker { color: var(--action); font-weight: 700; font-size: 1.25rem; }
 .steps li + li { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
 .steps p { color: var(--muted); margin: 0; max-width: 59ch; }
+.steps pre { margin: 1rem 0; }
 .steps q { display: block; color: var(--ink); font-weight: 550; margin-bottom: .35rem; }
 section + section { border-top: 1px solid var(--line); }
 pre { margin: 0 0 1.75rem; background: var(--charcoal); color: var(--ivory); padding: 18px 20px; border-radius: 12px; overflow-x: auto; font: 14px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

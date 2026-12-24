@@ -28,6 +28,14 @@ struct SettingsScreen: View {
                     LinkRow(title: "ChatGPT", detail: isConnected ? "Connected" : "Not connected")
                 }
                 Button {
+                    openURL(Links.garmin)
+                } label: {
+                    LinkRow(
+                        title: "Garmin watch",
+                        detail: "Sent from a computer. See how.")
+                }
+                .accessibilityAddTraits(.isLink)
+                Button {
                     openURL(Links.privacy)
                 } label: {
                     LinkRow(title: "Privacy", detail: "")
