@@ -111,8 +111,12 @@ final class ViewerTests: XCTestCase {
         app.launchArguments = ["-today", "2026-03-05"] + largest
         app.launch()
         let openFile = app.buttons["Open a plan file"]
-        XCTAssertTrue(openFile.waitForExistence(timeout: 20))
-        XCTAssertTrue(openFile.isHittable)
+        // A slow Mac may still be opening the app.
+        let canBeTapped = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: openFile)
+        let result = XCTWaiter().wait(for: [canBeTapped], timeout: 30)
+        XCTAssertEqual(
+            result, .completed,
+            "exists: \(openFile.exists), at: \(openFile.exists ? openFile.frame : .zero), screen: \(app.windows.firstMatch.frame)")
         app.buttons[containing: "Half marathon + triathlon"].tap()
         app.buttons["Next week"].tap()
         see("Week 2 of 21")
