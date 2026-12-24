@@ -37,6 +37,7 @@ def repo(tmp_path):
         "examples/plan.yaml",
         "src/paicer/data/exercises.json",
         "core/tests/cases/documents/plan.md",
+        "ios/Answers/10k/01.sse",
     ):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +57,7 @@ def test_prepare_splits_the_diff_and_leaves_out_generated_files(repo):
     assert (review / "files.txt").read_text(encoding="utf-8").splitlines() == ["old.py", "src/a b.py"]
     assert "+new" in (review / "diffs/src/a b.py.diff").read_text(encoding="utf-8")
     assert "-removed = 1" in (review / "diffs/old.py.diff").read_text(encoding="utf-8")
-    assert len((review / "skipped.txt").read_text(encoding="utf-8").splitlines()) == 4
+    assert len((review / "skipped.txt").read_text(encoding="utf-8").splitlines()) == 5
 
 
 @pytest.mark.parametrize(

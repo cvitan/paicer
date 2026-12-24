@@ -16,6 +16,7 @@ SKIPPED = (
     "*.lock",
     "src/paicer/data/*exercises.json",
     "core/tests/cases/**",
+    "ios/Answers/**",
     "examples/*.yaml",
     "plugins/*/skills/*/references/*",
 )
