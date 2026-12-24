@@ -4,7 +4,9 @@ import SwiftUI
 struct ChatScreen: View {
     let coach: Coach
     @State private var draft = MessageDraft()
-    @FocusState private var isTyping: Bool
+    /// The message field with the keyboard.
+    @FocusState private var typingIn: Int?
+    private var isTyping: Bool { typingIn != nil }
     /// The keyboard is closing to show the outline.
     @State private var makesRoom = false
     @Environment(\.dynamicTypeSize) private var size
@@ -41,10 +43,10 @@ struct ChatScreen: View {
             .onChange(of: coach.messages) { place.scrollTo(Self.end) }
             .onChange(of: coach.activity) { withAnimation { place.scrollTo(Self.end) } }
             .onChange(of: coach.outline) {
-                guard coach.outline != nil, isTyping || draft.keepsKeyboard else { return }
+                guard coach.outline != nil, isTyping || draft.leaving != nil else { return }
                 // The keyboard would cover half of the card.
-                draft.keepsKeyboard = false
-                isTyping = false
+                draft.leaving = nil
+                typingIn = nil
                 makesRoom = true
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) {
@@ -71,7 +73,7 @@ struct ChatScreen: View {
                 MessageField(
                     draft: $draft,
                     prompt: coach.outline == nil ? "Message" : "Or say what to change",
-                    isTyping: $isTyping
+                    typingIn: $typingIn
                 )
                 .padding(.leading, 14)
                 .padding(.vertical, 11)
@@ -120,42 +122,52 @@ struct ChatScreen: View {
     }
 }
 
-/// What the athlete is writing.
+/// What the athlete is writing. Every message has a field of its own, because dictation hands its
+/// whole text in again after the message was sent.
 struct MessageDraft {
     var text = ""
-    private(set) var sent = 0
-    var keepsKeyboard = false
+    private(set) var field = 0
+    /// The field before, until the new one has taken over its keyboard.
+    var leaving: Int?
 
     mutating func clear(whileTyping: Bool) {
         text = ""
-        sent += 1
-        keepsKeyboard = whileTyping
+        leaving = whileTyping ? field : nil
+        field += 1
     }
 }
 
-/// Where the athlete types or dictates. Every message gets a new field: with the microphone still
-/// on, the old one would get its whole text back after it was sent.
+/// Where the athlete types or dictates.
 struct MessageField: View {
     @Binding var draft: MessageDraft
     let prompt: String
-    @FocusState.Binding var isTyping: Bool
+    @FocusState.Binding var typingIn: Int?
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        TextField("Message", text: textOfThisField, prompt: Text(prompt), axis: .vertical)
-            .lineLimit(1...(size.isAccessibilitySize ? 2 : 5))
-            .focused($isTyping)
-            .accessibilityLabel("Message")
-            .id(draft.sent)
-            .onChange(of: draft.sent) {
-                // Once the new field is there.
-                Task { if draft.keepsKeyboard { isTyping = true } }
+        ZStack(alignment: .topLeading) {
+            ForEach([draft.leaving, draft.field].compactMap { $0 }, id: \.self) { field in
+                let isLeaving = field != draft.field
+                TextField("Message", text: text(of: field), prompt: Text(prompt), axis: .vertical)
+                    .lineLimit(1...(size.isAccessibilitySize ? 2 : 5))
+                    .focused($typingIn, equals: field)
+                    .accessibilityLabel("Message")
+                    .accessibilityHidden(isLeaving)
+                    .opacity(isLeaving ? 0 : 1)
+                    .allowsHitTesting(!isLeaving)
             }
+        }
+        .onChange(of: draft.field) {
+            // Once the new field is there. The keyboard would go away if the old one left first.
+            Task { if draft.leaving != nil { typingIn = draft.field } }
+        }
+        .onChange(of: typingIn) { if typingIn == draft.field { draft.leaving = nil } }
     }
 
-    private var textOfThisField: Binding<String> {
-        let mine = draft.sent
-        return Binding { draft.text } set: { if mine == draft.sent { draft.text = $0 } }
+    private func text(of field: Int) -> Binding<String> {
+        Binding { field == draft.field ? draft.text : "" } set: {
+            if field == draft.field { draft.text = $0 }
+        }
     }
 }
 

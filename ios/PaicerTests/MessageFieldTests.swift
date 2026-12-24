@@ -12,9 +12,9 @@ final class MessageFieldTests: XCTestCase {
 
     private struct Harness: View {
         @Bindable var chat: Chat
-        @FocusState private var isTyping: Bool
+        @FocusState private var typingIn: Int?
         var body: some View {
-            MessageField(draft: $chat.draft, prompt: "Message", isTyping: $isTyping)
+            MessageField(draft: $chat.draft, prompt: "Message", typingIn: $typingIn)
         }
     }
 
@@ -33,11 +33,12 @@ final class MessageFieldTests: XCTestCase {
 
     private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
 
-    private func field(in view: UIView? = nil) -> UITextView? {
+    private func fields(in view: UIView? = nil) -> [UITextView] {
         let view = view ?? window!
-        if let found = view as? UITextView { return found }
-        return view.subviews.lazy.compactMap { self.field(in: $0) }.first
+        if let found = view as? UITextView { return [found] }
+        return view.subviews.flatMap { fields(in: $0) }
     }
+    private func field() -> UITextView? { fields().last }
 
     func testSendingWhileDictatingEmptiesTheField() async throws {
         let old = try XCTUnwrap(field())
@@ -60,6 +61,23 @@ final class MessageFieldTests: XCTestCase {
         XCTAssertEqual(chat.draft.text, "")
         XCTAssertEqual(field()?.text, "")
         XCTAssertEqual(field()?.isFirstResponder, true, "the next message can be typed at once")
+    }
+
+    func testTheKeyboardStaysWhileSending() async throws {
+        try XCTUnwrap(field()).becomeFirstResponder()
+        try await settle()
+        for _ in 1...2 {
+            chat.draft.text = "Hi"
+            try await settle()
+            chat.draft.clear(whileTyping: true)
+            // Without a field to type in, even for a moment, the keyboard goes away.
+            for _ in 1...100 {
+                XCTAssertTrue(fields().contains(where: \.isFirstResponder))
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertEqual(fields().count, 1)
+            XCTAssertEqual(field()?.text, "")
+        }
     }
 
     func testSendingLeavesAClosedKeyboardClosed() async throws {
