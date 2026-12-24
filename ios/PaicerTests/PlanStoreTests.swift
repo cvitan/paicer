@@ -92,12 +92,132 @@ final class PlanStoreTests: XCTestCase {
         await review.work?.value
         let request = try XCTUnwrap(script.questions.first)
         XCTAssertTrue(request.instructions.contains("Unticked means unknown"))
+        XCTAssertTrue(request.instructions.contains("# Review training progress"))
         let context = try XCTUnwrap(request.items.first?.object["content"] as? String)
         XCTAssertTrue(context.contains("Completed workout IDs: [\"w1-tue\"]"))
         XCTAssertTrue(context.contains("Spring"))
         XCTAssertEqual(store().history.messages?.last?.text, "What changed?")
         try use("Summer", in: first)
         XCTAssertTrue(review.messages.isEmpty)
+    }
+
+    private var edit: Replacement {
+        Replacement(old: "6 x 1 min run again", new: "Relaxed Thursday")
+    }
+
+    func testOnlyTheVisiblePreviewCanBeSaved() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-tue")
+        let call = MadeUpAnswer.call("propose_change", [
+            "edits": [["old": edit.old, "new": edit.new]]
+        ])
+        let script = Script(.calls(call), .calls(call))
+        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        review.send("Rename Thursday")
+        await review.work?.value
+        let rejected = try XCTUnwrap(review.preview)
+        XCTAssertFalse(script.questions[0].tools.contains("finish_plan"))
+        XCTAssertEqual(rejected.changes.count, 1)
+        review.send("yes")
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+        review.keep()
+        XCTAssertNil(review.preview)
+        review.send("Show me again")
+        await review.work?.value
+        let shown = try XCTUnwrap(review.preview)
+        review.save(rejected)
+        XCTAssertEqual(oldNames(), [])
+        review.save(shown)
+        XCTAssertNil(review.preview, "\(review.problem ?? "")")
+        XCTAssertEqual(try Data(contentsOf: current), Data(shown.candidate.yaml.utf8))
+        XCTAssertEqual(try text(old.appendingPathComponent(oldNames()[0])), try yaml("Spring"))
+        let resumed = store()
+        XCTAssertEqual(first.history.ticks, resumed.history.ticks)
+        XCTAssertTrue(resumed.canUndo)
+        try resumed.undo()
+        XCTAssertFalse(store().canUndo)
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+        XCTAssertEqual(oldNames().count, 2)
+        XCTAssertEqual(first.history.ticks, store().history.ticks)
+    }
+
+    func testChangingTicksOrFileOrDayInvalidatesPreview() throws {
+        var day = "2027-01-05"
+        let first = PlanStore(documents: documents, support: root.appendingPathComponent("Support"),
+            today: { day })
+        try use("Spring", in: first)
+        let preview = try Preview(base: first.baseline, replacements: [edit])
+        day = "2027-01-06"
+        XCTAssertThrowsError(try first.save(preview))
+        day = "2027-01-05"
+        try first.toggle("w1-thu")
+        XCTAssertThrowsError(try first.save(preview))
+        XCTAssertThrowsError(try Preview(base: first.baseline, replacements: [edit]))
+        try first.toggle("w1-thu")
+        let outside = try yaml("Spring") + "\n# Edited elsewhere\n"
+        try Data(outside.utf8).write(to: current)
+        XCTAssertThrowsError(try first.save(preview))
+        XCTAssertEqual(try text(current), outside)
+        XCTAssertTrue(oldNames().isEmpty)
+    }
+
+    func testUndoProtectsNewTicksAndFailedArchiveStopsSaving() throws {
+        let first = store()
+        try use("Spring", in: first)
+        let preview = try Preview(base: first.baseline, replacements: [edit])
+        try Data().write(to: old)
+        XCTAssertThrowsError(try first.save(preview))
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+        try FileManager.default.removeItem(at: old)
+        try first.save(preview)
+        try first.toggle("w1-thu")
+        XCTAssertThrowsError(try first.undo())
+        XCTAssertEqual(try text(current), preview.candidate.yaml)
+    }
+
+    func testDoubleSessionsAreIndependentAndOptionalOnesDoNotDelayCheckIn() throws {
+        let first = store()
+        let source = try yaml("Spring")
+            .replacingOccurrences(of: "w1-thu\n            day: 2", with: "w1-thu\n            day: 1")
+            .replacingOccurrences(of: "w1-sun\n", with: "w1-sun\n            optional: true\n")
+        try first.use(first.candidate(at: file(Data(source.utf8))))
+        let week = try XCTUnwrap(first.plan?.weeks.first)
+        XCTAssertEqual(week.workouts[0].date, week.workouts[1].date)
+        try first.toggle("w1-tue")
+        XCTAssertNil(first.invitation(on: "2027-01-05"))
+        try first.toggle("w1-thu")
+        XCTAssertEqual(first.invitation(on: "2027-01-05"), 1)
+        XCTAssertNil(first.history.ticks["w1-sun"])
+    }
+
+    func testLongPlanAndReviewNotesPreserveTheOriginalSource() throws {
+        let first = store()
+        let original = try Example.all.first { $0.id == "hm-tri-combo" }!.yaml()
+        try first.use(first.candidate(at: file(Data(original.utf8))))
+        let next = original + "\n  - week: 21\n    date: \"2026-12-23\"\n    notes: Easy\n"
+        let preview = try Preview(base: first.baseline, replacements: [Replacement(old: original, new: next)])
+        XCTAssertEqual(preview.changes.count, 1)
+        XCTAssertEqual(preview.changes.first?.title, "Review")
+        try first.save(preview)
+        XCTAssertEqual(try Data(contentsOf: current), Data(next.utf8))
+        try first.undo()
+        XCTAssertEqual(try Data(contentsOf: current), Data(original.utf8))
+    }
+
+    func testNoCoachToolCanFinishAPlanFromReview() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-thu")
+        let script = Script(.calls(MadeUpAnswer.call("finish_plan")), .calls(MadeUpAnswer.call(
+            "propose_change", ["edits": [["old": edit.old, "new": edit.new]]])))
+        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        review.send("Change Thursday")
+        await review.work?.value
+        XCTAssertNil(review.preview)
+        XCTAssertTrue(review.messages.last?.text.contains("history") == true)
+        XCTAssertTrue(oldNames().isEmpty)
+        XCTAssertEqual(try text(current), try yaml("Spring"))
     }
 
     func testANewStoreHasNoPlan() {

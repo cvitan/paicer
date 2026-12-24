@@ -7,6 +7,8 @@ struct SettingsScreen: View {
 
     let files: PlanFiles
     @Environment(Creating.self) private var creating
+    @State private var asksToUndo = false
+    @State private var undoProblem: String?
     @State private var isPicking = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -22,6 +24,14 @@ struct SettingsScreen: View {
                 }
                 Button { isPicking = true } label: {
                     LinkRow(title: "Open a plan file", detail: "")
+                }
+                ShareLink(item: files.store.shareFile) {
+                    LinkRow(title: "Share plan file", detail: "Plan.yaml without your checkmarks or chat")
+                }
+                if files.store.canUndo {
+                    Button { asksToUndo = true } label: {
+                        LinkRow(title: "Undo last change", detail: "Restore the previous version")
+                    }
                 }
                 NavigationLink(value: Destination.chatGPT) {
                     let isConnected = creating.connection.state == .connected
@@ -52,6 +62,24 @@ struct SettingsScreen: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { CloseButton { dismiss() } }
+            .alert("Undo last change?", isPresented: $asksToUndo) {
+                Button("Undo") {
+                    do {
+                        try files.store.undo()
+                        dismiss()
+                    } catch let error as PlanProblems {
+                        undoProblem = error.problems.first?.message
+                    } catch { undoProblem = error.localizedDescription }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Your current version will be kept in Old plans.")
+            }
+            .alert("Couldn't undo", isPresented: Binding(
+                get: { undoProblem != nil }, set: { if !$0 { undoProblem = nil } })
+            ) {
+                Button("OK") {}
+            } message: { Text(undoProblem ?? "") }
             .picksPlanFile($isPicking, files)
         }
         .tint(.accent)

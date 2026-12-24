@@ -62,6 +62,8 @@ struct RootScreen: View {
             creating.close()
             creating.coach.times.opens()
         }
+        .onChange(of: store.baseline) { creating.review.invalidateIfNeeded() }
+        .onChange(of: store.history.instance) { creating.review.stop() }
         .onChange(of: phase) { if phase == .active { comeBack() } }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
@@ -72,6 +74,7 @@ struct RootScreen: View {
     private func comeBack() {
         let lastDay = today, lastPlan = store.plan?.id
         store.reload()
+        creating.review.invalidateIfNeeded()
         creating.connection.reload()
         creating.reload()
         today = now()

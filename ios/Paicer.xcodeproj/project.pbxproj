@@ -16,6 +16,7 @@
 		A00000000000000000000025 /* hm-tri-combo.yaml in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000036 /* hm-tri-combo.yaml */; };
 		A00000000000000000000026 /* strength-8week.yaml in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000037 /* strength-8week.yaml */; };
 		A00000000000000000000072 /* create-plan in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000073 /* create-plan */; };
+		A00000000000000000000074 /* review-progress in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000075 /* review-progress */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,6 +50,7 @@
 		A00000000000000000000036 /* hm-tri-combo.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; name = "hm-tri-combo.yaml"; path = "../examples/hm-tri-combo.yaml"; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000037 /* strength-8week.yaml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; name = "strength-8week.yaml"; path = "../examples/strength-8week.yaml"; sourceTree = SOURCE_ROOT; };
 		A00000000000000000000073 /* create-plan */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "create-plan"; path = "../plugins/paicer/skills/create-plan"; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000075 /* review-progress */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "review-progress"; path = "../plugins/paicer/skills/review-progress"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -117,6 +119,7 @@
 				A00000000000000000000036 /* hm-tri-combo.yaml */,
 				A00000000000000000000037 /* strength-8week.yaml */,
 				A00000000000000000000073 /* create-plan */,
+				A00000000000000000000075 /* review-progress */,
 			);
 			name = "Shared with the rest of Paicer";
 			sourceTree = "<group>";
@@ -241,6 +244,7 @@
 				A00000000000000000000025 /* hm-tri-combo.yaml in Resources */,
 				A00000000000000000000026 /* strength-8week.yaml in Resources */,
 				A00000000000000000000072 /* create-plan in Resources */,
+				A00000000000000000000074 /* review-progress in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

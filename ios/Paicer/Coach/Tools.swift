@@ -1,19 +1,22 @@
 import Foundation
 import PaicerCore
 
-/// The create-plan skill, shared with the plugin.
+/// The same coaching instructions as in the plugin.
 enum Skill {
     private static let folder = Bundle.main.url(forResource: "create-plan", withExtension: nil)
 
     /// Without the lines at the top, which are for coding assistants.
-    static let text: String? = {
+    static let text = instructions(in: folder)
+    static let review = instructions(in: Bundle.main.url(forResource: "review-progress", withExtension: nil))
+
+    private static func instructions(in folder: URL?) -> String? {
         guard let file = folder?.appending(path: "SKILL.md"),
             let text = try? String(contentsOf: file, encoding: .utf8)
         else { return nil }
         let parts = text.components(separatedBy: "\n---\n")
         return (parts.count > 1 ? parts.dropFirst().joined(separator: "\n---\n") : text)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-    }()
+    }
 
     /// How to write a plan with less text. Only the app understands it.
     static let short: String? = {
@@ -90,6 +93,28 @@ enum Tool: String, CaseIterable {
     static func list(mayWrite: Bool, mayFinish: Bool) -> String {
         let tools = allCases.filter { $0 == .finishPlan ? mayFinish : mayWrite || !$0.writes }
             .map(\.description)
+        return namespace(tools)
+    }
+
+    static var reviewTools: String {
+        let text = ["type": "string"]
+        let replacement: [String: Any] = [
+            "type": "object", "properties": ["old": text, "new": text],
+            "required": ["old", "new"], "additionalProperties": false,
+        ]
+        let proposal: [String: Any] = [
+            "type": "function", "name": "propose_change", "strict": true,
+            "description": "Preview all changes together. For each exact, unique passage of YAML "
+                + "give its old and new text. Applied in order to the current plan. Never saves.",
+            "parameters": [
+                "type": "object", "required": ["edits"], "additionalProperties": false,
+                "properties": ["edits": ["type": "array", "items": replacement] as [String: Any]],
+            ] as [String: Any],
+        ]
+        return namespace([readGuide.description, searchExercises.description, proposal])
+    }
+
+    private static func namespace(_ tools: [[String: Any]]) -> String {
         let space: [String: Any] = [
             "type": "namespace", "name": "paicer", "description": "Paicer's training plan tools",
             "tools": tools,
@@ -160,6 +185,7 @@ enum Tool: String, CaseIterable {
 struct ToolCall {
     let id: String
     let tool: Tool?
+    let edits: [Replacement]?
     /// The input of a tool that takes plain text.
     let text: String
     private let fields: [String: Any]
@@ -175,6 +201,9 @@ struct ToolCall {
         text = object["input"] as? String ?? ""
         isPlainText = kind == "custom_tool_call"
         let arguments = Data((object["arguments"] as? String ?? "").utf8)
+        struct Proposal: Decodable { let edits: [Replacement] }
+        edits = kind == "function_call" && object["name"] as? String == "propose_change"
+            ? (try? JSONDecoder().decode(Proposal.self, from: arguments))?.edits : nil
         fields = (try? JSONSerialization.jsonObject(with: arguments) as? [String: Any]) ?? [:]
     }
 

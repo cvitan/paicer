@@ -23,7 +23,12 @@ final class PlanStore {
 
     var plan: Plan? { if case .plan(let plan) = state { plan } else { nil } }
 
+    struct Undo: Codable {
+        let previous, saved: Data
+    }
+
     struct History: Codable {
+        var undo: Undo?
         let planID: String
         var instance = UUID()
         var dismissed: Int?
@@ -57,7 +62,6 @@ final class PlanStore {
         next.messages = Array(((next.messages ?? []) + [message]).suffix(40))
         try record(next)
     }
-
 
     private func record(_ next: History) throws {
         var folder = historyFolder
@@ -151,6 +155,62 @@ final class PlanStore {
         let good = try Self.read(lastGood)
         try keepCurrent()
         try replaceCurrent(with: good)
+    }
+
+    var shareFile: URL { current }
+
+    var baseline: Baseline {
+        Baseline(instance: history.instance, bytes: Data(yaml.utf8), ticks: history.ticks, today: today())
+    }
+
+    static let stale = FileProblem(
+        errorDescription: "Your plan, checkmarks or day changed. Ask Coach for a new preview.")
+
+    func isCurrent(_ base: Baseline) -> Bool {
+        plan != nil && baseline == base && (try? Data(contentsOf: current)) == base.bytes
+    }
+
+    var canUndo: Bool { history.undo?.saved == Data(yaml.utf8) }
+
+    func undo() throws {
+        guard let undo = history.undo, canUndo else { throw Self.stale }
+        // A session may have been ticked or moved into the past since saving.
+        let change = Replacement(old: yaml, new: String(decoding: undo.previous, as: UTF8.self))
+        try apply(Preview(base: baseline, replacements: [change]), undoing: true)
+    }
+
+    func save(_ preview: Preview) throws {
+        try apply(preview, undoing: false)
+    }
+
+    private func apply(_ preview: Preview, undoing: Bool) throws {
+        var coordinationError: NSError?
+        var result: Result<Void, Error> = .failure(Self.stale)
+        NSFileCoordinator().coordinate(writingItemAt: current, options: .forReplacing,
+            error: &coordinationError) { url in
+            result = Result {
+                guard url == current, isCurrent(preview.base) else { throw Self.stale }
+                try keepCurrent()
+                let previous = history
+                var next = history
+                next.undo = undoing ? nil : Undo(previous: preview.base.bytes,
+                    saved: Data(preview.candidate.yaml.utf8))
+                let notice = undoing ? "Last change undone." : "Change saved."
+                next.messages = Array(((next.messages ?? []) + [
+                    Message(id: UUID(), isCoach: true, text: notice)
+                ]).suffix(40))
+                try record(next)
+                do {
+                    guard isCurrent(preview.base) else { throw Self.stale }
+                    try replaceCurrent(with: preview.candidate)
+                } catch {
+                    try record(previous)
+                    throw error
+                }
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        try result.get()
     }
 
     // MARK: - Files

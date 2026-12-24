@@ -11,10 +11,10 @@ final class CreateTests: XCTestCase {
         folder = UUID().uuidString
     }
 
-    private func start(_ answers: String, _ more: String...) {
+    private func start(_ answers: String, today: String = "2027-01-05", _ more: String...) {
         let answers = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Answers/\(answers)").path
-        app.launchArguments = ["-today", "2027-01-05", "-answers", answers, "-folder", folder] + more
+        app.launchArguments = ["-today", today, "-answers", answers, "-folder", folder] + more
         app.launch()
     }
 
@@ -56,6 +56,40 @@ final class CreateTests: XCTestCase {
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count == 0"), object: app.keyboards)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, line: line)
+    }
+
+    func testFollowingAPlanAndSavingAChange() {
+        start("review", today: "2027-01-10", "-plan", "first-5k", "-connected", "yes")
+        tap("tick-w1-tue")
+        see("1 of 3 workouts complete")
+        app.buttons[containing: "Thu 7, 6 x 1 min run again"].tap()
+        app.swipeUp()
+        tap("tick-w1-thu")
+        app.navigationBars.buttons.firstMatch.tap()
+        see("2 of 3 workouts complete")
+        let week = XCTAttachment(screenshot: app.screenshot())
+        week.name = "Week with check-in"
+        week.lifetime = .keepAlways
+        add(week)
+        app.buttons[containing: "How did week 1 go?"].tap()
+        see("How hard did week 1 feel overall?")
+        write("Easy. Call today’s session Sunday run and walk.")
+        see("Review changes")
+        waitUntilTheKeyboardIsGone()
+        see("Proposed")
+        let card = XCTAttachment(screenshot: app.screenshot())
+        card.name = "Coach preview"
+        card.lifetime = .keepAlways
+        add(card)
+        tap("Save change")
+        see("Change saved.")
+        app.tabBars.buttons["Week"].tap()
+        see("Sunday run and walk")
+        see("2 of 3 workouts complete")
+        tap("Settings")
+        app.buttons[containing: "Undo last change"].tap()
+        app.alerts.buttons["Undo"].tap()
+        see("7 x 1 min run")
     }
 
     func testCreatingAPlan() {
