@@ -15,8 +15,9 @@ use std::sync::OnceLock;
 const MAX_DEPTH: usize = 100;
 /// Aliases can multiply a short file into more values than memory holds.
 const MAX_VALUES: usize = 1_000_000;
-/// Each one means reading the plan again.
-const MAX_GLUED_COMMENTS: usize = 100;
+/// Each comment that touches a bracket means reading the plan again. This many
+/// characters take about a second, which allows hundreds of them in a long plan.
+const MAX_REREAD: usize = 50_000_000;
 const CORE: &str = "tag:yaml.org,2002:";
 
 type Result<T> = std::result::Result<T, Problem>;
@@ -58,9 +59,10 @@ pub fn load(text: &str) -> Result<Rc<V>> {
     let mut texts = vec![];
     let mut found = compose(&text, &mut texts);
     // PyYAML lets a comment touch a bracket or quote, as in `[1, 2]#note`.
-    for _ in 0..MAX_GLUED_COMMENTS {
+    for _ in 0..MAX_REREAD / chars.len().max(1) {
         let Err(Stop::Comment(at, _)) = found else { break };
-        if at == 0 || !"[]{},'\"".contains(chars[at - 1]) {
+        let touches = |c: &char| "[]{},'\"".contains(*c);
+        if chars.get(at) != Some(&'#') || !chars[..at].last().is_some_and(touches) {
             break;
         }
         chars.insert(at, ' ');
@@ -95,7 +97,7 @@ fn too_deep() -> Problem {
 }
 
 fn place(chars: &[char], at: usize) -> Place {
-    let before = &chars[..at];
+    let before = &chars[..at.min(chars.len())];
     let line = before.iter().filter(|c| **c == '\n').count();
     let column = before.iter().rev().take_while(|c| **c != '\n').count();
     (line + 1, column + 1)
@@ -272,7 +274,9 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
                 while matches!(peek(at), 'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | '_') {
                     at += 1;
                 }
-                if at == start + 1 || !" \t\n?:,]}%@`".contains(peek(at)) {
+                // An alias can be a key, as in `*a: 1`. An anchor alone cannot.
+                let ends = if c == '&' { " \t\n,]}" } else { " \t\n:,]}" };
+                if at == start + 1 || !ends.contains(peek(at)) {
                     return bad("Use only letters, digits, - and _ in this name", at);
                 }
                 if c == '&' && !anchors.insert(&chars[start..at]) {
@@ -300,7 +304,7 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
                         '?' => marked = true,
                         ':' => {
                             if let Some(start) = key.filter(|_| !marked) {
-                                if chars[start..at].contains(&'\n') {
+                                if chars.get(start..at).is_some_and(|text| text.contains(&'\n')) {
                                     return bad("Keep a key and its colon on one line", start);
                                 }
                             }
@@ -325,19 +329,21 @@ const TABS: &str = "Use spaces here. Tabs only work inside quotes and comments";
 /// Check one text and return where it ends.
 fn inside(chars: &[char], start: usize, text: &Text, in_brackets: bool) -> Result<usize> {
     let bad = |message: &str, at: usize| Err(invalid(message, place(chars, at)));
+    // The parser miscounts after some directives and can point past the end.
+    let end = text.end.min(chars.len());
     let find = |from: usize, to: usize, wrong: &str| (from..to).find(|i| wrong.contains(chars[*i]));
     match text.style {
         ScalarStyle::Plain => {
             if "|>@%`".contains(chars[start]) || (in_brackets && chars[start] == ':') {
                 return bad("Put quotes around text that starts with this character", start);
             }
-            if let Some(at) = find(start, text.end, "\t") {
+            if let Some(at) = find(start, end, "\t") {
                 return bad(TABS, at);
             }
-            if let Some(at) = find(start, text.end, "?").filter(|_| in_brackets) {
+            if let Some(at) = find(start, end, "?").filter(|_| in_brackets) {
                 return bad("Put quotes around text with a question mark inside brackets", at);
             }
-            Ok(text.end)
+            Ok(end)
         }
         ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted => {
             let mut at = start + 1;
@@ -353,10 +359,10 @@ fn inside(chars: &[char], start: usize, text: &Text, in_brackets: bool) -> Resul
             Ok(at + 1)
         }
         ScalarStyle::Literal | ScalarStyle::Folded => {
-            let header = (start..text.end).take_while(|i| !"#\n".contains(chars[*i])).count();
+            let header = (start..end).take_while(|i| !"#\n".contains(chars[*i])).count();
             match find(start, start + header, "\t") {
                 Some(at) => bad(TABS, at),
-                None => Ok(text.end),
+                None => Ok(end),
             }
         }
     }
@@ -711,6 +717,9 @@ mod tests {
             ("[what?]", 1, 6),
             ("a: *nope", 1, 4),
             ("a: &b.c 1", 1, 6),
+            ("a: &b: x", 1, 6),
+            ("[&a? 1]", 1, 4),
+            ("a: &b: \"x\"\nc: 1\nd: 2", 1, 6),
             ("a: 1\nb: 2026-02-30", 2, 4),
             ("a: 1\nb: \u{7}", 2, 4),
             ("a: 1\n---\nb: 1", 2, 1),
@@ -756,6 +765,24 @@ mod tests {
             assert!(load(yaml).unwrap().get("a").is_some(), "{yaml}");
         }
         assert!(load("? \"a\n  b\"\n: 1").unwrap().get("a b").is_some());
+    }
+
+    #[test]
+    fn places_outside_the_text_do_not_panic() {
+        // The parser reports positions past the end for some directives.
+        assert_eq!(refused("\"%\u{a0}\n--- .2").code, "invalid_yaml");
+        for yaml in
+            ["%\u{a0}\n--- .2", "%\u{a0}\u{a0}é\n--- 'x'", "%é\n--- |\n  x", "%.5🏃\t`\n\"=\"#\n"]
+        {
+            let _ = load(yaml);
+        }
+    }
+
+    #[test]
+    fn hundreds_of_comments_may_touch_brackets() {
+        let rows: String =
+            (0..400).map(|n| format!("- {{value: {n}, unit: m}}#row {n}\n")).collect();
+        assert_eq!(load(&rows).unwrap().list().len(), 400);
     }
 
     #[test]

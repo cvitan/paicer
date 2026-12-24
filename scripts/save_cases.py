@@ -193,6 +193,8 @@ def handwritten():
     cases["tab after a colon"] = _with("  name: Test\n", "  name:\tTest\n")
     cases["tab after a space"] = _name("\tTest")
     cases["repeated anchor name"] = "x-a: &a 1\nx-b: &a 2\n" + BASE
+    cases["anchor touching a colon"] = _with("  name: Test", "  name: &n: Test")
+    cases["only control characters"] = _name('"\\x1f"')
     cases["empty key"] = _with("  name: Test\n", "  name: Test\n  : 1\n")
     cases["bracket never closed"] = _with("{value: 20, unit: m}", "{value: 20,")
     cases["block marker in braces"] = _with("unit: m}", "unit: >in}")

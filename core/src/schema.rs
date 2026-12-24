@@ -66,16 +66,21 @@ fn known(rule: &Value) {
     }
 }
 
+/// Python also counts four control characters as space.
+fn pattern(rule: &str) -> Regex {
+    Regex::new(&rule.replace("\\S", r"[^\s\x1c-\x1f]")).unwrap()
+}
+
 fn collect(node: &Value, out: &mut HashMap<String, Regex>) {
     match node {
         Value::Object(rows) => {
             for (key, value) in rows {
                 if let ("pattern", Value::String(rule)) = (key.as_str(), value) {
-                    out.insert(rule.clone(), Regex::new(rule).unwrap());
+                    out.insert(rule.clone(), pattern(rule));
                 }
                 if let ("patternProperties", Value::Object(rules)) = (key.as_str(), value) {
                     for rule in rules.keys() {
-                        out.insert(rule.clone(), Regex::new(rule).unwrap());
+                        out.insert(rule.clone(), pattern(rule));
                     }
                 }
                 collect(value, out);
@@ -366,6 +371,14 @@ mod tests {
     #[should_panic(expected = "uses maxLength")]
     fn an_unknown_rule_stops_the_tests() {
         known(&serde_json::json!({"properties": {"name": {"maxLength": 5}}}));
+    }
+
+    #[test]
+    fn space_means_what_it_means_in_python() {
+        for text in ["", " \t", "\u{1f}", "\u{1c}\u{85}\u{a0}"] {
+            assert!(!matches("\\S", text), "{text:?}");
+        }
+        assert!(matches("\\S", " x"));
     }
 
     #[test]
