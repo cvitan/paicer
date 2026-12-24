@@ -195,6 +195,15 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(access, "access-1")
     }
 
+    func testAnotherAccountMayHaveAnotherRegistration() async throws {
+        let signIn = signIn()
+        try await signIn.connect()
+        _ = await signIn.disconnect()
+        comesBack = ["code": "abc", "client_id": "oaiapp_2"]
+        // It gets past the registration. The made-up identity is for the first one.
+        await assertThrows(ChatGPTProblem.other("invalid_id_token")) { try await signIn.connect() }
+    }
+
     func testDecliningTheUseOfThePlan() async throws {
         grantedScopes = "openid profile email offline_access"
         let signIn = signIn()

@@ -6,7 +6,8 @@ struct BuildingScreen: View {
 
     var body: some View {
         Page {
-            ForEach(coach.weeks, id: \.week) { week in
+            // By place, because Coach may number two weeks the same until the check.
+            ForEach(Array(coach.weeks.enumerated()), id: \.offset) { _, week in
                 let count = week.workouts == 1 ? "1 workout" : "\(week.workouts) workouts"
                 if let found = coach.preview?.weeks.first(where: { $0.number == week.week }) {
                     NavigationLink {

@@ -362,6 +362,79 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(plans.plan, try Plan.read(yaml))
     }
 
+    func testAConversationThatCannotBeReadYetIsNotReplaced() async throws {
+        // iOS may start the app before the phone is unlocked for the first time.
+        let first = coach(Script(.says("When?")))
+        await send("A first 5K", to: first)
+        let file = root.appending(path: "Support/Coach/Creating.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        let settings = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let creating = Creating(
+            connection: PretendedConnection(isConnected: true), answers: Script(.says("Hi")),
+            plans: plans, conversations: store, settings: settings, today: { "2026-12-24" })
+        XCTAssertFalse(creating.coach.hasStarted)
+        await send("Another one", to: creating.coach)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+        XCTAssertEqual(store.unfinished()?.messages.map(\.text), ["A first 5K", "When?"])
+        creating.reload()
+        XCTAssertEqual(creating.coach.messages.map(\.text), ["A first 5K", "When?"])
+        let same = creating.coach
+        creating.reload()
+        XCTAssertTrue(creating.coach === same)
+    }
+
+    func testGoingOnIsNotCalledImproving() async throws {
+        let script = Script(
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w3-tue")),
+            .waits(MadeUpAnswer.writing("add_to_draft", "      - week: 3", id: "b"), after: 8))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        coach.carryOn()
+        for _ in 0..<2000 where coach.activity != .writing {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertEqual(coach.activity, .writing)
+        XCTAssertFalse(coach.isRevising)
+        coach.stop()
+    }
+
+    func testManyProblemsStayReadable() async throws {
+        let ids = (1...300).map { "            - {exercise: not_\($0)_an_exercise_paicer_knows, sets: 3, reps: 8}" }
+        let bad = """
+            schema_version: 1
+            plan: {id: x, name: X, units: metric, start_date: "2026-12-28", training_days: [1], overview: X}
+            phases:
+              - phase: 1
+                name: One
+                description: X
+                weeks:
+                  - week: 1
+                    description: X
+                    workouts:
+                      - id: a
+                        day: 1
+                        type: strength
+                        name: A
+                        description: X
+                        exercises:
+
+            """ + ids.map { "        " + $0 }.joined(separator: "\n") + "\n"
+        let script = Script(
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", bad, id: "a")), .says("Hm"))
+        let coach = coach(script)
+        await send("Strength", to: coach)
+        await build(coach)
+        let answer = try script.lastItem(2)
+        let object = try JSONSerialization.jsonObject(with: Data(answer.utf8)) as? [String: Any]
+        let errors = try XCTUnwrap(object?["errors"] as? [[String: Any]])
+        XCTAssertLessThan(answer.count, 13_000)
+        XCTAssertGreaterThan(errors.count, 20)
+        XCTAssertEqual(object?["more"] as? Int, 300 - errors.count)
+    }
+
     func testFinishedWeeksAreSavedWhileWriting() async throws {
         // The app is closed in the middle: nothing after the last finished week counts.
         let script = Script(

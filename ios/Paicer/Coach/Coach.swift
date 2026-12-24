@@ -30,6 +30,8 @@ final class Coach {
     private(set) var activity = Activity.waiting
     private(set) var problem: Trouble?
     private(set) var isDone = false
+    /// The saved conversation could not be read, so nothing here may replace it.
+    let isLockedOut: Bool
 
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var writing: Writing?
@@ -49,6 +51,7 @@ final class Coach {
         self.conversations = conversations
         self.plans = plans
         self.today = today
+        isLockedOut = conversations.isLocked
         conversation = conversations.unfinished() ?? Conversation()
         if !conversation.draft.isEmpty { show(Finished(conversation.draft, complete: true)) }
     }
@@ -66,7 +69,7 @@ final class Coach {
     /// Something is there that can go on later.
     var hasStarted: Bool { !conversation.messages.isEmpty && !isDone }
     /// The whole draft was written once, and is now being improved.
-    var isRevising: Bool { !conversation.draft.isEmpty && !conversation.isCutOff }
+    var isRevising: Bool { conversation.isWhole == true }
     /// The app was closed before Coach answered.
     var owesAnAnswer: Bool {
         guard activity == .waiting, problem == nil, hasStarted, !isBuilding, openOutline == nil
@@ -99,6 +102,7 @@ final class Coach {
         // What an earlier outline led to doesn't count any more.
         conversation.draft = ""
         conversation.isCutOff = false
+        conversation.isWhole = false
         weeks = []
         preview = nil
         let accepted =
@@ -361,8 +365,10 @@ final class Coach {
         guard !Task.isCancelled else { return nil }
         conversation.draft = draft
         conversation.isCutOff = false
+        conversation.isWhole = true
         show(finished)
-        let count = (try? JSONSerialization.jsonObject(with: Data(problems.utf8)) as? [Any])?.count ?? 1
+        let list = (try? JSONSerialization.jsonObject(with: Data(problems.utf8)) as? [Any]) ?? []
+        let count = problems == "[]" ? 0 : max(list.count, 1)
         if count == 0 {
             lastProblems = .max
             failedChecks = 0
@@ -371,7 +377,20 @@ final class Coach {
         // Fixing one problem after another is fine. Getting nowhere is not.
         failedChecks = count < lastProblems ? 1 : failedChecks + 1
         lastProblems = count
-        return #"{"valid":false,"errors":\#(problems.prefix(12_000))}"#
+        return Self.answer(list)
+    }
+
+    /// The first problems, and how many more there are.
+    private static func answer(_ problems: [Any]) -> String {
+        var shown: [Any] = [], size = 0
+        for problem in problems {
+            size += (try? JSONSerialization.data(withJSONObject: problem))?.count ?? 0
+            guard size < 12_000 else { break }
+            shown.append(problem)
+        }
+        var answer: [String: Any] = ["valid": false, "errors": shown]
+        if shown.count < problems.count { answer["more"] = problems.count - shown.count }
+        return Item(answer).json
     }
 
     private func finish() async -> String? {
@@ -405,6 +424,7 @@ final class Coach {
         guard finished.weeks.count > weeks.count else { return }
         conversation.draft = finished.text
         conversation.isCutOff = true
+        conversation.isWhole = false
         show(finished)
         save()
     }
@@ -414,7 +434,10 @@ final class Coach {
         if let plan = finished.plan { preview = plan }
     }
 
-    private func save() { if !isDone || activity == .waiting { try? conversations.save(conversation) } }
+    private func save() {
+        guard !isLockedOut, !isDone || activity == .waiting else { return }
+        try? conversations.save(conversation)
+    }
 }
 
 /// Text that arrives in pieces.

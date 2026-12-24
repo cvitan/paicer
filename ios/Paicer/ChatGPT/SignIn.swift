@@ -148,7 +148,10 @@ final class SignIn: Connection {
         }
         if let error = values["error"] { throw refusal(error) }
         let client = values["client_id"] ?? known ?? ""
-        guard known == nil || client == known else { throw ChatGPTProblem.otherAccount }
+        // After disconnecting, another account may have another registration.
+        guard known == nil || client == known || registration.subject == nil else {
+            throw ChatGPTProblem.otherAccount
+        }
         guard let code = values["code"], !code.isEmpty, client != Self.newClient,
             client.wholeMatch(of: /[A-Za-z0-9_-]{1,200}/) != nil
         else { throw ChatGPTProblem.other("registration_incomplete") }

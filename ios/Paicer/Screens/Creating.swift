@@ -17,6 +17,7 @@ final class Creating {
     private(set) var hasSeenPlanUse: Bool
 
     private let plans: PlanStore
+    @ObservationIgnored private let conversations: ConversationStore
     @ObservationIgnored private var current: Coach?
     @ObservationIgnored private let newCoach: () -> Coach
     @ObservationIgnored private let settings: UserDefaults
@@ -29,6 +30,7 @@ final class Creating {
         self.connection = connection
         self.settings = settings
         self.plans = plans
+        self.conversations = conversations
         hasSeenPlanUse = settings.bool(forKey: Self.planUse)
         newCoach = {
             Coach(answers: answers, conversations: conversations, plans: plans, today: today)
@@ -74,6 +76,14 @@ final class Creating {
             plansMade += 1
         }
         isOpen = true
+    }
+
+    /// The phone may be unlocked now.
+    func reload() {
+        guard let current, current.isLockedOut, !conversations.isLocked else { return }
+        current.stop()
+        self.current = nil
+        plansMade += 1
     }
 
     func close() { isOpen = false }

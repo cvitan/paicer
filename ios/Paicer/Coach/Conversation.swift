@@ -37,6 +37,8 @@ struct Conversation: Codable, Equatable {
     var draft = ""
     /// The draft ends after its last finished week, and Coach doesn't know that yet.
     var isCutOff = false
+    /// The draft was written to its end once. Missing in older conversations.
+    var isWhole: Bool?
 }
 
 /// Keeps the conversation private: outside the folder the Files app shows, and
@@ -48,6 +50,11 @@ struct ConversationStore {
     private var last: URL { folder.appending(path: "Conversation.json") }
 
     init(folder: URL) { self.folder = folder }
+
+    /// There is one, but the phone was not unlocked yet since it started.
+    var isLocked: Bool {
+        FileManager.default.fileExists(atPath: creating.path) && (try? Data(contentsOf: creating)) == nil
+    }
 
     func unfinished() -> Conversation? {
         guard let data = try? Data(contentsOf: creating) else { return nil }
