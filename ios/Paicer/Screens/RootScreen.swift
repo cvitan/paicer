@@ -31,10 +31,11 @@ struct RootScreen: View {
                 NavigationStack {
                     // The file can become shorter before the week is chosen again.
                     let shown = Binding { min(week, plan.weeks.count - 1) } set: { week = $0 }
-                    PlanTabs(plan: plan, dated: true, today: today, week: shown) {
+                    PlanTabs(plan: plan, dated: true, today: today, week: shown, store: store) {
                         showsSettings = true
                     }
                 }
+                .id(store.history.instance)
                 .sheet(isPresented: $showsSettings) {
                     SettingsScreen(
                         files: PlanFiles(store: store) {

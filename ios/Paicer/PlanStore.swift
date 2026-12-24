@@ -23,6 +23,29 @@ final class PlanStore {
 
     var plan: Plan? { if case .plan(let plan) = state { plan } else { nil } }
 
+    struct History: Codable {
+        let planID: String
+        var instance = UUID()
+        var ticks: [String: Date] = [:]
+    }
+
+    private(set) var history = History(planID: "")
+    private var historyFile: URL { support.appending(path: "Training.json") }
+
+    private func record(_ next: History) throws {
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try JSONEncoder().encode(next).write(to: historyFile, options: .atomic)
+        history = next
+    }
+
+    func toggle(_ id: String, at time: Date = Date()) throws {
+        guard plan?.weeks.contains(where: { $0.workouts.contains { $0.id == id } }) == true
+        else { return }
+        var next = history
+        next.ticks[id] = next.ticks[id] == nil ? time : nil
+        try record(next)
+    }
+
     private let current, old, support, lastGood: URL
     private let today: () -> String
 
@@ -45,6 +68,10 @@ final class PlanStore {
         }
         do {
             let found = try Self.read(current)
+            if exists(historyFile) {
+                history = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
+            }
+            if history.planID != found.plan.id { try record(History(planID: found.plan.id)) }
             state = .plan(found.plan)
             keepAsLastGood(found.yaml)
         } catch let error as PlanProblems {
@@ -77,7 +104,14 @@ final class PlanStore {
         {
             try keep(lastGood, name: good.plan.name)
         }
-        try replaceCurrent(with: candidate)
+        let previous = history
+        try record(History(planID: candidate.plan.id))
+        do {
+            try replaceCurrent(with: candidate)
+        } catch {
+            try record(previous)
+            throw error
+        }
     }
 
     /// Bring back the last version that was fine, after keeping the broken one.

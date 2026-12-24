@@ -7,6 +7,7 @@ struct WeekScreen: View {
     /// Shown large above the week. An example has its name in the bar instead.
     let title: String?
     @Binding var week: Int
+    var store: PlanStore?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,6 +19,21 @@ struct WeekScreen: View {
                     .padding(.horizontal, 16)
                     .accessibilityAddTraits(.isHeader)
             }
+            if let store {
+                let workouts = plan.weeks[week].workouts
+                let done = workouts.filter { store.history.ticks[$0.id] != nil }.count
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(done) of \(workouts.count) workouts complete")
+                        .font(.subheadline).foregroundStyle(Color.muted)
+                    HStack(spacing: 4) {
+                        ForEach(workouts.indices, id: \.self) { index in
+                            Capsule().fill(index < done ? Color.brand : Color.divider)
+                        }
+                    }
+                    .frame(height: 5)
+                }
+                .padding(.horizontal, 16).padding(.top, 6)
+            }
             WeekBar(title: weekTitle, week: $week, count: plan.weeks.count)
                 .padding([.horizontal, .top], 16)
             // Pages, so that swiping sideways changes the week.
@@ -25,7 +41,7 @@ struct WeekScreen: View {
                 LazyHStack(spacing: 0) {
                     ForEach(plan.weeks.indices, id: \.self) { index in
                         WeekPage(
-                            week: plan.weeks[index], dated: dated, today: today,
+                            week: plan.weeks[index], dated: dated, today: today, store: store,
                             hasEnded: dated && index == plan.weeks.count - 1
                                 && plan.weeks[index].end < today
                         )
@@ -89,19 +105,26 @@ struct WeekPage: View {
     let week: Week
     let dated: Bool
     let today: String
+    var store: PlanStore?
     /// This was the last week of the plan, and it is over.
     var hasEnded = false
 
     var body: some View {
         Page {
             ForEach(week.inDayOrder) { workout in
-                NavigationLink {
-                    WorkoutScreen(workout: workout, dated: dated)
-                } label: {
-                    WorkoutRow(
-                        workout: workout, dated: dated, isToday: dated && workout.date == today)
+                let isToday = dated && workout.date == today
+                HStack(spacing: 4) {
+                    NavigationLink {
+                        WorkoutScreen(workout: workout, dated: dated, store: store)
+                    } label: {
+                        WorkoutRow(workout: workout, dated: dated, isToday: isToday)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if let store { Tick(store: store, workout: workout) }
                 }
-                .buttonStyle(.plain)
+                .card(outlined: isToday)
             }
             MarkdownView(week.description)
                 .font(.subheadline)
@@ -132,7 +155,6 @@ private struct WorkoutRow: View {
             TitleAndDetail(title: workout.name, detail: detail, detailLines: 3)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .card(outlined: isToday)
     }
 
     private var day: String { isToday ? "Today" : Day.label(workout.date, dated: dated) }

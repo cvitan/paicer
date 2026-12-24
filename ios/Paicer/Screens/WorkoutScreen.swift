@@ -3,6 +3,7 @@ import SwiftUI
 struct WorkoutScreen: View {
     let workout: Workout
     let dated: Bool
+    var store: PlanStore?
 
     var body: some View {
         Page {
@@ -28,6 +29,7 @@ struct WorkoutScreen: View {
             if let strategy = workout.strategy { StrategyCard(strategy: strategy) }
 
             MarkdownView(workout.description).foregroundStyle(Color.muted).padding(4)
+            if let store { Tick(store: store, workout: workout, showsText: true).card() }
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -156,5 +158,35 @@ private struct StrategyCard: View {
             if let notes = strategy.notes { MarkdownView(notes, keepsLineBreaks: true).foregroundStyle(Color.muted) }
         }
         .card(.raised)
+    }
+}
+
+struct Tick: View {
+    let store: PlanStore
+    let workout: Workout
+    var showsText = false
+    @State private var failed = false
+
+    var body: some View {
+        let done = store.history.ticks[workout.id] != nil
+        Button {
+            do { try store.toggle(workout.id) } catch { failed = true }
+        } label: {
+            HStack {
+                if showsText {
+                    Text(done ? "Completed" : "Mark as done").font(.headline)
+                    Spacer()
+                }
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.title).foregroundStyle(done ? Color.brand : Color.muted)
+                    .frame(width: 44, height: 44)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(done ? "Untick" : "Mark as done") · \(workout.name)")
+        .accessibilityValue(done ? "Completed" : "Unticked")
+        .accessibilityIdentifier("tick-" + workout.id)
+        .alert("Couldn't save your checkmark", isPresented: $failed) { Button("OK") {} }
     }
 }

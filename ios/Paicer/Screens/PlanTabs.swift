@@ -7,6 +7,7 @@ struct PlanTabs: View {
     let dated: Bool
     let today: String
     @Binding var week: Int
+    var store: PlanStore?
     /// Given for the athlete's own plan, which has settings and no other title.
     var openSettings: (() -> Void)?
     @State private var tab = Tab.week
@@ -17,7 +18,7 @@ struct PlanTabs: View {
         TabView(selection: $tab) {
             WeekScreen(
                 plan: plan, dated: dated, today: today, title: openSettings == nil ? nil : "Your week",
-                week: $week)
+                week: $week, store: store)
                 .modifier(CreateBelow(isShown: openSettings == nil))
                 .tabItem { Label("Week", systemImage: "calendar") }
                 .tag(Tab.week)

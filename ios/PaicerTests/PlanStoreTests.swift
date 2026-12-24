@@ -49,6 +49,23 @@ final class PlanStoreTests: XCTestCase {
         ((try? FileManager.default.contentsOfDirectory(atPath: old.path)) ?? []).sorted()
     }
 
+    func testTicksSurviveRestartButNotStartingTheSamePlanAgain() throws {
+        let first = store()
+        try use("Spring", in: first)
+        let workouts = try XCTUnwrap(first.plan?.weeks.last?.workouts)
+        let time = Date(timeIntervalSince1970: 123)
+        try first.toggle(workouts[0].id, at: time)
+        let resumed = store()
+        XCTAssertEqual(resumed.history.ticks, [workouts[0].id: time])
+        try resumed.toggle(workouts[0].id)
+        XCTAssertTrue(store().history.ticks.isEmpty)
+        try resumed.toggle(workouts[1].id)
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+        try use("Spring", in: resumed)
+        XCTAssertNotEqual(first.history.instance, resumed.history.instance)
+        XCTAssertTrue(store().history.ticks.isEmpty)
+    }
+
     func testANewStoreHasNoPlan() {
         XCTAssertEqual(store().state, .none)
     }
