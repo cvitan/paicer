@@ -100,9 +100,13 @@ fn index(data: &V, today: &str, ticks: &[String]) -> BTreeMap<Key, Entry> {
             }
         }
     }
-    for (i, review) in rows(data, "reviews").into_iter().enumerate() {
+    // Inserting a note for one week must not renumber another week's notes.
+    let mut counts = BTreeMap::new();
+    for review in rows(data, "reviews") {
         let week = usize::try_from(review.get("week").unwrap().int()).unwrap_or_default();
+        let i = counts.entry(week).or_insert(0);
         entries.insert((week, format!("review {i}")), entry("Review", review, "", false));
+        *i += 1;
     }
     entries
 }

@@ -89,3 +89,15 @@ fn any_day_is_protected_when_ticked_or_in_a_past_week() {
         assert_eq!(result["errors"].as_array().unwrap().is_empty(), allowed, "{result}");
     }
 }
+
+#[test]
+fn inserting_a_review_leaves_other_weeks_alone() {
+    let later = "  - {week: 2, date: \"2027-01-17\", notes: Easy}\n";
+    let before = format!("{PLAN}\nreviews:\n{later}");
+    let after =
+        format!("{PLAN}\nreviews:\n  - {{week: 1, date: \"2027-01-10\", notes: Hard}}\n{later}");
+    let result: Value = serde_json::from_str(&compare(&before, &after, "2027-01-20", &[])).unwrap();
+    assert_eq!(result["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(result["changes"][0]["week"], 1);
+    assert!(result["changes"][0]["current"].is_null());
+}

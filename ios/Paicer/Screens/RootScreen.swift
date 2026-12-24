@@ -31,8 +31,18 @@ struct RootScreen: View {
                 NavigationStack {
                     // The file can become shorter before the week is chosen again.
                     let shown = Binding { min(week, plan.weeks.count - 1) } set: { week = $0 }
-                    PlanTabs(plan: plan, dated: true, today: today, week: shown, store: store) {
+                    PlanTabs(plan: plan, dated: true, today: today, week: shown,
+                        store: store.historyUnavailable ? nil : store) {
                         showsSettings = true
+                    }
+                }
+                .safeAreaInset(edge: .top) {
+                    if store.historyUnavailable {
+                        HStack {
+                            Text("Training history unavailable. Checkmarks and Coach are paused.")
+                            Button("Retry") { store.reload() }.frame(minHeight: 44)
+                        }
+                        .font(.subheadline).padding(.horizontal).background(Color.raised)
                     }
                 }
                 .id(store.history.instance)
@@ -63,6 +73,9 @@ struct RootScreen: View {
             creating.coach.times.opens()
         }
         .onChange(of: store.baseline) { creating.review.invalidateIfNeeded() }
+        .onChange(of: store.historyUnavailable) {
+            if store.historyUnavailable { creating.review.stop() }
+        }
         .onChange(of: store.history.instance) { creating.review.stop() }
         .onChange(of: phase) { if phase == .active { comeBack() } }
         .onReceive(

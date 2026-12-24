@@ -220,6 +220,93 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(try text(current), try yaml("Spring"))
     }
 
+    func testHistoryCreationFailureCanBeRetriedWithoutRestoringThePlan() throws {
+        try Data(yaml("Spring").utf8).write(to: current)
+        let folder = root.appending(path: "Support")
+        try Data().write(to: folder)
+        let first = store()
+        XCTAssertEqual(first.plan?.name, "Spring")
+        XCTAssertTrue(first.historyUnavailable)
+        first.reload()
+        XCTAssertTrue(first.historyUnavailable)
+        try FileManager.default.removeItem(at: folder)
+        first.reload()
+        XCTAssertFalse(first.historyUnavailable)
+        try first.toggle("w1-thu")
+        XCTAssertNotNil(store().history.ticks["w1-thu"])
+        XCTAssertTrue(oldNames().isEmpty)
+    }
+
+    func testBrokenHistoryNeverBreaksOrReplacesAValidPlan() throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-thu")
+        let file = root.appending(path: "Support/Coach/Training.json")
+        let good = try Data(contentsOf: file)
+        let damaged = Data(good.prefix(8))
+        try damaged.write(to: file)
+        let reopened = store()
+        XCTAssertEqual(reopened.plan?.name, "Spring")
+        XCTAssertTrue(reopened.historyUnavailable)
+        XCTAssertThrowsError(try reopened.toggle("w1-thu"))
+        XCTAssertFalse(reopened.isCurrent(reopened.baseline))
+        XCTAssertEqual(try Data(contentsOf: file), damaged)
+        try good.write(to: file)
+        reopened.reload()
+        XCTAssertFalse(reopened.historyUnavailable)
+        XCTAssertNotNil(reopened.history.ticks["w1-thu"])
+        XCTAssertTrue(oldNames().isEmpty)
+    }
+
+    func testUTF8MarkerSurvivesPreviewSaveAndUndo() throws {
+        let source = "\u{feff}" + (try yaml("Spring"))
+        try Data(source.utf8).write(to: current)
+        let first = store()
+        XCTAssertTrue(first.isCurrent(first.baseline))
+        try first.save(Preview(base: first.baseline, replacements: [edit]))
+        let changed = source.replacingOccurrences(of: edit.old, with: edit.new)
+        XCTAssertEqual(try Data(contentsOf: current), Data(changed.utf8))
+        let reopened = store()
+        XCTAssertTrue(reopened.canUndo)
+        try reopened.undo()
+        XCTAssertEqual(try Data(contentsOf: current), Data(source.utf8))
+    }
+
+    func testTickDuringChatKeepsAnswer() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let gate = Gate()
+        let script = Script(.opens(MadeUpAnswer.message("What changed?"), after: 7, gate))
+        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        review.send("Easy")
+        for _ in 0..<100 where gate.then == nil { await Task.yield() }
+        XCTAssertFalse(review.canBegin)
+        guard gate.then != nil else { review.stop(); return XCTFail("Answer did not start") }
+        try first.toggle("w1-thu")
+        gate.open()
+        await review.work?.value
+        XCTAssertNil(review.problem)
+        XCTAssertTrue(review.canBegin)
+        XCTAssertEqual(review.messages.last?.text, "What changed?")
+        XCTAssertEqual(script.questions.count, 1)
+    }
+
+    func testMixedCallsAskForOneProposal() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let call = MadeUpAnswer.call("propose_change", ["edits": [["old": edit.old, "new": edit.new]]])
+        let guide = MadeUpAnswer.call("read_guide", ["name": "plan-authoring.md"], id: "other")
+        let script = Script(.items([guide, call]), .calls(call))
+        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        review.send("Rename Thursday")
+        await review.work?.value
+        XCTAssertTrue(try script.lastItem(1).contains("propose_change on its own"))
+        XCTAssertNotNil(review.preview)
+        XCTAssertFalse(review.canBegin)
+        review.keep()
+        XCTAssertTrue(review.canBegin)
+    }
+
     func testANewStoreHasNoPlan() {
         XCTAssertEqual(store().state, .none)
     }

@@ -36,6 +36,7 @@ final class PlanStore {
         var ticks: [String: Date] = [:]
     }
 
+    private(set) var historyUnavailable = false
     private(set) var history = History(planID: "")
     private var historyFolder: URL { support.appending(path: "Coach") }
     private var historyFile: URL { historyFolder.appending(path: "Training.json") }
@@ -64,6 +65,9 @@ final class PlanStore {
     }
 
     private func record(_ next: History) throws {
+        guard !historyUnavailable || next.instance != history.instance else {
+            throw FileProblem(errorDescription: "Your training history is unavailable.")
+        }
         var folder = historyFolder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
@@ -71,6 +75,7 @@ final class PlanStore {
         try folder.setResourceValues(values)
         try JSONEncoder().encode(next).write(to: historyFile, options: .atomic)
         history = next
+        historyUnavailable = false
     }
 
     func toggle(_ id: String, at time: Date = Date()) throws {
@@ -103,10 +108,7 @@ final class PlanStore {
         }
         do {
             let found = try Self.read(current)
-            if exists(historyFile) {
-                history = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
-            }
-            if history.planID != found.plan.id { try record(History(planID: found.plan.id)) }
+            loadHistory(for: found.plan.id)
             yaml = found.yaml
             state = .plan(found.plan)
             keepAsLastGood(found.yaml)
@@ -116,6 +118,25 @@ final class PlanStore {
             let problem = Problem(
                 code: "unreadable_file", path: "$", message: error.localizedDescription)
             state = .broken([problem], canRestore: canRestore)
+        }
+    }
+
+    /// Keep the plan readable if private storage is unavailable. Don't overwrite
+    /// unreadable ticks or allow a proposal to change a possibly completed session.
+    private func loadHistory(for id: String) {
+        do {
+            if exists(historyFile) {
+                let saved = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
+                if saved.planID == id {
+                    history = saved
+                    historyUnavailable = false
+                    return
+                }
+            }
+            try record(History(planID: id))
+        } catch {
+            if history.planID != id { history = History(planID: id) }
+            historyUnavailable = true
         }
     }
 
@@ -167,10 +188,10 @@ final class PlanStore {
         errorDescription: "Your plan, checkmarks or day changed. Ask Coach for a new preview.")
 
     func isCurrent(_ base: Baseline) -> Bool {
-        plan != nil && baseline == base && (try? Data(contentsOf: current)) == base.bytes
+        !historyUnavailable && plan != nil && baseline == base && (try? Data(contentsOf: current)) == base.bytes
     }
 
-    var canUndo: Bool { history.undo?.saved == Data(yaml.utf8) }
+    var canUndo: Bool { !historyUnavailable && history.undo?.saved == Data(yaml.utf8) }
 
     func undo() throws {
         guard let undo = history.undo, canUndo else { throw Self.stale }
@@ -265,7 +286,10 @@ final class PlanStore {
             throw FileProblem(errorDescription: "That file is too large to be a plan.")
         }
         guard let data = try? Data(contentsOf: url) else { throw cannotOpen }
-        guard let yaml = String(data: data, encoding: .utf8) else {
+        // Foundation strips a leading UTF-8 marker. Preserve it for exact previews
+        // and reject malformed input that the Swift decoder would repair.
+        let yaml = String(decoding: data, as: UTF8.self)
+        guard data.elementsEqual(yaml.utf8) else {
             throw FileProblem(errorDescription: "That file isn't text.")
         }
         guard yaml.contains(where: { !$0.isWhitespace }) else {

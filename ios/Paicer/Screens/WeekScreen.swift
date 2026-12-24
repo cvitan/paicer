@@ -110,13 +110,14 @@ struct WeekPage: View {
     var store: PlanStore?
     let checkIn: (Int) -> Void
     let current: Bool
+    @Environment(Creating.self) private var creating
     @State private var failed = false
     /// This was the last week of the plan, and it is over.
     var hasEnded = false
 
     var body: some View {
         Page {
-            if let store, let number = store.invitation(on: today), current || number == week.number {
+            if let store, creating.review.canBegin, let number = store.invitation(on: today), current || number == week.number {
                 HStack(spacing: 4) {
                     Button { checkIn(number) } label: {
                         HStack(spacing: 12) {

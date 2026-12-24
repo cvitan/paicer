@@ -20,9 +20,11 @@ final class Review {
 
     var messages: [Message] { plans.history.messages ?? [] }
 
+    var canBegin: Bool { work == nil && preview == nil }
+
     // A local question, so opening the card never sends anything.
     func begin(_ number: Int) {
-        guard work == nil, preview == nil else { return }
+        guard canBegin else { return }
         problem = nil
         do {
             let text = "How hard did week \(number) feel overall?"
@@ -109,7 +111,8 @@ final class Review {
             let question = Question(instructions: Self.instructions, items: items, tools: Tool.reviewTools)
             let result = try await ask(question)
             try Task.checkCancellation()
-            guard plans.isCurrent(base) else { throw PlanStore.stale }
+            // An answer belongs to this plan instance even after midnight or a tick.
+            guard plans.history.instance == base.instance else { return }
             let calls = result.compactMap(ToolCall.init)
             if calls.isEmpty {
                 guard !arriving.isEmpty else { throw ChatGPTProblem.interrupted }
@@ -119,7 +122,10 @@ final class Review {
             items += result
             for call in calls {
                 let answer: String
-                if let edits = call.edits, calls.count == 1 {
+                if call.edits != nil, calls.count > 1 {
+                    answer = "Send propose_change on its own after reading the other results."
+                } else if let edits = call.edits {
+                    guard plans.isCurrent(base) else { throw PlanStore.stale }
                     do {
                         let checked = try await Task.detached {
                             try Preview(base: base, replacements: edits)
