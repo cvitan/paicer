@@ -20,8 +20,12 @@ final class CasesTests: XCTestCase {
         try JSONSerialization.jsonObject(with: Data(json.utf8))
     }
 
+    /// Compares as JSON text, because Swift calls `true` and `1` equal.
     private func same(_ one: Any?, _ other: Any?) -> Bool {
-        (one as? NSObject) == (other as? NSObject)
+        let text = { (value: Any?) in
+            try? JSONSerialization.data(withJSONObject: [value ?? NSNull()], options: .sortedKeys)
+        }
+        return text(one) != nil && text(one) == text(other)
     }
 
     /// Take every `computed` out of a plan, noting where it was.
@@ -64,6 +68,7 @@ final class CasesTests: XCTestCase {
                 let numbers = scope.dropFirst().split(separator: "d").compactMap { UInt64($0) }
                 let day = numbers.count > 1 ? numbers[1] : nil
                 let shown = try parsed(showPlan(yaml: yaml, week: numbers[0], day: day)) as? Object
+                XCTAssertTrue(same(shown?["errors"], []), "\(row["name"]!) \(scope)")
                 XCTAssertTrue(same(shown?["result"], want), "\(row["name"]!) \(scope)")
             }
         }
@@ -97,6 +102,11 @@ final class CasesTests: XCTestCase {
         thread.start()
         wait(for: [done], timeout: 10)
         XCTAssertEqual(problems, "[]")
+    }
+
+    func testTheComparisonTellsTrueFromOne() {
+        XCTAssertFalse(same(["a": true], ["a": 1]))
+        XCTAssertTrue(same(["a": 1, "b": NSNull()], ["b": NSNull(), "a": 1]))
     }
 
     func testExercisesAndUnits() {

@@ -57,20 +57,20 @@ def build():
 
 
 def simulator():
-    """Return the id of an available iPhone simulator."""
+    """Return the id of an iPhone simulator with the newest iOS."""
     listing = subprocess.check_output(
         ["xcrun", "simctl", "list", "devices", "available", "--json"], text=True, encoding="utf-8"
     )
     phones = [
-        device
+        ([int(part) for part in runtime.split(".iOS-")[1].split("-")], device["udid"])
         for runtime, devices in json.loads(listing)["devices"].items()
         if ".iOS-" in runtime
         for device in devices
         if device["name"].startswith("iPhone")
     ]
-    if not phones:
-        raise SystemExit("No iPhone simulator found. Add one in Xcode's settings.")
-    return phones[0]["udid"]
+    if not phones or max(phones)[0] < [17]:
+        raise SystemExit("No simulator with iOS 17 or later. Add one in Xcode's settings.")
+    return max(phones)[1]
 
 
 if __name__ == "__main__":
