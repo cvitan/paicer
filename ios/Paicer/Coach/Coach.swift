@@ -6,8 +6,9 @@ struct DraftWeek: Decodable, Equatable {
     let week, workouts: Int
 }
 
-/// Creates a plan by talking to the athlete. It asks ChatGPT, carries out the
-/// tools it wants to use, and lets nothing be written before the tap.
+/// Creates a plan by talking to the athlete. It asks ChatGPT and carries out the
+/// tools it wants to use. While the athlete reads the outline, Coach already
+/// writes, but nothing of that is shown, saved or made a plan before the tap.
 @MainActor @Observable
 final class Coach {
     enum Activity: Equatable { case waiting, thinking, reading, searching, writing, checking }
@@ -23,24 +24,33 @@ final class Coach {
     /// After so many, a draft in the short form is written out instead.
     private static let mostFailedShortChecks = 3
 
+    /// What Coach works with.
     private var conversation: Conversation
+    /// The conversation as it was when the outline appeared, while Coach
+    /// writes ahead. Only this is shown and saved, and typing goes back to it.
+    private var beforeWriting: Conversation?
+    private var isAhead: Bool { beforeWriting != nil }
     /// The answer that is arriving, which only counts once it is complete.
     private var arriving = ""
-    private(set) var weeks: [DraftWeek] = []
-    /// The finished weeks, as far as they can be opened.
-    private(set) var preview: Plan?
-    private(set) var activity = Activity.waiting
-    private(set) var problem: Trouble?
+    private var finishedWeeks: [DraftWeek] = []
+    private var doing = Activity.waiting
+    private var trouble: Trouble?
+    private(set) var progress = BuildProgress(for: nil)
     private(set) var isDone = false
     /// The saved conversation could not be read, so nothing here may replace it.
     let isLockedOut: Bool
     let times = BuildTimes()
 
-    @ObservationIgnored private var work: Task<Void, Never>?
+    /// Tests wait for it.
+    @ObservationIgnored private(set) var work: Task<Void, Never>?
     @ObservationIgnored private var writing: Writing?
     /// Of the last check that failed, and how often it did not get better.
     @ObservationIgnored private var lastProblems = Int.max
     @ObservationIgnored private var failedChecks = 0
+    /// The draft passed the last check.
+    @ObservationIgnored private var isValid = false
+    /// The athlete tapped while Coach was writing ahead.
+    @ObservationIgnored private var wasAhead = false
     @ObservationIgnored private let answers: Answering
     @ObservationIgnored private let conversations: ConversationStore
     @ObservationIgnored private let plans: PlanStore
@@ -56,14 +66,24 @@ final class Coach {
         self.today = today
         isLockedOut = conversations.isLocked
         conversation = conversations.unfinished() ?? Conversation()
-        if !conversation.draft.isEmpty { show(Finished(conversation.draft, complete: true)) }
+        progress = BuildProgress(for: conversation.outline)
+        if !conversation.draft.isEmpty {
+            show(Finished(conversation.draft, complete: true))
+            progress.writes(0, weeks: finishedWeeks.count, phase: nil)
+        }
     }
 
     var messages: [Message] {
+        if let beforeWriting { return beforeWriting.messages }
         guard !arriving.isEmpty else { return conversation.messages }
         return conversation.messages + [Message(id: Self.arrivingID, isCoach: true, text: arriving)]
     }
     private static let arrivingID = UUID()
+
+    // Writing ahead is a secret.
+    var activity: Activity { isAhead ? .waiting : doing }
+    var problem: Trouble? { isAhead ? nil : trouble }
+    var weeks: [DraftWeek] { isAhead ? [] : finishedWeeks }
 
     /// The card with the button Build this plan.
     var outline: Outline? { conversation.outline }
@@ -72,7 +92,7 @@ final class Coach {
     /// Something is there that can go on later.
     var hasStarted: Bool { !conversation.messages.isEmpty && !isDone }
     /// The whole draft was written once, and is now being improved.
-    var isRevising: Bool { conversation.isWhole == true }
+    private var isRevising: Bool { conversation.isWhole == true }
     /// Coach wrote something instead of building on. There is no chat to see it in.
     var saidWhileBuilding: String? {
         guard isBuilding, activity == .waiting, !isDone,
@@ -82,7 +102,7 @@ final class Coach {
     }
     /// The app was closed before Coach answered.
     var owesAnAnswer: Bool {
-        guard activity == .waiting, problem == nil, hasStarted, !isBuilding, openOutline == nil
+        guard activity == .waiting, problem == nil, hasStarted, !isBuilding, !isAhead, openOutline == nil
         else { return false }
         let last = conversation.items.last?.object["role"] as? String
         return last != "assistant" && last != "developer"
@@ -93,6 +113,7 @@ final class Coach {
     func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard activity == .waiting, !isDone, !text.isEmpty else { return }
+        throwAwayEarlyDraft()
         times.forget()
         // Even "yes" needs the tap.
         conversation.mayBuild = false
@@ -109,18 +130,15 @@ final class Coach {
     /// Only the button calls this.
     func build() {
         guard activity == .waiting, !isDone, let outline else { return }
+        if isAhead {
+            // Too early to be of use, or something went wrong.
+            if doing != .waiting || !conversation.draft.isEmpty { return takeOver(outline) }
+            throwAwayEarlyDraft()
+        }
         times.tapped()
         conversation.mayBuild = true
-        // What an earlier outline led to doesn't count any more.
-        conversation.draft = ""
-        conversation.isCutOff = false
-        conversation.isWhole = false
-        weeks = []
-        preview = nil
-        let accepted =
-            "The athlete tapped Build this plan. They accepted exactly this outline: "
-            + "\(outline.title). \(outline.when). \(outline.days.joined(separator: "; ")). "
-            + "\(outline.progression). The draft is empty." + guides(for: outline)
+        startDraft(for: outline)
+        let accepted = Self.accepted(outline) + " The draft is empty." + guides(for: outline)
         if let card = openOutline {
             conversation.items.append(card.answer(accepted))
         } else {
@@ -130,9 +148,94 @@ final class Coach {
         start()
     }
 
+    private static func accepted(_ outline: Outline) -> String {
+        "The athlete tapped Build this plan. They accepted exactly this outline: \(text(outline))"
+    }
+
+    private static func text(_ outline: Outline) -> String {
+        "\(outline.title). \(outline.when). \(outline.days.joined(separator: "; ")). \(outline.progression)."
+    }
+
+    /// What an earlier outline led to doesn't count any more.
+    private func startDraft(for outline: Outline) {
+        conversation.draft = ""
+        conversation.isCutOff = false
+        conversation.isWhole = false
+        finishedWeeks = []
+        isValid = false
+        progress = BuildProgress(for: outline)
+    }
+
+    // MARK: - Writing ahead
+
+    /// The athlete reads the outline that was just shown, so Coach can use the time.
+    private func writeAhead() {
+        guard !conversation.mayBuild, let card = openOutline, let outline else { return }
+        beforeWriting = conversation
+        startDraft(for: outline)
+        times.startsAhead()
+        conversation.items.append(
+            card.answer(
+                "The card is shown. The athlete is reading it and has not agreed to anything yet. "
+                    + "To shorten their wait, already prepare the draft for exactly this outline: "
+                    + "\(Self.text(outline)) finish_plan comes only after they tap Build this plan. "
+                    + "Write nothing to them. When the draft passes the check and matches the outline, "
+                    + "answer only: Ready. The draft is empty." + guides(for: outline)))
+        start()
+    }
+
+    /// The tap: from here on the early draft is an ordinary one.
+    private func takeOver(_ outline: Outline) {
+        let isWriting = doing != .waiting
+        // Another one may have been refused since.
+        let card = beforeWriting?.items.compactMap(ToolCall.init).last { $0.tool == .showOutline }?.id
+        times.tapped()
+        beforeWriting = nil
+        wasAhead = true
+        conversation.mayBuild = true
+        // Right after the card, because a call and its answer have to stay together.
+        let answered = conversation.items.lastIndex { $0.answers != nil && $0.answers == card }
+        let accepted = Item.text(
+            Self.accepted(outline) + " finish_plan is available now.", from: "developer")
+        conversation.items.insert(accepted, at: answered.map { $0 + 1 } ?? conversation.items.count)
+        save()
+        if isWriting { return }
+        if isValid {
+            doing = .checking
+            work = Task { await finishByItself() }
+        } else {
+            carryOn()
+        }
+    }
+
+    /// Coach found the draft ready before it could finish the plan itself.
+    private func finishByItself() async {
+        if await finish() != nil { end(nil) }
+    }
+
+    /// The athlete does something else than tapping, so that they want this
+    /// outline is not certain any more. Writing for it stops at once.
+    func throwAwayEarlyDraft() {
+        guard let beforeWriting else { return }
+        work?.cancel()
+        work = nil
+        writing = nil
+        arriving = ""
+        conversation = beforeWriting
+        self.beforeWriting = nil
+        finishedWeeks = []
+        isValid = false
+        progress = BuildProgress(for: outline)
+        trouble = nil
+        doing = .waiting
+        times.forget()
+    }
+
+    // MARK: - Going on and stopping
+
     /// Goes on after a problem, or after the app was closed.
     func carryOn() {
-        guard activity == .waiting, !isDone, openOutline == nil else { return }
+        guard activity == .waiting, !isDone, !isAhead, openOutline == nil else { return }
         times.goesOn()
         if conversation.mayBuild {
             if conversation.isCutOff {
@@ -162,14 +265,14 @@ final class Coach {
             .text(
                 "The athlete stopped building and wants to change the outline. They write next.",
                 from: "developer"))
-        problem = nil
+        trouble = nil
         save()
     }
 
     /// The athlete connected ChatGPT, so what was missing before is not any more.
     func connected() {
-        switch problem {
-        case .chatGPT(.notConnected), .chatGPT(.planNotAllowed), .chatGPT(.notEligible): problem = nil
+        switch trouble {
+        case .chatGPT(.notConnected), .chatGPT(.planNotAllowed), .chatGPT(.notEligible): trouble = nil
         default: break
         }
     }
@@ -187,6 +290,7 @@ final class Coach {
     }
 
     func stop() {
+        throwAwayEarlyDraft()
         guard activity != .waiting else { return }
         work?.cancel()
         work = nil
@@ -199,18 +303,20 @@ final class Coach {
         times.forget()
         conversations.discard()
         conversation = Conversation()
-        weeks = []
-        preview = nil
-        problem = nil
+        finishedWeeks = []
+        isValid = false
+        progress = BuildProgress(for: nil)
+        trouble = nil
     }
 
     // MARK: - The conversation
 
     private func start() {
-        problem = nil
+        trouble = nil
         lastProblems = .max
         failedChecks = 0
-        activity = .thinking
+        wasAhead = false
+        doing = .thinking
         save()
         work = Task { await run() }
     }
@@ -218,8 +324,8 @@ final class Coach {
     private func end(_ problem: Trouble?) {
         writing = nil
         arriving = ""
-        self.problem = problem
-        activity = .waiting
+        trouble = problem
+        doing = .waiting
         times.ended()
         save()
     }
@@ -233,9 +339,14 @@ final class Coach {
                 conversation.items.append(call.answer(answer))
                 save()
                 if failedChecks >= Self.mostFailedChecks { return end(.stuck) }
+                // The draft is ready, and only the tap is missing.
+                if call.tool == .finishPlan, isAhead { return end(nil) }
             }
             // Nothing new to answer: it is the athlete's turn.
-            if requests > 0, !asksAgain, conversation.items.last?.answers == nil { return end(nil) }
+            if requests > 0, !asksAgain, conversation.items.last?.answers == nil {
+                if wasAhead, isValid { return await finishByItself() }
+                return end(nil)
+            }
             asksAgain = false
             guard requests < Self.mostRequests else { return end(.stuck) }
             requests += 1
@@ -260,10 +371,10 @@ final class Coach {
     }
 
     private func ask() async throws {
-        let mayBuild = conversation.mayBuild
+        let mayWrite = mayWrite
         let question = Question(
             instructions: instructions, items: conversation.items,
-            tools: Tool.list(mayBuild: mayBuild))
+            tools: Tool.list(mayWrite: mayWrite, mayFinish: conversation.mayBuild), isAhead: isAhead)
         let draft = conversation.draft
         times.asks()
         for try await event in answers.ask(question) {
@@ -273,25 +384,34 @@ final class Coach {
                 times.retries()
             case .text(let piece):
                 times.receives(draft: false)
-                activity = .thinking
+                doing = .thinking
                 arriving += piece
             case .toolText(let name, let piece):
-                guard mayBuild else { continue }
+                guard mayWrite else { continue }
                 times.receives(draft: true)
-                activity = .writing
+                doing = .writing
                 let start = Tool(rawValue: name) == .addToDraft ? draft : ""
                 if writing == nil { writing = Writing(after: start) }
-                guard writing?.add(piece) == true, let text = writing?.text else { continue }
-                let finished = await times.phone { await Finished.of(text) }
-                guard !Task.isCancelled else { return }
-                keepFinishedWeeks(finished)
+                let hasNewWeek = writing?.add(piece) == true
+                if hasNewWeek, let text = writing?.text {
+                    let finished = await times.phone { await Finished.of(text) }
+                    guard !Task.isCancelled else { return }
+                    keepFinishedWeeks(finished)
+                }
+                if !isRevising, let writing {
+                    progress.writes(
+                        writing.lengthOfWeek, weeks: finishedWeeks.count, phase: writing.phase)
+                }
             case .finished(let items, let tokens):
                 times.answered(items.lazy.compactMap(ToolCall.init).first?.tool, tokens: tokens)
                 // Asking again would only use up the athlete's plan.
                 guard !items.isEmpty else { throw ChatGPTProblem.interrupted }
                 if !arriving.isEmpty {
-                    let message = Message(id: UUID(), isCoach: true, text: arriving)
-                    conversation.messages.append(message)
+                    // That a draft is ready was only meant for the app.
+                    if !isAhead, !(wasAhead && isValid) {
+                        let message = Message(id: UUID(), isCoach: true, text: arriving)
+                        conversation.messages.append(message)
+                    }
                     arriving = ""
                 }
                 if writing != nil {
@@ -301,12 +421,15 @@ final class Coach {
                     conversation.isCutOff = false
                 }
                 conversation.items += items
-                if activity == .writing { activity = .checking } else { activity = .thinking }
+                if doing == .writing { progress.checks() }
+                doing = doing == .writing ? .checking : .thinking
                 return
             }
         }
         throw ChatGPTProblem.interrupted
     }
+
+    private var mayWrite: Bool { conversation.mayBuild || isAhead }
 
     private var openCalls: [ToolCall] {
         // They are always at the end.
@@ -367,22 +490,26 @@ final class Coach {
     /// What Coach gets back. Nothing when it is the athlete's turn.
     private func carryOut(_ call: ToolCall) async -> String? {
         guard let tool = call.tool else { return "There is no such tool." }
-        if tool.writes && !conversation.mayBuild { return Self.refused }
+        if tool == .finishPlan, !conversation.mayBuild { return Self.refused }
+        if tool.writes, !mayWrite { return Self.refused }
         switch tool {
         case .readGuide:
-            activity = .reading
+            doing = .reading
             return Skill.guide(call["name"])
                 ?? "There is no such guide. The skill names the ones there are."
         case .searchExercises:
-            activity = .searching
+            doing = .searching
+            progress.searches()
             return ExerciseSearch.answer(call.terms)
         case .showOutline:
             if conversation.mayBuild { return "The outline is accepted already. Continue building." }
+            if isAhead { return "The athlete is still reading the outline. Continue with the draft for it." }
             guard let outline = call.outline else {
                 return "Not shown. It needs a title and at least one training day."
             }
             conversation.outline = outline
             end(nil)
+            writeAhead()
             return nil
         case .writeDraft:
             return await check(call.text)
@@ -403,7 +530,8 @@ final class Coach {
 
     /// Keeps the draft and returns the core's problems.
     private func check(_ draft: String) async -> String? {
-        activity = .checking
+        doing = .checking
+        progress.checks()
         let finished = await times.phone {
             await Task.detached { Finished(draft, complete: true) }.value
         }
@@ -413,6 +541,7 @@ final class Coach {
         conversation.isWhole = true
         show(finished)
         let count = finished.problems.count
+        isValid = count == 0
         times.checked(failed: count > 0)
         if count == 0 {
             lastProblems = .max
@@ -445,7 +574,8 @@ final class Coach {
     }
 
     private func finish() async -> String? {
-        activity = .checking
+        doing = .checking
+        progress.checks()
         let draft = conversation.draft
         let result = await times.phone {
             await Task.detached { Finished.candidate(draft) }.value
@@ -463,6 +593,7 @@ final class Coach {
             // Complete, so that Coach can go on from it later.
             for call in openCalls { conversation.items.append(call.answer("Saved.")) }
             isDone = true
+            progress.finishes()
             end(nil)
             try? conversations.finish()
             return nil
@@ -476,7 +607,8 @@ final class Coach {
 
     /// Keeps a draft that is still being written, unless that would lose weeks.
     private func keepFinishedWeeks(_ finished: Finished) {
-        guard finished.weeks.count > weeks.count else { return }
+        guard finished.weeks.count > finishedWeeks.count else { return }
+        isValid = false
         conversation.draft = finished.text
         conversation.isCutOff = true
         conversation.isWhole = false
@@ -485,36 +617,46 @@ final class Coach {
     }
 
     private func show(_ finished: Finished) {
-        weeks = finished.weeks
-        if let plan = finished.plan {
-            preview = plan
-            times.showsWeek()
-        }
+        finishedWeeks = finished.weeks
+        if !finishedWeeks.isEmpty { times.hasWeek() }
     }
 
     private func save() {
-        guard !isLockedOut, !isDone || activity == .waiting else { return }
+        guard !isAhead, !isLockedOut, !isDone || activity == .waiting else { return }
         try? conversations.save(conversation)
     }
 }
 
 /// Text that arrives in pieces.
 private struct Writing {
-    private(set) var text: String
+    private(set) var text = ""
+    /// Of the phase that is being written, once it is known.
+    private(set) var phase: String?
+    /// How much was written since the last week started.
+    private(set) var lengthOfWeek = 0
     private var line = ""
+    /// The first name in a phase is its own.
+    private var isNewPhase = false
 
     init(after start: String) {
-        text = start.isEmpty || start.hasSuffix("\n") ? start : start + "\n"
+        _ = add(start.isEmpty || start.hasSuffix("\n") ? start : start + "\n")
     }
 
     /// Whether a week or phase just started, so that the one before is finished.
     mutating func add(_ piece: String) -> Bool {
         text += piece
+        lengthOfWeek += piece.count
         var started = false
         for part in piece.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             if part.offset > 0 {
                 let line = line.trimmingCharacters(in: .whitespaces)
                 started = started || line.hasPrefix("- week:") || line.hasPrefix("- phase:")
+                if line.hasPrefix("- week:") { lengthOfWeek = 0 }
+                if line.hasPrefix("- phase:") { isNewPhase = true }
+                if isNewPhase, line.hasPrefix("name:") {
+                    isNewPhase = false
+                    phase = line.dropFirst(5).trimmingCharacters(in: CharacterSet(charactersIn: " \"'"))
+                }
                 self.line = ""
             }
             line += part.element
@@ -528,11 +670,9 @@ private struct Finished {
     /// What Coach wrote.
     let text: String
     let weeks: [DraftWeek]
-    /// Nothing while a mistake keeps the plan from opening.
-    let plan: Plan?
     /// Of a complete draft.
     let problems: [Problem]
-    /// The ordinary plan the text stands for. Only this is shown and saved.
+    /// The ordinary plan the text stands for. Only this is saved.
     private let yaml: String
 
     init(_ draft: String, complete: Bool) {
@@ -548,7 +688,6 @@ private struct Finished {
         weeks = answer?.weeks ?? []
         problems = answer?.errors
             ?? [Problem(code: "internal_error", path: "$", message: "This draft can't be read.")]
-        plan = weeks.isEmpty ? nil : try? Plan.read(yaml)
     }
 
     /// Away from the main thread, because a long plan takes a moment.

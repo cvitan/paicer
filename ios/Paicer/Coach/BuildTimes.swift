@@ -16,11 +16,13 @@ final class BuildTimes {
         var retries = 0
     }
 
-    // Since the tap.
-    private(set) var firstDraft: Duration?
-    private(set) var firstWeek: Duration?
-    private(set) var valid: Duration?
-    private(set) var opened: Duration?
+    private enum Moment { case firstDraft, firstWeek, valid, opened }
+    private var moments: [Moment: Duration] = [:]
+    // Since the tap, which is how long the athlete waits. Less than zero if it happened before.
+    var firstDraft: Duration? { sinceTap(.firstDraft) }
+    var firstWeek: Duration? { sinceTap(.firstWeek) }
+    var valid: Duration? { sinceTap(.valid) }
+    var opened: Duration? { sinceTap(.opened) }
 
     private(set) var requests: [Request] = []
     /// Reading and checking on the phone. Some of it runs while an answer arrives.
@@ -31,6 +33,8 @@ final class BuildTimes {
     private(set) var continued = 0
 
     private let now: () -> Duration
+    /// The first request, which can come before the tap.
+    private var start: Duration?
     private var tap: Duration?
     private var asked = Duration.zero
 
@@ -57,23 +61,29 @@ final class BuildTimes {
 
     // MARK: - What happens
 
-    func tapped() {
+    /// Coach writes while the athlete still reads the outline.
+    func startsAhead() {
         forget()
         #if DEBUG
-            tap = now()
+            start = now()
         #endif
+    }
+
+    func tapped() {
+        if start == nil || tap != nil { startsAhead() }
+        tap = start == nil ? nil : now()
     }
 
     /// The build was given up, so what follows is not part of it.
     func forget() {
-        (firstDraft, firstWeek, valid, opened, tap) = (nil, nil, nil, nil, nil)
+        (moments, start, tap) = ([:], nil, nil)
         (requests, onPhone, failedChecks, corrections, continued) = ([], .zero, 0, 0, 0)
     }
 
-    func goesOn() { if tap != nil { continued += 1 } }
+    func goesOn() { if start != nil { continued += 1 } }
 
     func asks() {
-        guard tap != nil else { return }
+        guard start != nil else { return }
         asked = now()
         requests.append(Request())
     }
@@ -82,7 +92,7 @@ final class BuildTimes {
 
     func receives(draft: Bool) {
         change { if $0.firstAnswer == nil { $0.firstAnswer = now() - asked } }
-        if draft { mark(\.firstDraft) }
+        if draft { mark(.firstDraft) }
     }
 
     func answered(_ tool: Tool?, tokens: Int?) {
@@ -92,17 +102,17 @@ final class BuildTimes {
             $0.end = now() - asked
             $0.outputTokens = tokens
         }
-        if tool == .editDraft, tap != nil { corrections += 1 }
+        if tool == .editDraft, start != nil { corrections += 1 }
     }
 
-    func checked(failed: Bool) { if tap != nil, failed { failedChecks += 1 } }
-    func showsWeek() { mark(\.firstWeek) }
-    func isValid() { mark(\.valid) }
+    func checked(failed: Bool) { if start != nil, failed { failedChecks += 1 } }
+    func hasWeek() { mark(.firstWeek) }
+    func isValid() { mark(.valid) }
 
     func phone<T>(_ work: () async -> T) async -> T {
-        let start = now()
+        let began = now()
         let result = await work()
-        if tap != nil { onPhone += now() - start }
+        if start != nil { onPhone += now() - began }
         return result
     }
 
@@ -115,17 +125,22 @@ final class BuildTimes {
     /// The plan is on the screen.
     func opens() {
         guard valid != nil, opened == nil else { return }
-        mark(\.opened)
+        mark(.opened)
         ended()
     }
 
-    private func mark(_ moment: ReferenceWritableKeyPath<BuildTimes, Duration?>) {
-        guard let tap, self[keyPath: moment] == nil else { return }
-        self[keyPath: moment] = now() - tap
+    private func mark(_ moment: Moment) {
+        guard start != nil, moments[moment] == nil else { return }
+        moments[moment] = now()
+    }
+
+    private func sinceTap(_ moment: Moment) -> Duration? {
+        guard let tap, let time = moments[moment] else { return nil }
+        return time - tap
     }
 
     private func change(_ edit: (inout Request) -> Void) {
-        guard tap != nil, !requests.isEmpty else { return }
+        guard start != nil, !requests.isEmpty else { return }
         edit(&requests[requests.count - 1])
     }
 
@@ -141,7 +156,8 @@ final class BuildTimes {
         }
         return ([
             "Build: first draft \(Self.text(firstDraft)), first week \(Self.text(firstWeek)), "
-                + "valid \(Self.text(valid)), opened \(Self.text(opened))",
+                + "valid \(Self.text(valid)), opened \(Self.text(opened)), "
+                + "written ahead \(Self.text(tap.flatMap { tap in start.map { tap - $0 } }))",
             "  requests \(requests.count), retries \(requests.map(\.retries).reduce(0, +)), "
                 + "failed checks \(failedChecks), corrections \(corrections), continued \(continued), "
                 + "output tokens \(tokens), ChatGPT \(Self.text(network)), phone \(Self.text(onPhone))",

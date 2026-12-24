@@ -13,6 +13,8 @@ extension Color {
     static let brand = Color(light: 0xC95829, dark: 0xDE7848)
     /// Workout data, such as a pace, and Coach.
     static let data = Color(light: 0x245D76, dark: 0xABD9EB)
+    /// A soft orange next to the other two, for pictures only.
+    static let sand = Color(light: 0xD9A98F, dark: 0x8A523A)
     static let mainButton = Color(light: 0xA33F18, dark: 0xDE7848)
     static let onMainButton = Color(light: 0xFFFFFF, dark: 0x151616)
     static let outline = Color.ink.opacity(0.35)

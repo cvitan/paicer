@@ -50,13 +50,16 @@ struct RootScreen: View {
         }
         // Settings shows it itself, because it covers this screen.
         .showsCreating(when: !showsSettings)
-        .onChange(of: creating.coach.isDone) {
-            if creating.coach.isDone {
-                showCurrentWeek()
-                showsSettings = false
-                creating.close()
-                creating.coach.times.opens()
-            }
+        .task(id: creating.coach.isDone) {
+            guard creating.coach.isDone else { return }
+            showCurrentWeek()
+            // The last blocks fall into place, also when the draft was complete before the tap.
+            try? await Task.sleep(for: .seconds(1))
+            // Closed by hand meanwhile, and another one was started.
+            guard !Task.isCancelled else { return }
+            showsSettings = false
+            creating.close()
+            creating.coach.times.opens()
         }
         .onChange(of: phase) { if phase == .active { comeBack() } }
         .onReceive(

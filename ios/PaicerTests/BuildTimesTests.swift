@@ -24,9 +24,9 @@ final class BuildTimesTests: XCTestCase {
         times.receives(draft: true)
         time += .seconds(4)
         times.receives(draft: true)
-        times.showsWeek()
+        times.hasWeek()
         time += .seconds(5)
-        times.showsWeek()
+        times.hasWeek()
         times.answered(.writeDraft, tokens: 2800)
         await times.phone { time += .seconds(1) }
         times.checked(failed: true)
@@ -64,6 +64,36 @@ final class BuildTimesTests: XCTestCase {
         XCTAssertNil(times.opened)
     }
 
+    func testWritingAheadCountsButTheWaitStartsWithTheTap() {
+        let times = times()
+        times.startsAhead()
+        times.asks()
+        time = .seconds(4)
+        times.receives(draft: true)
+        time = .seconds(10)
+        times.tapped()
+        XCTAssertEqual(times.firstDraft, .seconds(-6))
+        times.hasWeek()
+        time = .seconds(30)
+        times.answered(.writeDraft, tokens: 2000)
+        times.isValid()
+        XCTAssertEqual(times.firstWeek, .zero)
+        XCTAssertEqual(times.valid, .seconds(20))
+        XCTAssertEqual(times.requests.map(\.end), [.seconds(30)])
+        XCTAssertTrue(times.report.contains("written ahead 10.00"), times.report)
+    }
+
+    func testADraftNobodyWantedIsNotLogged() {
+        var reports: [String] = []
+        let times = BuildTimes(now: { .zero }, log: { reports.append($0) })
+        times.startsAhead()
+        times.asks()
+        times.ended()
+        times.forget()
+        XCTAssertEqual(reports, [])
+        XCTAssertEqual(times.requests, [])
+    }
+
     func testAFinishedBuildIsLoggedOnce() {
         var reports: [String] = []
         let times = BuildTimes(now: { .zero }, log: { reports.append($0) })
@@ -84,7 +114,7 @@ final class BuildTimesTests: XCTestCase {
         times.asks()
         times.answered(.searchExercises, tokens: 5)
         times.checked(failed: true)
-        times.showsWeek()
+        times.hasWeek()
         times.goesOn()
         await times.phone { time += .seconds(1) }
         XCTAssertEqual(times.requests, [])

@@ -86,7 +86,10 @@ final class Creating {
         plansMade += 1
     }
 
-    func close() { isOpen = false }
+    func close() {
+        isOpen = false
+        current?.throwAwayEarlyDraft()
+    }
 
     func sawPlanUse() {
         hasSeenPlanUse = true

@@ -57,6 +57,10 @@ struct ChatScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .onChange(of: draft.text) {
+            // They probably want something else than the outline.
+            if !draft.text.allSatisfy(\.isWhitespace) { coach.throwAwayEarlyDraft() }
+        }
         .onChange(of: coach.activity) {
             // For VoiceOver, once the answer is complete.
             guard coach.activity == .waiting, coach.problem == nil else { return }

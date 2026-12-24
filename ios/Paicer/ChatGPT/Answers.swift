@@ -10,6 +10,8 @@ struct Question {
     let items: [Item]
     /// A JSON list.
     let tools: String
+    /// The athlete doesn't know about it, so a problem must not show anywhere.
+    var isAhead = false
 }
 
 enum AnswerEvent: Equatable {
@@ -56,7 +58,9 @@ final class OpenAI: Answering {
                 } catch {
                     // The next question looks for a model again, in case that was it.
                     model = nil
-                    if let problem = error as? ChatGPTProblem { connection.refused(problem) }
+                    if let problem = error as? ChatGPTProblem, !question.isAhead {
+                        connection.refused(problem)
+                    }
                     stream.finish(throwing: error)
                 }
             }
@@ -289,8 +293,16 @@ struct AnswerReader {
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
         }
 
+        /// Everything else is recorded for what the athlete does next.
+        private static func isWriting(_ file: URL) -> Bool {
+            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            return text.contains("_call_") && !text.contains("show_outline")
+        }
+
         func ask(_ question: Question) -> AsyncThrowingStream<AnswerEvent, Error> {
-            let file = files.isEmpty ? nil : files.removeFirst()
+            var file = files.first
+            if question.isAhead, let next = file, !Self.isWriting(next) { file = nil }
+            if file != nil { files.removeFirst() }
             let isSlow = isSlow
             return AsyncThrowingStream { stream in
                 Task.detached {

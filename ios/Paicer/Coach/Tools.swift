@@ -77,7 +77,8 @@ enum Tool: String, CaseIterable {
     case editDraft = "edit_draft"
     case finishPlan = "finish_plan"
 
-    /// Only offered, and only carried out, after the tap.
+    /// Only offered, and only carried out, for an outline the athlete sees.
+    /// `finish_plan` also needs their tap.
     var writes: Bool {
         switch self {
         case .readGuide, .searchExercises, .showOutline: false
@@ -86,8 +87,9 @@ enum Tool: String, CaseIterable {
     }
 
     /// OpenAI accepts tools only inside a namespace here.
-    static func list(mayBuild: Bool) -> String {
-        let tools = allCases.filter { mayBuild || !$0.writes }.map(\.description)
+    static func list(mayWrite: Bool, mayFinish: Bool) -> String {
+        let tools = allCases.filter { $0 == .finishPlan ? mayFinish : mayWrite || !$0.writes }
+            .map(\.description)
         let space: [String: Any] = [
             "type": "namespace", "name": "paicer", "description": "Paicer's training plan tools",
             "tools": tools,
