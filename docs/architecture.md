@@ -37,6 +37,12 @@ The Claude Code and Codex plugin contains no logic. Its two skills tell the assi
 | `guides/` | Coaching rules and plan authoring, the originals |
 | `evals/` | Trials of the skills with a real assistant |
 
+## Website and visual identity
+
+GitHub Pages publishes [site/](../site/) directly from main. The homepage and privacy page share [style.css](../site/style.css) and [paicer.svg](../site/paicer.svg). The SVG contains the full P, including its position and stroke. Use it directly on warm oat (#ECDEC4) and keep the stem flush with the bottom edge.
+
+Use burnt orange (#C95829) for the mark, a deeper orange for buttons with white labels, and ocean blue for workout data and Coach. The site uses system fonts. The example week pairs each radio button with a session through CSS, so the chart and its text work without scripts. The dark phone illustration shows the proposed iPhone experience, including Coach.
+
 ## Plans name no service
 
 A plan describes training, not Garmin workouts. It keeps the athlete's own units and Paicer's own words, such as `work`, `rpe` and `sec_per_km`. The one exception is `delivery.garmin.enabled`, which only says whether to send a workout.
