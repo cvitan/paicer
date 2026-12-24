@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -338,13 +339,44 @@ def test_review_reports_sync_state_and_plan_units(config_home, review_plan):
     assert (logged["weight"], logged["weightUnit"]) == (50.0, "lb")
 
 
-def test_piped_output_keeps_special_characters(tmp_path):
-    """Windows gives piped programs an older encoding, without ✓, → or emoji."""
+@pytest.mark.parametrize("forced", [{}, {"PYTHONIOENCODING": "cp1252"}], ids=["system", "cp1252"])
+def test_piped_output_keeps_special_characters(tmp_path, forced):
+    """Windows gives piped programs an older encoding, without ✓, → or emoji.
+
+    On Windows the first case is exactly that. The second imitates it elsewhere.
+    """
     data = make_plan(workout(id="easy", name="Easy → 🏃"))
     path = tmp_path / "plan.yaml"
     path.write_text(written(data), encoding="utf-8")
-    env = dict(os.environ, PAICER_HOME=str(tmp_path), PYTHONUTF8="0", PYTHONIOENCODING="cp1252")
-    command = [sys.executable, "-c", "from paicer.cli import main; main()", "plan", "show", "w1"]
-    shown = subprocess.run([*command, "--plan", str(path)], env=env, capture_output=True)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env |= {"PAICER_HOME": str(tmp_path), **forced}
+    command = [sys.executable, "-X", "utf8=0", "-c", "from paicer.cli import main; main()"]
+    shown = subprocess.run(
+        [*command, "plan", "show", "w1", "--plan", str(path)], env=env, capture_output=True
+    )
     assert shown.returncode == 0, shown.stderr
     assert "Easy → 🏃" in shown.stdout.decode("utf-8")
+
+
+def test_piped_output_keeps_odd_file_names(monkeypatch):
+    """Linux file names need not be text. Python's own error handling prints them."""
+    from paicer.cli import main
+
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="surrogateescape")
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(sys, "argv", ["paicer", "version"])
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert not stopped.value.code
+    assert (stream.encoding, stream.errors) == ("utf-8", "surrogateescape")
+
+
+@pytest.mark.parametrize("stream", [None, io.StringIO()], ids=["none", "replaced"])
+def test_output_may_be_missing_or_replaced(monkeypatch, stream):
+    from paicer.cli import main
+
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(sys, "argv", ["paicer", "version"])
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert not stopped.value.code

@@ -1,3 +1,4 @@
+import io
 import sys
 
 import click
@@ -224,8 +225,9 @@ def main():
     # Windows gives output that another program reads, such as a coding agent,
     # an older encoding. Without this, printing ✓ or emoji ends in an error.
     for stream in (sys.stdout, sys.stderr):
-        if not stream.isatty():
-            stream.reconfigure(encoding="utf-8")
+        # A program that starts Paicer can also remove or replace them.
+        if isinstance(stream, io.TextIOWrapper) and not stream.isatty():
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
     cli()
 
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-23)
 
 Paicer's plan rules now run on a new, faster core. Your plans, commands and documents stay the same.
 
@@ -19,6 +19,10 @@ Paicer's plan rules now run on a new, faster core. Your plans, commands and docu
 - **Special characters on Windows.** Dashes, accents and emoji in a plan are now read correctly.
 - **Sync on Windows with an assistant.** `paicer sync` no longer reports an error after a successful upload when Claude Code, Codex or another program runs it.
 - **Start dates near the year 9999.** They now give a clear problem instead of an error.
+
+### Upgrading from 0.4.1
+
+Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it. Your plan file doesn't change.
 
 ## 0.4.1 (2026-12-23)
 
