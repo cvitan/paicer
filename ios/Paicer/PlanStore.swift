@@ -1,0 +1,156 @@
+import Foundation
+import Observation
+
+/// A plan that was read and checked, but is not the current one yet.
+struct Candidate {
+    let yaml: String
+    let plan: Plan
+}
+
+struct FileProblem: LocalizedError {
+    let errorDescription: String?
+}
+
+/// Keeps one current plan as a YAML file the athlete can see in the Files app.
+/// Every plan it replaces is kept, and so is the last version that was fine.
+@MainActor @Observable
+final class PlanStore {
+    enum State: Equatable {
+        case none, plan(Plan), broken([Problem], canRestore: Bool)
+    }
+
+    private(set) var state = State.none
+
+    private let current, old, support, lastGood: URL
+    private let today: () -> String
+
+    init(documents: URL, support: URL, today: @escaping () -> String) {
+        current = documents.appendingPathComponent("Plan.yaml")
+        old = documents.appendingPathComponent("Old plans")
+        self.support = support
+        lastGood = support.appendingPathComponent("Last good plan.yaml")
+        self.today = today
+        reload()
+    }
+
+    /// Read the plan file again, because other apps can change it.
+    func reload() {
+        guard exists(current) else {
+            let missing = Problem(
+                code: "missing_file", path: "$", message: "Your plan file is missing.")
+            state = canRestore ? .broken([missing], canRestore: true) : .none
+            return
+        }
+        do {
+            let found = try Self.read(current)
+            state = .plan(found.plan)
+            keepAsLastGood(found.yaml)
+        } catch let error as PlanProblems {
+            state = .broken(error.problems, canRestore: canRestore)
+        } catch {
+            let problem = Problem(
+                code: "unreadable_file", path: "$", message: error.localizedDescription)
+            state = .broken([problem], canRestore: canRestore)
+        }
+    }
+
+    /// Read and check a file the athlete picked. Changes nothing. May wait for
+    /// iCloud, so call it away from the main thread.
+    nonisolated func candidate(at url: URL) throws -> Candidate {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        var result: Result<Candidate, Error> = .failure(Self.cannotOpen)
+        NSFileCoordinator().coordinate(readingItemAt: url, error: nil) { url in
+            result = Result { try Self.read(url) }
+        }
+        return try result.get()
+    }
+
+    /// Make it the current plan, after keeping the one it replaces.
+    func use(_ candidate: Candidate) throws {
+        try keepCurrent()
+        // The good version of a broken or deleted plan is about to be forgotten.
+        if let good = try? Self.read(lastGood),
+            (try? Data(contentsOf: current)) != Data(good.yaml.utf8)
+        {
+            try keep(lastGood, name: good.plan.name)
+        }
+        try replaceCurrent(with: candidate)
+    }
+
+    /// Bring back the last version that was fine, after keeping the broken one.
+    func restore() throws {
+        let good = try Self.read(lastGood)
+        try keepCurrent()
+        try replaceCurrent(with: good)
+    }
+
+    // MARK: - Files
+
+    private var canRestore: Bool { (try? Self.read(lastGood)) != nil }
+
+    private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+
+    private func replaceCurrent(with candidate: Candidate) throws {
+        try Data(candidate.yaml.utf8).write(to: current, options: .atomic)
+        keepAsLastGood(candidate.yaml)
+        state = .plan(candidate.plan)
+    }
+
+    /// Not worth failing for: the plan itself is safe, and the next start tries again.
+    private func keepAsLastGood(_ yaml: String) {
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try? Data(yaml.utf8).write(to: lastGood, options: .atomic)
+    }
+
+    private func keepCurrent() throws {
+        guard exists(current) else { return }
+        let name = (try? Self.read(current)) ?? (try? Self.read(lastGood))
+        try keep(current, name: name?.plan.name ?? "Plan")
+    }
+
+    /// Copy a file to Old plans, under a name nothing else has.
+    private func keep(_ file: URL, name: String) throws {
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        let name = "\(Self.fileName(name)) \(today())"
+        var target = old.appendingPathComponent("\(name).yaml")
+        var count = 2
+        while exists(target) {
+            target = old.appendingPathComponent("\(name) \(count).yaml")
+            count += 1
+        }
+        try FileManager.default.copyItem(at: file, to: target)
+    }
+
+    private nonisolated static let cannotOpen = FileProblem(
+        errorDescription: "Paicer couldn't open that file.")
+
+    private nonisolated static func read(_ url: URL) throws -> Candidate {
+        // A URL remembers the size of a file it has seen before.
+        var url = url
+        url.removeAllCachedResourceValues()
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            throw cannotOpen
+        }
+        guard size <= 1_000_000 else {
+            throw FileProblem(errorDescription: "That file is too large to be a plan.")
+        }
+        guard let data = try? Data(contentsOf: url) else { throw cannotOpen }
+        guard let yaml = String(data: data, encoding: .utf8) else {
+            throw FileProblem(errorDescription: "That file isn't text.")
+        }
+        guard yaml.contains(where: { !$0.isWhitespace }) else {
+            throw FileProblem(errorDescription: "That file is empty.")
+        }
+        return Candidate(yaml: yaml, plan: try Plan.read(yaml))
+    }
+
+    /// A plan's name without what a file name cannot hold.
+    private static func fileName(_ name: String) -> String {
+        let bad = CharacterSet(charactersIn: "/:").union(.newlines).union(.controlCharacters)
+        var name = name.components(separatedBy: bad).joined(separator: "-")
+        // File names hold at most 255 bytes. Leave room for the date and number.
+        while name.utf8.count > 200 { name.removeLast() }
+        return name.hasPrefix(".") ? "-" + name.dropFirst() : name
+    }
+}
