@@ -3,6 +3,12 @@ name: Claude Code Review
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
+    # Same documentation and website paths as the Test workflow.
+    paths-ignore:
+      - "docs/**"
+      - "site/**"
+      - "README.md"
+      - "CHANGELOG.md"
 
 # A new push replaces a review still running on the previous commit.
 concurrency:
