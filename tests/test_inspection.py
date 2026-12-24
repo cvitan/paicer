@@ -48,7 +48,7 @@ def configured(tmp_path):
     data["phases"][0]["training_days"] = [3]
     data["reviews"] = [{"week": 1, "date": "2026-01-12", "notes": "private"}]
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    (tmp_path / "config").write_text(f'plan = "{path}"', encoding="utf-8")
+    (tmp_path / "config").write_text(f"plan = '{path}'", encoding="utf-8")
     return path
 
 

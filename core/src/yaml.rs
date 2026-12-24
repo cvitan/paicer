@@ -526,7 +526,8 @@ fn int(text: &str) -> Option<i128> {
         }
         total
     };
-    Some(if minus { -value } else { value })
+    // Leaves room to count on from the largest number.
+    (value.unsigned_abs() < 10u128.pow(38)).then(|| if minus { -value } else { value })
 }
 
 fn float(text: &str) -> Option<f64> {

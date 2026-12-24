@@ -41,7 +41,7 @@ def test_examples(path, tmp_path):
 def test_bad_input(tmp_path, text, code):
     path = tmp_path / "input.yaml"
     path.write_text(text, encoding="utf-8")
-    (tmp_path / "config").write_text(f'plan = "{path}"', encoding="utf-8")
+    (tmp_path / "config").write_text(f"plan = '{path}'", encoding="utf-8")
     result = CliRunner().invoke(cli, ["validate", "--json"])
     assert result.exit_code == 1
     assert code in {e["code"] for e in json.loads(result.stdout)["errors"]}

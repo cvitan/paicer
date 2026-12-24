@@ -11,16 +11,35 @@ fn catalog() -> &'static Map<String, Value> {
     })
 }
 
-pub fn unknown(id: &str) -> Option<String> {
-    if catalog().contains_key(id) {
-        return None;
+/// Finding the closest id is slow, so one plan gets help with this many
+/// different names. Beyond that the ids come from somewhere else entirely.
+const MAX_HINTS: usize = 200;
+
+/// Checks the exercise names of one plan and remembers its suggestions.
+#[derive(Default)]
+pub struct Names(HashMap<String, Option<&'static str>>);
+
+impl Names {
+    /// None for a known id, otherwise a message with a suggestion.
+    pub fn unknown(&mut self, id: &str) -> Option<String> {
+        if catalog().contains_key(id) {
+            return None;
+        }
+        let hint = match self.0.get(id) {
+            Some(hint) => *hint,
+            None if self.0.len() < MAX_HINTS => {
+                let hint = closest(&id.to_lowercase(), catalog().keys());
+                self.0.insert(id.to_string(), hint);
+                hint
+            }
+            None => None,
+        };
+        let hint = hint.map_or(String::new(), |found| format!(" — did you mean {}", quote(found)));
+        Some(format!("Unknown exercise {}{hint}. Run paicer exercises --search.", quote(id)))
     }
-    let hint = closest(&id.to_lowercase(), catalog().keys())
-        .map_or(String::new(), |found| format!(" — did you mean {}", quote(found)));
-    Some(format!("Unknown exercise {}{hint}. Run paicer exercises --search.", quote(id)))
 }
 
-/// An id that `unknown` accepted.
+/// An id that `Names` accepted.
 pub fn name(id: &str) -> &'static str {
     catalog()[id]["name"].as_str().unwrap()
 }
@@ -67,6 +86,7 @@ fn closest<'a>(word: &str, options: impl Iterator<Item = &'a String>) -> Option<
     let word: Vec<char> = word.chars().collect();
     let mut places: HashMap<char, Vec<usize>> = HashMap::new();
     word.iter().enumerate().for_each(|(i, c)| places.entry(*c).or_default().push(i));
+    let counts: HashMap<char, usize> = places.iter().map(|(c, at)| (*c, at.len())).collect();
     if word.len() >= 200 {
         // difflib ignores very common characters in long text.
         let limit = word.len() / 100 + 1;
@@ -80,8 +100,11 @@ fn closest<'a>(word: &str, options: impl Iterator<Item = &'a String>) -> Option<
         if total == 0.0 {
             return Some(id);
         }
-        let most = 2.0 * word.len().min(other.len()) as f64 / total;
-        if most < best.map_or(0.6, |b| b.0) {
+        // Two quick upper limits, by length and then by shared characters.
+        let least = best.map_or(0.6, |b| b.0);
+        if 2.0 * word.len().min(other.len()) as f64 / total < least
+            || 2.0 * shared(&other, &counts) as f64 / total < least
+        {
             continue;
         }
         let score =
@@ -91,6 +114,17 @@ fn closest<'a>(word: &str, options: impl Iterator<Item = &'a String>) -> Option<
         }
     }
     best.map(|b| b.1)
+}
+
+/// How many characters two texts share, in any order.
+fn shared(other: &[char], counts: &HashMap<char, usize>) -> usize {
+    let mut used: HashMap<char, usize> = HashMap::new();
+    let fits = |c: &&char| {
+        let used = used.entry(**c).or_default();
+        *used += 1;
+        counts.get(*c).is_some_and(|count| *used <= *count)
+    };
+    other.iter().filter(fits).count()
 }
 
 type Span = (usize, usize);

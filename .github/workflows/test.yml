@@ -46,7 +46,7 @@ jobs:
       - run: uv sync --locked --group dev
       - run: uv run --locked ruff check src tests scripts evals
       - run: uv run --locked pytest
-      - name: Install and use both packages
+      - name: Build both packages, then install and use the wheel
         run: |
           uv build
           uv run --locked python scripts/check_packages.py dist/*.tar.gz

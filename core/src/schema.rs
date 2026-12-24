@@ -87,12 +87,14 @@ fn collect(node: &Value, out: &mut HashMap<String, Regex>) {
 }
 
 pub fn errors(plan: &V) -> Vec<Problem> {
-    let mut run = Run { path: vec![], out: vec![] };
+    let mut run = Run::default();
     run.check(plan, &schema().root);
     run.out
 }
 
+#[derive(Default)]
 struct Run {
+    names: exercises::Names,
     path: Vec<Part>,
     out: Vec<Problem>,
 }
@@ -105,7 +107,7 @@ fn matches(rule: &str, text: &str) -> bool {
 }
 
 fn valid(value: &V, rule: &Value) -> bool {
-    let mut run = Run { path: vec![], out: vec![] };
+    let mut run = Run::default();
     run.check(value, rule);
     run.out.is_empty()
 }
@@ -306,7 +308,7 @@ impl Run {
         let message = if key == "required" && raw.contains("'schema_version'") {
             "Add schema_version: 1 at the top.".into()
         } else if exercise {
-            exercises::unknown(value.str()).unwrap_or_default()
+            self.names.unknown(value.str()).unwrap_or_default()
         } else if let Some(text) = described {
             text.as_str().unwrap().into()
         } else if let ("type", V::Date(_)) = (key, value) {
