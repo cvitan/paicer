@@ -1,21 +1,32 @@
 import SwiftUI
 
+/// The colors of `docs/brand`, light and dark.
 extension Color {
-    static let page = Color(hex: 0x0a111e)
-    static let card = Color(hex: 0x111b2c)
-    static let raised = Color(hex: 0x1b2940)
-    static let ink = Color(hex: 0xeef3fb)
-    static let muted = Color(hex: 0x9fb0c9)
-    /// For outlines and icons. Too light to put white text on.
-    static let accent = Color(hex: 0xff6b57)
+    static let page = Color(light: 0xFAF8F2, dark: 0x151616)
+    static let card = Color(light: 0xFFFFFF, dark: 0x242525)
+    static let raised = Color(light: 0xEFEAE1, dark: 0x303131)
+    static let ink = Color(light: 0x18272E, dark: 0xF4EEDF)
+    static let muted = Color(light: 0x586268, dark: 0xBAB6AC)
+    /// What can be tapped or is selected, and today.
+    static let accent = Color(light: 0xA33F18, dark: 0xDE7848)
+    /// The logo's orange, for outlines and lines. Too light for small text.
+    static let brand = Color(light: 0xC95829, dark: 0xDE7848)
+    /// Workout data, such as a pace.
+    static let data = Color(light: 0x245D76, dark: 0xABD9EB)
+    static let mainButton = Color(light: 0xA33F18, dark: 0xDE7848)
+    static let onMainButton = Color(light: 0xFFFFFF, dark: 0x151616)
+    static let outline = Color.ink.opacity(0.35)
+    static let divider = Color.ink.opacity(0.15)
 
-    /// Dark enough for white text.
-    static let mainButton = Color(hex: 0xd6402b)
-    static let outline = Color(hex: 0x3a4d6d)
+    private init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light) })
+    }
+}
 
-    private init(hex: UInt32) {
-        let part = { (shift: UInt32) in Double(hex >> shift & 0xff) / 255 }
-        self.init(red: part(16), green: part(8), blue: part(0))
+private extension UIColor {
+    convenience init(_ hex: UInt32) {
+        let part = { (shift: UInt32) in CGFloat(hex >> shift & 0xFF) / 255 }
+        self.init(red: part(16), green: part(8), blue: part(0), alpha: 1)
     }
 }
 
@@ -25,7 +36,7 @@ extension View {
         return padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(background, in: shape)
-            .overlay { if outlined { shape.strokeBorder(Color.accent) } }
+            .overlay { if outlined { shape.strokeBorder(Color.brand, lineWidth: 1.5) } }
             .contentShape(shape)
     }
 }
@@ -33,7 +44,7 @@ extension View {
 struct MainButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         WideLabel(configuration: configuration)
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.onMainButton)
             .background(Color.mainButton, in: RoundedRectangle(cornerRadius: 12))
     }
 }
@@ -75,16 +86,27 @@ struct Page<Content: View>: View {
     }
 }
 
+extension View {
+    /// Sets what belongs together apart, behind a line.
+    func indented() -> some View {
+        padding(.leading, 14)
+            .overlay(alignment: .leading) { Capsule().fill(Color.brand).frame(width: 3) }
+    }
+}
+
 /// A title with a smaller line below it.
 struct TitleAndDetail: View {
     let title, detail: String
     var detailLines: Int?
+    /// Blue is for what to do in a workout. Everything else is gray.
+    var isData = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
             if !detail.isEmpty {
-                Text(detail).font(.subheadline).foregroundStyle(Color.muted)
+                Text(detail).font(.subheadline).monospacedDigit()
+                    .foregroundStyle(isData ? Color.data : Color.muted)
                     .lineLimit(detailLines)
             }
         }

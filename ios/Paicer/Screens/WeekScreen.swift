@@ -4,11 +4,21 @@ struct WeekScreen: View {
     let plan: Plan
     let dated: Bool
     let today: String
+    /// Shown large above the week. An example has its name in the bar instead.
+    let title: String?
     @Binding var week: Int
 
     var body: some View {
         VStack(spacing: 0) {
-            WeekBar(title: title, week: $week, count: plan.weeks.count)
+            if let title {
+                Text(title)
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            WeekBar(title: weekTitle, week: $week, count: plan.weeks.count)
                 .padding([.horizontal, .top], 16)
             // Pages, so that swiping sideways changes the week.
             ScrollView(.horizontal) {
@@ -28,7 +38,7 @@ struct WeekScreen: View {
         .background(Color.page)
     }
 
-    private var title: String {
+    private var weekTitle: String {
         let number = plan.weeks[week].number
         return dated
             ? "Week \(number) · \(plan.weeks[week].dates)" : "Week \(number) of \(plan.weeks.count)"
@@ -99,20 +109,47 @@ private struct WorkoutRow: View {
     let workout: Workout
     let dated, isToday: Bool
     @Environment(\.dynamicTypeSize) private var size
-    @ScaledMetric private var dayWidth = 54.0
+    @ScaledMetric private var dayWidth = 44.0
 
     var body: some View {
         // The largest text needs the whole width, so the day goes on top.
         let layout = size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 8))
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            Text(isToday ? "Today" : Day.label(workout.date, dated: dated))
-                .font(.subheadline)
-                .foregroundStyle(isToday ? Color.accent : Color.muted)
-                .frame(width: size.isAccessibilitySize ? nil : dayWidth, alignment: .leading)
+            if size.isAccessibilitySize {
+                Text(day).font(.subheadline).foregroundStyle(isToday ? Color.accent : Color.muted)
+            } else {
+                dayColumn
+                Rectangle().fill(Color.divider).frame(width: 1)
+            }
             TitleAndDetail(title: workout.name, detail: detail, detailLines: 3)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .card(outlined: isToday)
+    }
+
+    private var day: String { isToday ? "Today" : Day.label(workout.date, dated: dated) }
+
+    /// The weekday above its number, such as Tue and 3.
+    private var dayColumn: some View {
+        let parts = Day.label(workout.date, dated: dated).split(separator: " ").map(String.init)
+        let isNumbered = dated && workout.date != nil
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(isToday ? "Today" : parts[0])
+                .font(.footnote)
+                .fontWeight(isToday ? .semibold : nil)
+                .foregroundStyle(isToday ? Color.accent : Color.muted)
+            if parts.count > 1 {
+                Text(parts[1])
+                    .font(isNumbered ? .headline : .footnote)
+                    .foregroundStyle(isNumbered ? Color.ink : Color.muted)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(width: dayWidth, alignment: .leading)
+        .accessibilityElement()
+        .accessibilityLabel(day)
     }
 
     private var detail: String {

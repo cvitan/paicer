@@ -15,7 +15,9 @@ struct PlanTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            WeekScreen(plan: plan, dated: dated, today: today, week: $week)
+            WeekScreen(
+                plan: plan, dated: dated, today: today, title: openSettings == nil ? nil : "Your week",
+                week: $week)
                 .tabItem { Label("Week", systemImage: "calendar") }
                 .tag(Tab.week)
             PlanScreen(plan: plan, dated: dated, today: today) { chosen in
@@ -25,18 +27,22 @@ struct PlanTabs: View {
             .tabItem { Label("Plan", systemImage: "list.bullet") }
             .tag(Tab.plan)
         }
-        .modifier(OwnPlanBar(title: tab == .week ? "Your week" : "Your plan", openSettings: openSettings))
+        .modifier(OwnPlanBar(isWeek: tab == .week, openSettings: openSettings))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 private struct OwnPlanBar: ViewModifier {
-    let title: String
+    let isWeek: Bool
     let openSettings: (() -> Void)?
 
     func body(content: Content) -> some View {
         if let openSettings {
-            content.navigationTitle(title).toolbar {
+            content.navigationTitle(isWeek ? "Your week" : "Your plan").toolbar {
+                if isWeek {
+                    // The week shows this title itself, larger.
+                    ToolbarItem(placement: .principal) { Text("").accessibilityHidden(true) }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: openSettings) { Label("Settings", systemImage: "gearshape") }
                 }
