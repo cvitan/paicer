@@ -136,7 +136,7 @@ The app reads the plan again whenever it comes to the front, because the file ca
 `Coach` runs the conversation. It sends the plugin's own create-plan skill, bundled from `plugins/paicer/`, with `Coach/App.md` in front. That text says which tool replaces which command. So changing the skill changes the app too.
 
 1. Coach asks questions, then shows an outline as a card.
-2. Only a tap on **Build this plan** starts building. The app enforces this: before the tap, the tools that write are not offered, and calls to them are refused. Typing anything, even "yes", closes them again.
+2. Only a tap on **Build this plan** starts building. The app enforces this: before the tap, the tools that write are not offered, and calls to them are refused. Typing anything, even "yes", closes them again. The tap also hands Coach the guides and the example plan it needs for writing, because each file it asks for itself is another request.
 3. While Coach writes, the core says which weeks are finished, and the app shows and saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
 4. The core checks each draft. Only a plan without problems can be finished, and `PlanStore` keeps the plan it replaces.
 
@@ -156,6 +156,8 @@ Tests never contact OpenAI. `ios/Answers/` holds the answers they play instead. 
 `Config.xcconfig` holds the app ID and version. Your own `Local.xcconfig`, which Git ignores, holds the Apple team ID needed to run on a phone: `DEVELOPMENT_TEAM = <your team ID>`. Run `scripts/build_swift.py` before opening the project in Xcode, and again after changing the core. With `--app` it also runs the app's quick tests in a simulator, and with `--taps` it taps through the app. GitHub taps through it only after a merge, because that is slow there, so run `--taps` before changing a screen. The saved cases run inside the app too, so running `PaicerTests` on a phone checks the core there.
 
 In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders. `-answers <folder>` plays the answers in that folder instead of asking ChatGPT, `-connected yes` skips connecting, and `-slowly yes` shows the weeks appearing.
+
+Debug builds also measure each build from the tap (`BuildTimes`): when the draft, the first week and the plan appear, and every request with its tokens. The log holds only numbers and tool names. Read it from a simulator with `xcrun simctl spawn booted log show --last 10m --predicate 'subsystem == "fit.paicer"'`. Recorded answers show what Coach does, not how fast it is.
 
 ## Packages and releases
 

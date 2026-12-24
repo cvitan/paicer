@@ -253,6 +253,67 @@ final class CoachTests: XCTestCase {
         XCTAssertFalse(text.contains("compatibility:"))
     }
 
+    /// What Coach is given after the tap.
+    private func given(units: String?, strength: Bool?, readFirst: String? = nil) async throws -> String {
+        var fields: [String: Any] = ["title": "10K", "days": ["Mon: strength"], "when": "", "progression": ""]
+        fields["units"] = units
+        fields["hasStrength"] = strength
+        let script = Script(
+            .calls(MadeUpAnswer.call("read_guide", ["name": readFirst ?? "none.md"], id: "a")),
+            .calls(MadeUpAnswer.call("show_outline", fields, id: "b")), .says("Hm."))
+        let coach = coach(script)
+        await send("A 10K", to: coach)
+        await build(coach)
+        defer { coach.startOver() }
+        return try script.lastItem(2)
+    }
+
+    func testTheTapBringsTheGuides() async throws {
+        let metric = "<file name=\"reference-metric.yaml\">", imperial = "<file name=\"reference-imperial.yaml\">"
+        let strength = "<file name=\"strength-coaching.md\">", authoring = "# Plan Authoring"
+        var text = try await given(units: "imperial", strength: true)
+        for part in [imperial, strength, authoring] { XCTAssertTrue(text.contains(part), part) }
+        XCTAssertFalse(text.contains(metric))
+
+        text = try await given(units: "metric", strength: false)
+        XCTAssertTrue(text.contains(metric))
+        XCTAssertFalse(text.contains(strength))
+
+        text = try await given(units: "metric", strength: true, readFirst: "strength-coaching.md")
+        XCTAssertFalse(text.contains(strength), "Coach read it before")
+        XCTAssertTrue(text.contains(authoring))
+
+        text = try await given(units: nil, strength: nil)
+        XCTAssertTrue(text.contains(metric) || text.contains(imperial), "an older conversation")
+    }
+
+    func testAnotherTapDoesNotSendTheGuidesAgain() async throws {
+        let script = Script(.calls(showOutline), .says("Hm."), .calls(showOutline), .says("Hm."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        await send("Two days a week", to: coach)
+        await build(coach)
+        XCTAssertTrue(try script.lastItem(1).contains("# Plan Authoring"))
+        XCTAssertTrue(try script.lastItem(3).contains("tapped Build this plan"))
+        XCTAssertFalse(try script.lastItem(3).contains("# Plan Authoring"))
+    }
+
+    func testAStrengthPlanTakesThreeRequests() async throws {
+        let lifts = MadeUpAnswer.call(
+            "search_exercises", ["terms": ["goblet_squat", "dumbbell_row"]], id: "a")
+        let script = Script(
+            .calls(showOutline), .calls(lifts),
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertTrue(try script.lastItem(2).contains("# dumbbell_row\ndumbbell_row"))
+        XCTAssertEqual(coach.times.requests.map(\.tool), ["search_exercises", "write_draft", "finish_plan"])
+    }
+
     func testNothingIsWrittenBeforeTheTap() async throws {
         let script = Script(
             .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),

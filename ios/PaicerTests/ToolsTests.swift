@@ -21,6 +21,28 @@ final class ToolsTests: XCTestCase {
         }
     }
 
+    func testSeveralExercisesAreLookedUpAtOnce() {
+        let answer = ExerciseSearch.answer(["goblet_squat", "Dumbbell Row", "zzz", " ", "goblet_squat"])
+        let groups = answer.components(separatedBy: "\n\n").map { $0.components(separatedBy: "\n") }
+        XCTAssertEqual(groups.map(\.first), ["# goblet_squat", "# Dumbbell Row", "# zzz"])
+        XCTAssertEqual(groups[0][1], "goblet_squat")
+        XCTAssertEqual(groups[1][1], "dumbbell_row", "the exact one comes first")
+        XCTAssertTrue(groups[2][1].hasPrefix("No exercise matches."))
+    }
+
+    func testAnUnclearExerciseGivesAFewAndSaysThereAreMore() throws {
+        let answer = ExerciseSearch.answer(["squat", "curl"])
+        for group in answer.components(separatedBy: "\n\n") {
+            let lines = group.components(separatedBy: "\n")
+            XCTAssertEqual(lines.count, 32)
+            XCTAssertTrue(try XCTUnwrap(lines.last).hasPrefix("And "))
+        }
+        XCTAssertGreaterThan(ExerciseSearch.answer(["squat"]).components(separatedBy: "\n").count, 32)
+        XCTAssertTrue(ExerciseSearch.answer(["", " "]).hasPrefix("Nothing to look up."))
+        let many = ExerciseSearch.answer((1...31).map { "zz\($0)" })
+        XCTAssertTrue(many.hasSuffix("Not looked up: zz31"))
+    }
+
     func testNoOtherFileCanBeRead() {
         for name in ["../SKILL.md", "SKILL.md", "../SKILL", "", "/etc/hosts", "references/", "a/b.md", ".."] {
             XCTAssertNil(Skill.guide(name), name)

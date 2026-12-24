@@ -118,7 +118,7 @@ final class Coach {
         let accepted =
             "The athlete tapped Build this plan. They accepted exactly this outline: "
             + "\(outline.title). \(outline.when). \(outline.days.joined(separator: "; ")). "
-            + "\(outline.progression). The draft is empty."
+            + "\(outline.progression). The draft is empty." + guides(for: outline)
         if let card = openOutline {
             conversation.items.append(card.answer(accepted))
         } else {
@@ -325,9 +325,28 @@ final class Coach {
     private static let refused =
         "Refused. Show the outline and wait for the athlete to tap Build this plan."
 
+    private var units: String { Locale.current.measurementSystem == .us ? "imperial" : "metric" }
+
+    /// What Coach needs for writing, so that it doesn't ask for each file. It
+    /// stays in the conversation, so nothing is sent twice.
+    private func guides(for outline: Outline) -> String {
+        var names = ["plan-authoring.md", "reference-\(outline.units ?? units).yaml"]
+        if outline.hasStrength == true { names.append("strength-coaching.md") }
+        let known = conversation.items.compactMap { item -> String? in
+            let object = item.object
+            return object["output"] as? String ?? object["content"] as? String
+        }
+        let files = names.compactMap { name -> String? in
+            guard let text = Skill.guide(name), !known.contains(where: { $0.contains(text) })
+            else { return nil }
+            return "<file name=\"\(name)\">\n\(text)\n</file>"
+        }
+        guard !files.isEmpty else { return "" }
+        return "\n\nThe files you need for writing:\n\n" + files.joined(separator: "\n\n")
+    }
+
     private var instructions: String {
         let app = Bundle.main.url(forResource: "App", withExtension: "md")
-        let units = Locale.current.measurementSystem == .us ? "imperial" : "metric"
         let language = Locale.preferredLanguages.first ?? "en"
         return [
             app.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "",
@@ -349,8 +368,7 @@ final class Coach {
                 ?? "There is no such guide. The skill names the ones there are."
         case .searchExercises:
             activity = .searching
-            let ids = searchExercises(term: call["term"]).prefix(100)
-            return ids.isEmpty ? "No exercise matches. Try a shorter word." : ids.joined(separator: "\n")
+            return ExerciseSearch.answer(call.terms)
         case .showOutline:
             if conversation.mayBuild { return "The outline is accepted already. Continue building." }
             guard let outline = call.outline else {

@@ -37,7 +37,7 @@ Every measure carries its unit, so write what the athlete would say. Paicer conv
 - Slots can be empty or hold multiple sessions. With `training_days: [2, 4, 6]`, Thursday is always day 2, even if Tuesday is empty.
 - Non-optional workouts must not exceed `training_days` slots
 - Number weeks consecutively from 1 across phase boundaries.
-- `name`: descriptive with distance/workout info (e.g., "Easy 8km", "Tempo 3x8min"). Week prefix added at Garmin sync time.
+- `name`: descriptive with distance/workout info (e.g., "Easy 8km", "Tempo 3x8min"). Week prefix added at Garmin sync time. Two sessions in one week can't share a name. A session that merges an anchor (`<<: *lift`) needs its own `id` and `name`.
 - Unknown fields are errors. Shared YAML anchors and private notes go under top-level keys that start with `x-`, such as `x-swim-sessions`.
 
 ## Workout Types

@@ -11,6 +11,9 @@ struct Outline: Codable, Equatable {
     let title, when: String
     let days: [String]
     let progression: String
+    /// What building needs to know. Missing in older conversations.
+    var units: String?
+    var hasStrength: Bool?
 
     /// The days with their names apart, such as "Mon: full-body strength".
     var rows: [(day: String?, text: String)] {
