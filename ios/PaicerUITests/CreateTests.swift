@@ -103,6 +103,24 @@ final class CreateTests: XCTestCase {
         XCTAssertTrue(app.buttons["Build this plan"].exists)
     }
 
+    func testWhatIsHappeningShowsWhileThePlanIsBuilt() {
+        start("first-5k", "-connected", "yes", "-slowly", "yes")
+        tap("Create your plan")
+        write("My first 5K")
+        see("Which days")
+        write("Any")
+        see("Build this plan")
+        XCTAssertFalse(app.navigationBars["Building your plan"].exists)
+        XCTAssertFalse(app.staticTexts["Designing your workouts"].exists, "writing ahead is a secret")
+        tap("Build this plan")
+        see("Designing your workouts")
+        see("Keep Paicer open until it's done.")
+        tap("Close")
+        see("Stop building?")
+        app.alerts.buttons["Stop"].tap()
+        see("Continue your plan")
+    }
+
     func testAnInterruptedPlanKeepsItsWeeks() {
         start("cut-off", "-connected", "yes")
         tap("Create your plan")
@@ -110,12 +128,10 @@ final class CreateTests: XCTestCase {
         tap("Build this plan")
         see("The connection was interrupted. The finished weeks are saved.")
         XCTAssertTrue(app.buttons["Continue building"].exists)
-        app.buttons[containing: "Week 4"].tap()
-        XCTAssertTrue(app.navigationBars["Week 4"].waitForExistence(timeout: 20))
-        app.navigationBars["Week 4"].buttons.element(boundBy: 0).tap()
+        XCTAssertFalse(app.staticTexts[containing: "Week 1"].exists, "weeks open with the plan")
         tap("Close")
         tap("Continue your plan")
-        see("Week 5")
+        see("The connection was interrupted. The finished weeks are saved.")
         XCTAssertTrue(app.buttons["Continue building"].exists)
 
         tap("Change the outline")

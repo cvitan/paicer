@@ -50,11 +50,11 @@ final class ToolsTests: XCTestCase {
     }
 
     func testToolsAreDescribedAsOpenAIWantsThem() throws {
-        for mayBuild in [false, true] {
-            let json = Tool.list(mayBuild: mayBuild)
+        for (mayWrite, mayFinish, count) in [(false, false, 3), (true, false, 6), (true, true, 7)] {
+            let json = Tool.list(mayWrite: mayWrite, mayFinish: mayFinish)
             let list = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]]
             let tools = try XCTUnwrap(list?.first?["tools"] as? [[String: Any]])
-            XCTAssertEqual(tools.count, mayBuild ? 7 : 3)
+            XCTAssertEqual(tools.count, count)
             for tool in tools {
                 XCTAssertFalse((tool["description"] as? String ?? "").isEmpty)
                 guard tool["type"] as? String == "function" else {

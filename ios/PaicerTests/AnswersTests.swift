@@ -286,6 +286,37 @@ final class AnswersTests: XCTestCase {
         XCTAssertEqual(FakeOpenAI.requests(responses).count, 1)
     }
 
+    func testAProblemWhileWritingAheadLeavesTheSignInAlone() async throws {
+        let body = #"{"error":{"code":"chatpass_v2_scope_not_authorized"}}"#
+        FakeOpenAI.answer(responses, answer(body, status: 403))
+        var ahead = question
+        ahead.isAhead = true
+        await assertThrows(ChatGPTProblem.planNotAllowed) {
+            for try await _ in openAI.ask(ahead) {}
+        }
+        XCTAssertEqual(connection.refusals, [], "another screen would show before the tap")
+    }
+
+    func testRecordedAnswersKeepAMessageForLater() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let items = [
+            MadeUpAnswer.writing("write_draft", "plan"), MadeUpAnswer.message("Please tap."),
+        ]
+        for (index, item) in items.enumerated() {
+            try Data(MadeUpAnswer.stream([item]).utf8).write(to: folder.appending(path: "\(index).sse"))
+        }
+        let recorded = RecordedAnswers(folder: folder)
+        var ahead = question
+        ahead.isAhead = true
+        for try await _ in recorded.ask(ahead) {}
+        await assertThrows(ChatGPTProblem.interrupted) { for try await _ in recorded.ask(ahead) {} }
+        var events: [AnswerEvent] = []
+        for try await event in recorded.ask(question) { events.append(event) }
+        XCTAssertEqual(text(events), "Please tap.")
+    }
+
     func testRecordedAnswersComeInOrder() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

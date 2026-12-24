@@ -122,7 +122,7 @@ It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` return
 | Example plans | The examples, with weekdays instead of dates, **Create your plan** and **Open a plan file**. The first screen until there is a plan |
 | Week and Plan | Two tabs for one plan. Your own plan opens on the current week and marks today |
 | Workout | Steps, legs or exercises, the race strategy and the description |
-| Create your plan | Connecting ChatGPT, the chat, the outline and the weeks as they are written |
+| Create your plan | Connecting ChatGPT, the chat, the outline and blocks that fall into place while the plan is built |
 | Settings | Starting a new plan, example plans, opening another file, ChatGPT, privacy |
 | Your plan | What is wrong when the plan file no longer works, with a way out |
 
@@ -144,9 +144,9 @@ The app reads the plan again whenever it comes to the front, because the file ca
 
 `Coach` runs the conversation. It sends the plugin's own create-plan skill, bundled from `plugins/paicer/`, with `Coach/App.md` in front. That text says which tool replaces which command. So changing the skill changes the app too.
 
-1. Coach asks questions, then shows an outline as a card.
-2. Only a tap on **Build this plan** starts building. The app enforces this: before the tap, the tools that write are not offered, and calls to them are refused. Typing anything, even "yes", closes them again. The tap also hands Coach the guides it needs for writing and `Coach/Short.md`, which explains the short form, because each file it asks for itself is another request.
-3. Coach writes the short form. The app keeps that text for corrections and for going on, and shows and saves only the plan the core makes from it. After three failed checks in a row it asks for an ordinary plan instead, which always works too, also in older conversations. While Coach writes, the core says which weeks are finished, and the app shows and saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
+1. Coach asks questions, then shows an outline as a card. While the athlete reads it, Coach already writes a draft for it. See [writing ahead](#writing-ahead).
+2. Only a tap on **Build this plan** makes a plan. The app enforces this: before the tap nothing is shown or saved, and `finish_plan` is not offered and is refused. Typing anything, even "yes", is no agreement. Without a card on the screen, all the tools that write are refused.
+3. Coach writes the short form. The app hands it the guides it needs and `Coach/Short.md`, which explains the short form, because each file it asks for itself is another request. The app keeps the text for corrections and for going on, and saves only the plan the core makes from it. After three failed checks in a row it asks for an ordinary plan instead, which always works too, also in older conversations. While Coach writes, the core says which weeks are finished, and after the tap the app saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
 4. The core checks each draft. Only a plan without problems can be finished, and `PlanStore` keeps the plan it replaces.
 
 Coach's tools read the skill's guides, look up exercises and change the draft. None of them reaches the network, other files or Garmin. Coach stops after 40 requests for one message, or 5 checks in a row that don't get better.
@@ -160,13 +160,32 @@ Coach's tools read the skill's guides, look up exercises and change the draft. N
 
 Tests never contact OpenAI. `ios/Answers/` holds the answers they play instead. Before adding a recorded one, replace every ID, encrypted text and account value with `x`.
 
+#### Writing ahead
+
+Writing takes most of a minute, so it starts when the card appears. `Coach` keeps the conversation as it was at that moment (`beforeWriting`) and shows and saves only that. Everything Coach does behind the card stays in memory.
+
+| What happens | Then |
+|---|---|
+| The tap | The early draft becomes the ordinary one, also in the middle of a sentence. If it is complete and passed the check, the plan opens without another request |
+| The first typed letter, closing the screen, starting over, another account | Writing stops and the draft is thrown away. A later tap starts from nothing |
+| Another outline | A new draft, which never sees the one before |
+| A problem, such as a usage limit or a lost connection | Nothing shows before the tap. Afterwards Coach goes on from the finished weeks, or starts again if there are none |
+| Another app comes to the front | Nothing is thrown away. If iOS ends the connection, it is a problem like any other |
+| The app was closed, or the conversation comes from an older version | Nothing is written before the tap |
+
+An outline that is turned down costs the athlete some of their ChatGPT usage.
+
+#### The building screen
+
+`BuildProgress` turns what arrives into a line of text and a share of the time: looking up exercises, writing the first week, each phase by its name, then the check. The first week counts for several others, because the reusable workouts are written there. `Pace` moves the blocks steadily between these signals. Both only describe, and nothing depends on them. The blocks form the shape of a plan, but none stands for a week or a workout. With Reduce Motion they fade in.
+
 ### Building and testing it
 
 `Config.xcconfig` holds the app ID and version. Your own `Local.xcconfig`, which Git ignores, holds the Apple team ID needed to run on a phone: `DEVELOPMENT_TEAM = <your team ID>`. Run `scripts/build_swift.py` before opening the project in Xcode, and again after changing the core. With `--app` it also runs the app's quick tests in a simulator, and with `--taps` it taps through the app. GitHub taps through it only after a merge, because that is slow there, so run `--taps` before changing a screen. The saved cases run inside the app too, so running `PaicerTests` on a phone checks the core there.
 
-In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders. `-answers <folder>` plays the answers in that folder instead of asking ChatGPT, `-connected yes` skips connecting, and `-slowly yes` shows the weeks appearing.
+In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders. `-answers <folder>` plays the answers in that folder instead of asking ChatGPT, `-connected yes` skips connecting, and `-slowly yes` lets you watch a plan being built.
 
-Debug builds also measure each build from the tap (`BuildTimes`): when the draft, the first week and the plan appear, and every request with its tokens. The log holds only numbers and tool names. Read it from a simulator with `xcrun simctl spawn booted log show --last 10m --predicate 'subsystem == "fit.paicer"'`. Recorded answers show what Coach does, not how fast it is.
+Debug builds also measure each build from the tap (`BuildTimes`): when the draft, the first week and the plan are there, how long Coach wrote ahead, and every request with its tokens. A time below zero was before the tap. The log holds only numbers and tool names. Read it from a simulator with `xcrun simctl spawn booted log show --last 10m --predicate 'subsystem == "fit.paicer"'`. Recorded answers show what Coach does, not how fast it is.
 
 ## Packages and releases
 

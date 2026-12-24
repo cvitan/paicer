@@ -65,7 +65,6 @@ struct CreateScreen: View {
                 Text("Your conversation will be deleted.")
             }
         }
-        // Out here, because a week that is opened covers everything inside.
         .onChange(of: keepsScreenOn, initial: true) {
             UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
         }
@@ -103,7 +102,7 @@ struct TroubleCard: View {
                 ? "Coach couldn't finish the plan. The draft is saved."
                 : "Coach got stuck. Your conversation is saved."
         case .notSaved: "Paicer couldn't save your plan. The draft is kept."
-        case nil where coach.isBuilding && coach.activity == .waiting:
+        case nil where coach.isBuilding && coach.activity == .waiting && !coach.isDone:
             coach.saidWhileBuilding ?? "Building stopped. The finished weeks are saved."
         case nil where coach.owesAnAnswer: "Coach hasn't answered yet."
         case nil: nil

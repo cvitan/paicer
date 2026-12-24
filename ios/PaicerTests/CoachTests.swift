@@ -13,6 +13,8 @@ final class Script: Answering {
         case fails(ChatGPTProblem)
         /// Goes silent after so many characters, until it is stopped.
         case waits([String: Any], after: Int)
+        /// Goes silent after so many characters, until the gate opens.
+        case opens([String: Any], after: Int, Gate)
 
         static func says(_ text: String) -> Reply { .items([MadeUpAnswer.message(text)]) }
         static func calls(_ call: [String: Any]) -> Reply { .items([call]) }
@@ -22,40 +24,72 @@ final class Script: Answering {
     private(set) var questions: [Question] = []
     /// Comes when there are no more replies.
     var last: Reply?
+    /// What comes while the athlete still reads the outline. Without any, writing ahead fails.
+    var ahead: [Reply] = []
+    private(set) var aheadQuestions: [Question] = []
+    /// An answer was still open when nobody listened any more.
+    private(set) var wasStopped = false
 
     init(_ replies: Reply...) { self.replies = replies }
 
     func ask(_ question: Question) -> AsyncThrowingStream<AnswerEvent, Error> {
-        questions.append(question)
-        let reply = replies.isEmpty ? last ?? .fails(.other("no_reply")) : replies.removeFirst()
+        let reply: Reply
+        if question.isAhead {
+            aheadQuestions.append(question)
+            reply = ahead.isEmpty ? .fails(.usageLimit) : ahead.removeFirst()
+        } else {
+            questions.append(question)
+            reply = replies.isEmpty ? last ?? .fails(.other("no_reply")) : replies.removeFirst()
+        }
         return AsyncThrowingStream { stream in
             do {
                 let text: String
-                var isOpen = false
+                var isOpen = false, rest: String?, gate: Gate?
                 switch reply {
                 case .items(let items): text = MadeUpAnswer.stream(items)
                 case .cutOff(let item, let count): text = MadeUpAnswer.stream([item], until: count)
                 case .waits(let item, let count):
                     text = MadeUpAnswer.stream([item], until: count)
                     isOpen = true
+                case .opens(let item, let count, let closed):
+                    text = MadeUpAnswer.stream([item], until: count)
+                    // The pieces are the same, so the rest starts where this ended.
+                    rest = String(MadeUpAnswer.stream([item]).dropFirst(text.count))
+                    gate = closed
+                    isOpen = true
                 case .fails(let problem): throw problem
                 }
                 var lines = EventLines(), reader = AnswerReader()
-                for byte in text.utf8 {
-                    guard let event = lines.add(byte), let found = try reader.read(event) else {
-                        continue
+                func play(_ text: String) throws -> Bool {
+                    for byte in text.utf8 {
+                        guard let event = lines.add(byte), let found = try reader.read(event) else {
+                            continue
+                        }
+                        stream.yield(found)
+                        if case .finished = found {
+                            stream.finish()
+                            return true
+                        }
                     }
-                    stream.yield(found)
-                    if case .finished = found { return stream.finish() }
+                    return false
                 }
+                if try play(text) { return }
+                if isOpen {
+                    stream.onTermination = { [weak self] reason in
+                        guard case .cancelled = reason else { return }
+                        MainActor.assumeIsolated { self?.wasStopped = true }
+                    }
+                }
+                if let rest { gate?.then = { _ = try? play(rest) } }
                 if !isOpen { throw ChatGPTProblem.interrupted }
             } catch { stream.finish(throwing: error) }
         }
     }
 
     /// The items of a question, as objects.
-    func items(_ index: Int) throws -> [[String: Any]] {
-        try questions[index].items.map {
+    func items(_ index: Int) throws -> [[String: Any]] { try items(of: questions[index]) }
+    func items(of question: Question) throws -> [[String: Any]] {
+        try question.items.map {
             try XCTUnwrap(JSONSerialization.jsonObject(with: Data($0.json.utf8)) as? [String: Any])
         }
     }
@@ -64,12 +98,20 @@ final class Script: Answering {
         let item = try XCTUnwrap(try items(index).last)
         return item["output"] as? String ?? item["content"] as? String ?? ""
     }
-    func tools(_ index: Int) throws -> [String] {
-        let list = try JSONSerialization.jsonObject(with: Data(questions[index].tools.utf8))
+    func tools(_ index: Int) throws -> [String] { try tools(of: questions[index]) }
+    func tools(of question: Question) throws -> [String] {
+        let list = try JSONSerialization.jsonObject(with: Data(question.tools.utf8))
         let space = try XCTUnwrap((list as? [[String: Any]])?.first)
         XCTAssertEqual(space["type"] as? String, "namespace")
         return try XCTUnwrap(space["tools"] as? [[String: Any]]).map { $0["name"] as? String ?? "" }
     }
+}
+
+/// Holds back the rest of an answer.
+@MainActor
+final class Gate {
+    var then: (() -> Void)?
+    func open() { then?() }
 }
 
 @MainActor
@@ -110,7 +152,9 @@ final class CoachTests: XCTestCase {
         await wait(coach)
     }
 
+    /// Taps once writing ahead came to an end.
     private func build(_ coach: Coach) async {
+        await coach.work?.value
         coach.build()
         await wait(coach)
     }
@@ -169,7 +213,6 @@ final class CoachTests: XCTestCase {
         XCTAssertNil(coach.problem)
         XCTAssertEqual(coach.weeks.map(\.week), Array(1...8))
         XCTAssertEqual(coach.weeks[0].workouts, 3)
-        XCTAssertEqual(coach.preview?.weeks.count, 8)
         XCTAssertEqual(script.questions.count, 6, "nothing is asked after the plan is saved")
         XCTAssertTrue(try script.lastItem(4).contains("tapped Build this plan"))
         XCTAssertTrue(try script.lastItem(5).contains(#""valid":true"#))
@@ -330,7 +373,6 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(
             try script.tools(0), ["read_guide", "search_exercises", "show_outline"])
         XCTAssertEqual(coach.weeks, [])
-        XCTAssertNil(coach.preview)
         XCTAssertEqual(store.unfinished()?.draft, "")
         XCTAssertFalse(coach.isDone)
         XCTAssertNil(plans.plan)
@@ -399,6 +441,256 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(try script.lastItem(1).hasPrefix("Not shown."))
     }
 
+    // MARK: - Writing ahead, before the tap
+
+    private var planFile: URL { root.appending(path: "Documents/Plan.yaml") }
+
+    private func wholeDraft(_ id: String = "w") -> Script.Reply {
+        .calls(MadeUpAnswer.writing("write_draft", yaml, id: id))
+    }
+
+    /// Shows the outline and waits until Coach asked so many times behind it.
+    private func outline(_ script: Script, asks count: Int) async -> Coach {
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await until { script.aheadQuestions.count == count }
+        // What came back is read and checked a moment later.
+        try? await Task.sleep(for: .milliseconds(300))
+        return coach
+    }
+
+    /// Nothing the athlete sees or the phone keeps says that Coach is writing.
+    private func assertNothingShows(_ coach: Coach, line: UInt = #line) {
+        XCTAssertEqual(coach.activity, .waiting, line: line)
+        XCTAssertNil(coach.problem, line: line)
+        XCTAssertFalse(coach.isBuilding, line: line)
+        XCTAssertFalse(coach.isDone, line: line)
+        XCTAssertFalse(coach.owesAnAnswer, line: line)
+        XCTAssertEqual(coach.weeks, [], line: line)
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K"], line: line)
+        XCTAssertEqual(coach.outline, outline, line: line)
+        XCTAssertNil(plans.plan, line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: planFile.path), line: line)
+        let saved = store.unfinished()
+        XCTAssertEqual(saved?.draft, "", line: line)
+        XCTAssertEqual(saved?.mayBuild, false, line: line)
+        XCTAssertEqual(saved?.items.last.flatMap(ToolCall.init)?.tool, .showOutline, line: line)
+    }
+
+    func testTheDraftStartsBehindTheOutline() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [wholeDraft(), .says("Ready.")]
+        let coach = await outline(script, asks: 2)
+        assertNothingShows(coach)
+        let first = script.aheadQuestions[0]
+        XCTAssertTrue(try script.tools(of: first).contains("write_draft"))
+        XCTAssertFalse(try script.tools(of: first).contains("finish_plan"))
+        let told = try XCTUnwrap(try script.items(of: first).last?["output"] as? String)
+        XCTAssertTrue(told.contains("has not agreed"))
+        XCTAssertTrue(told.contains("Sun: longer run"))
+        XCTAssertTrue(told.contains("# The short form"))
+
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(try saved(), yaml)
+        XCTAssertEqual(script.questions.count, 1, "a complete draft needs no other request")
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K"], "nobody asked whether it is ready")
+        XCTAssertNil(store.unfinished())
+    }
+
+    func testAPlanCannotBeFinishedBeforeTheTap() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [wholeDraft(), .calls(MadeUpAnswer.call("finish_plan", id: "f")), .says("More.")]
+        let coach = await outline(script, asks: 2)
+        assertNothingShows(coach)
+        XCTAssertEqual(script.ahead.count, 1, "there is nothing left to do")
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(script.questions.count, 1)
+    }
+
+    func testTheTapGoesOnWithWhatIsBeingWritten() async throws {
+        let script = Script(.calls(showOutline), .calls(MadeUpAnswer.call("finish_plan", id: "f")))
+        let gate = Gate()
+        script.ahead = [
+            .opens(MadeUpAnswer.writing("write_draft", yaml, id: "w"), after: until("id: w4-thu"), gate)
+        ]
+        let coach = await outline(script, asks: 1)
+        assertNothingShows(coach)
+
+        coach.build()
+        XCTAssertTrue(coach.isBuilding)
+        XCTAssertEqual(coach.activity, .writing)
+        XCTAssertEqual(coach.weeks.map(\.week), [1, 2, 3])
+        XCTAssertGreaterThan(coach.progress.share, 0.3)
+        XCTAssertEqual(store.unfinished()?.mayBuild, true)
+        XCTAssertNil(plans.plan)
+        gate.open()
+        await wait(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(script.aheadQuestions.count, 1, "nothing is written twice")
+        XCTAssertEqual(script.questions.count, 2)
+        XCTAssertTrue(try script.tools(1).contains("finish_plan"))
+        let items = try script.items(1)
+        assertEveryCallIsAnswered(items)
+        let tap = items.firstIndex { ($0["content"] as? String)?.contains("tapped Build this plan") == true }
+        let writing = items.firstIndex { $0["type"] as? String == "custom_tool_call" }
+        XCTAssertLessThan(try XCTUnwrap(tap), try XCTUnwrap(writing))
+    }
+
+    func testTheTapWhileCoachComparesOpensThePlan() async throws {
+        let script = Script(.calls(showOutline)), gate = Gate()
+        script.ahead = [wholeDraft(), .opens(MadeUpAnswer.message("Ready."), after: 2, gate)]
+        let coach = await outline(script, asks: 2)
+        coach.build()
+        XCTAssertFalse(coach.isDone)
+        gate.open()
+        await wait(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(coach.messages.count, 1)
+        XCTAssertEqual(script.questions.count, 1)
+    }
+
+    func testTypingAfterTheOutlineThrowsTheDraftAway() async throws {
+        let script = Script(.calls(showOutline), .says("Please tap the button."))
+        script.ahead = [wholeDraft(), .says("Ready.")]
+        let coach = await outline(script, asks: 2)
+        await send("yes, build it", to: coach)
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertFalse(coach.isDone)
+        XCTAssertNil(plans.plan)
+        XCTAssertEqual(store.unfinished()?.draft, "")
+        XCTAssertFalse(try script.tools(1).contains("write_draft"))
+        XCTAssertTrue(try script.lastItem(1).hasPrefix("Not accepted. The athlete wrote: yes, build it"))
+        XCTAssertFalse(script.questions[1].items.contains { $0.json.contains("schema_version") })
+        XCTAssertEqual(script.aheadQuestions.count, 2, "no new card, so nothing starts again")
+    }
+
+    func testTheFirstLetterOrLeavingStopsWriting() async throws {
+        let script = Script(.calls(showOutline), wholeDraft("b"), .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+        script.ahead = [.waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w4-thu"))]
+        let coach = await outline(script, asks: 1)
+        coach.throwAwayEarlyDraft()
+        await until { script.wasStopped }
+        assertNothingShows(coach)
+
+        // The card still works, and writing starts from nothing.
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertTrue(try script.lastItem(1).contains("The draft is empty"))
+        XCTAssertFalse(script.questions[1].items.contains { $0.json.contains("has not agreed") })
+    }
+
+    func testClosingTheScreenThrowsTheDraftAway() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [.waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w4-thu"))]
+        let settings = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let creating = Creating(
+            connection: PretendedConnection(isConnected: true), answers: script, plans: plans,
+            conversations: store, settings: settings, today: { "2026-12-24" })
+        creating.open()
+        await send("A first 5K", to: creating.coach)
+        await until { script.aheadQuestions.count == 1 }
+        creating.close()
+        await until { script.wasStopped }
+        creating.open()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(script.aheadQuestions.count, 1)
+        assertNothingShows(creating.coach)
+    }
+
+    func testAnotherOutlineNeverGetsTheOldDraft() async throws {
+        let old = yaml.replacingOccurrences(of: "First 5K", with: "Old one")
+        var second = showOutline
+        second["call_id"] = "second"
+        second["arguments"] = #"{"title":"Newer","when":"8 weeks","days":["Tue: run"],"progression":""}"#
+        let script = Script(.calls(showOutline), .calls(second))
+        script.ahead = [
+            .calls(MadeUpAnswer.writing("write_draft", old, id: "a")), .says("Ready."),
+            wholeDraft("b"), .says("Ready."),
+        ]
+        let coach = await outline(script, asks: 2)
+        await send("Only Tuesdays", to: coach)
+        XCTAssertEqual(coach.outline?.title, "Newer")
+        await until { script.aheadQuestions.count == 4 }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(script.aheadQuestions[2].items.contains { $0.json.contains("Old one") })
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(try saved(), yaml)
+    }
+
+    func testCoachCannotChangeTheOutlineBehindIt() async throws {
+        var other = showOutline
+        other["call_id"] = "other"
+        other["arguments"] = #"{"title":"Other","when":"","days":["Mon: run"],"progression":""}"#
+        let script = Script(.calls(showOutline))
+        script.ahead = [.calls(other), wholeDraft(), .says("Ready.")]
+        let coach = await outline(script, asks: 3)
+        assertNothingShows(coach)
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+    }
+
+    func testAProblemBeforeTheTapStaysQuiet() async throws {
+        let script = Script(.calls(showOutline), .fails(.usageLimit))
+        let coach = await outline(script, asks: 1)
+        assertNothingShows(coach)
+        await build(coach)
+        XCTAssertEqual(coach.problem, .chatGPT(.usageLimit))
+        XCTAssertTrue(coach.isBuilding)
+    }
+
+    func testFinishedWeeksSurviveAnInterruptionBeforeTheTap() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [.cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w5-thu"))]
+        let coach = await outline(script, asks: 1)
+        assertNothingShows(coach)
+        let start = String(yaml[..<yaml.range(of: "      - week: 5")!.lowerBound])
+        script.replies = [
+            .calls(MadeUpAnswer.writing("add_to_draft", String(yaml.dropFirst(start.count)), id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")),
+        ]
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertTrue(try script.lastItem(1).contains("Continue with add_to_draft"))
+        XCTAssertEqual(try saved(), yaml)
+    }
+
+    func testAProblemAfterACompleteDraftDoesNotMatter() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [wholeDraft(), .fails(.usageLimit)]
+        let coach = await outline(script, asks: 2)
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(script.questions.count, 1)
+    }
+
+    func testNothingIsWrittenAheadAfterARestart() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [wholeDraft(), .says("Ready.")]
+        _ = await outline(script, asks: 2)
+        let later = Script(wholeDraft("b"), .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+        let again = coach(later)
+        try await Task.sleep(for: .milliseconds(100))
+        assertNothingShows(again)
+        XCTAssertEqual(later.aheadQuestions.count, 0)
+        await build(again)
+        XCTAssertTrue(again.isDone)
+    }
+
+    func testStartingOverBeforeTheTapLeavesNothing() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [.waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w4-thu"))]
+        let coach = await outline(script, asks: 1)
+        coach.startOver()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(script.wasStopped)
+        XCTAssertNil(store.unfinished())
+        XCTAssertFalse(coach.hasStarted)
+        XCTAssertNil(coach.outline)
+    }
+
     // MARK: - Stopping and going on
 
     func testAnInterruptedPlanContinuesAfterARestart() async throws {
@@ -410,7 +702,6 @@ final class CoachTests: XCTestCase {
         await build(first)
         XCTAssertEqual(first.problem, .chatGPT(.interrupted))
         XCTAssertEqual(first.weeks.map(\.week), [1, 2, 3, 4])
-        XCTAssertEqual(first.preview?.weeks.count, 4)
 
         let start = try XCTUnwrap(store.unfinished()).draft
         XCTAssertTrue(yaml.hasPrefix(start))
@@ -458,7 +749,7 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(creating.coach === same)
     }
 
-    func testGoingOnIsNotCalledImproving() async throws {
+    func testGoingOnIsNotCalledChecking() async throws {
         let script = Script(
             .calls(showOutline),
             .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w3-tue")),
@@ -471,7 +762,8 @@ final class CoachTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(2))
         }
         XCTAssertEqual(coach.activity, .writing)
-        XCTAssertFalse(coach.isRevising)
+        XCTAssertNotEqual(coach.progress.line, "Checking everything")
+        XCTAssertGreaterThan(coach.progress.share, 0.3, "the finished weeks still count")
         coach.stop()
     }
 
@@ -517,6 +809,7 @@ final class CoachTests: XCTestCase {
             .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w3-tue")))
         let coach = coach(script)
         await send("A first 5K", to: coach)
+        await coach.work?.value
         coach.build()
         for _ in 0..<2000 where coach.weeks.count < 2 {
             try await Task.sleep(for: .milliseconds(2))
@@ -659,6 +952,7 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(coach.messages.map(\.text), ["A first 5K", "In spring", "When?"])
 
         await send("Soon", to: coach)
+        await coach.work?.value
         coach.build()
         await until { coach.weeks.count == 3 }
         coach.stop()
@@ -676,6 +970,7 @@ final class CoachTests: XCTestCase {
                 .waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until(count)))
             let coach = coach(script)
             await send("A first 5K", to: coach)
+            await coach.work?.value
             coach.build()
             await until { coach.activity == .writing }
             coach.startOver()
@@ -908,7 +1203,6 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(coach.isDone)
         XCTAssertEqual(coach.weeks.map(\.week), Array(1...9))
         XCTAssertEqual(coach.weeks.map(\.workouts), [5, 5, 5, 5, 5, 5, 4, 4, 3])
-        XCTAssertEqual(coach.preview?.weeks.count, 9)
         XCTAssertTrue(try script.lastItem(2).contains(#""valid":true"#))
 
         let plan = try saved()
@@ -933,7 +1227,6 @@ final class CoachTests: XCTestCase {
             await send("A 10K", to: first)
             await build(first)
             XCTAssertEqual(first.weeks.count, weeks, end)
-            XCTAssertEqual(first.preview?.weeks.count ?? 0, weeks, end)
             let start = try XCTUnwrap(store.unfinished()).draft
             XCTAssertTrue(yaml.hasPrefix(start), end)
             guard weeks > 0 else {
@@ -945,7 +1238,6 @@ final class CoachTests: XCTestCase {
                 .calls(MadeUpAnswer.call("finish_plan", id: "c")))
             let second = coach(more)
             XCTAssertEqual(second.weeks.count, weeks, end)
-            XCTAssertEqual(second.preview, first.preview, end)
             second.carryOn()
             await wait(second)
             let told = try more.lastItem(0)
