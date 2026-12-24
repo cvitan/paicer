@@ -3,6 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from packaging.version import Version
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,6 +111,4 @@ def test_marketplaces_ship_same_portable_suite(tmp_path):
         minimum.add(match[1])
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert len(minimum) == 1
-    assert tuple(map(int, minimum.pop().split("."))) <= tuple(
-        map(int, version.split("."))
-    )
+    assert Version(minimum.pop()) <= Version(version)

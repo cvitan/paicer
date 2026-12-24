@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-23)
 
 Paicer's plan rules now run on a new, faster core. Your plans, commands and documents stay the same.
 
@@ -18,7 +18,15 @@ Paicer's plan rules now run on a new, faster core. Your plans, commands and docu
 
 - **Special characters on Windows.** Dashes, accents and emoji in a plan are now read correctly.
 - **Sync on Windows with an assistant.** `paicer sync` no longer reports an error after a successful upload when Claude Code, Codex or another program runs it.
+- **Printing with your own margins.** The phase note now sits right under the week, so a larger margin no longer pushes it off a page with room for it.
 - **Start dates near the year 9999.** They now give a clear problem instead of an error.
+
+### Upgrading from 0.4.1
+
+1. On a less common system, such as Alpine Linux, [install Rust](docs/installation.md#systems) first.
+2. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it.
+3. Run `paicer validate` once and fix anything it reports. Most plans need no change.
+4. [Update the plugin](docs/installation.md#updating-the-plugin) too, because it updates separately.
 
 ## 0.4.1 (2026-12-23)
 

@@ -89,11 +89,11 @@ STYLE = """
       body { background: #fff; max-width: none; padding: 0; font-size: 12px; line-height: 1.38; }
       .overview-page { break-after: page; }
       .overview-section { padding: 0; }
-      .week-page { margin: 0; break-after: page; break-inside: avoid; display: flex; flex-direction: column; min-height: calc(var(--page-height) - .2in); }
+      .week-page { margin: 0; break-after: page; break-inside: avoid; }
       .week-page:last-child { break-after: auto; }
       .plan-title { font-size: 26px; }
       .subtitle { margin: 5px 0 18px; }
-      .phase-note { margin-top: auto; padding: 8px 14px 0; font-size: 10.5px; color: #6b7685; }
+      .phase-note { padding: 0 14px; font-size: 10.5px; color: #6b7685; }
       .week-header { padding: 0 14px 8px; }
       .week-title { font-size: 19px; }
       .workout-table { border: 1px solid #cdd7e5; border-radius: 10px; }
@@ -125,11 +125,9 @@ class HTMLFormatter(DocumentFormatter):
         if paper_format == "a4":
             self.page_size = "A4"
             self.margin = "1.5cm"
-            self.page_height = "26.7cm"  # inside the margins
         else:  # letter
             self.page_size = "letter"
             self.margin = "0.5in"
-            self.page_height = "10in"
 
     def render(self, plan_data: dict) -> str:
         """Generate HTML from plan data."""
@@ -151,7 +149,6 @@ class HTMLFormatter(DocumentFormatter):
         html.append(f"  <title>{plan['name']}</title>")
         html.append("  <style>")
         html.append(f"    @page {{ size: {self.page_size}; margin: {self.margin}; }}")
-        html.append(f"    :root {{ --page-height: {self.page_height}; }}")
         html.append(STYLE)
         html.append("  </style>")
         html.append("</head>")
