@@ -83,7 +83,7 @@ An opened plan carries a `computed` object next to the fields it describes. The 
 The core refuses a few things PyYAML accepts, and names the line:
 
 - quoted text or bracketed items that continue with too little indentation
-- hidden characters: a Unicode line separator, or a byte order mark in the middle of a file
+- hidden characters: the Unicode line breaks U+0085, U+2028 and U+2029, or a byte order mark in the middle of a file
 - plans nested more than 100 levels deep, or that aliases expand past a million values
 - whole numbers over 38 digits
 - an alias used as a key without a space before the colon: `*name: 1`. `*name : 1` works

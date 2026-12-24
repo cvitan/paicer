@@ -172,6 +172,8 @@ class GarminIntegration(WorkoutIntegration):
             condition, value = "reps", reps
         elif duration:
             condition, value = "time", round(_convert(duration, "s"), 2)
+            if isinstance(duration["value"], int):
+                value = int(value)  # 480, as Garmin has always received it
         elif distance:
             condition, value = "distance", round(_convert(distance, "m"), 3)
         else:

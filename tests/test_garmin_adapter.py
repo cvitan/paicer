@@ -252,6 +252,13 @@ def test_weight_unit_is_always_connects_constant():
     assert "weightUnit" not in one()
 
 
+def test_whole_seconds_are_sent_without_a_fraction():
+    """480 == 480.0 in Python, so compare the text Garmin receives."""
+    sent = json.dumps(one(duration=m(8, "min"))["endConditionValue"])
+    rest = json.dumps(lift(dict(SQUAT, sets=1))[1]["endConditionValue"])
+    assert (sent, rest) == ("480", "90")
+
+
 def test_every_example_builds():
     from paicer.validation import load_checked_plan
 
