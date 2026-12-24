@@ -26,6 +26,7 @@ The Claude Code and Codex plugin contains no logic. Its two skills tell the assi
 | `src/paicer/cli.py`, `config.py` | Commands and the settings in `~/.paicer/config` |
 | `core/` | Every plan rule, in Rust. See [The Rust core](#the-rust-core) |
 | `bindings/python/` | Makes the core importable as `paicer._core` |
+| `bindings/swift/` | Makes the core usable from Swift, for a future iPhone app |
 | `src/paicer/validation.py` | Reads a plan file and hands its text to the core |
 | `src/paicer/edits.py` | Replacing a plan file safely, with a backup |
 | `src/paicer/formatters/`, `render.py` | Markdown and HTML documents |
@@ -93,10 +94,12 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 **Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
+**From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
+
 ## Packages and releases
 
 `maturin` builds the package. PyPI gets one build per system, so nobody needs Rust on a Mac, on Windows (Intel/AMD) or on common Linux systems (Intel/AMD and ARM). Each build works on Python 3.12 and later. Other systems build from the source package, which needs Rust.
 
 `scripts/check_packages.py` requires that a package contains the tracked source files and nothing else, so local settings and athletes' plans can never leak into a release. It then installs the package in an empty environment and uses it.
 
-Pull requests run the Rust checks on Linux, and the Python tests and package checks on Linux, Mac and Windows. The job named `test` passes only if all of them do, and it protects `main`. A release builds and tries every package on its own system, then uploads all of them together or none. The steps are in [releasing.md](releasing.md).
+Pull requests run the Rust checks on Linux, the Python tests and package checks on Linux, Mac and Windows, and the Swift tests in an iPhone simulator. The job named `test` passes only if all of them do, and it protects `main`. A release builds and tries every package on its own system, then uploads all of them together or none. The steps are in [releasing.md](releasing.md).

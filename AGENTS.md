@@ -10,6 +10,7 @@ Training plan tool: YAML plan → Garmin workouts + Markdown/HTML documents.
 core/            — Every plan rule, in Rust, for the CLI and future apps
 src/paicer/      — The CLI: commands, documents, Garmin sync, review
 bindings/python/ — Makes the core importable as paicer._core
+bindings/swift/  — Makes the core usable from Swift, for a future iPhone app
 plugins/paicer/  — Shared Codex and Claude Code plugin, including both skills
 guides/          — Canonical coaching references
 scripts/         — Generators, package checks, comparisons, plan migration
@@ -33,6 +34,7 @@ paicer sync p2 --plan <path>       # Sync phase 2
 paicer exercises --search bench    # Look up strength exercise ids
 uv run pytest                      # Run Python tests
 cargo test                         # Run Rust tests
+python3 scripts/build_swift.py --test  # Run the Swift tests in a simulator (Mac with Xcode)
 uv run python scripts/save_cases.py  # Save the core's answers after changing a rule
 ```
 
