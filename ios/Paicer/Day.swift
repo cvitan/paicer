@@ -44,3 +44,9 @@ extension Week {
         }.map(\.element)
     }
 }
+
+/// Which week to show when the athlete comes back. A new day starts at the
+/// current week, and until then the week they chose stays.
+func weekAfterReturning(selected: Int, lastDay: String, today: String, plan: Plan) -> Int {
+    lastDay == today ? min(selected, plan.weeks.count - 1) : plan.currentWeek(on: today)
+}

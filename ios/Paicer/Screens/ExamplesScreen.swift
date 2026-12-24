@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct ExamplesScreen: View {
+    /// Given when this is the first screen, which also opens plan files.
+    var files: PlanFiles?
+    @State private var isPicking = false
+
     var body: some View {
         Page {
             ForEach(Example.all) { example in
@@ -8,6 +12,15 @@ struct ExamplesScreen: View {
                     LinkRow(title: example.title, detail: example.about)
                 }
                 .buttonStyle(.plain)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let files {
+                Button("Open a plan file") { isPicking = true }
+                    .buttonStyle(OutlinedButton())
+                    .padding(16)
+                    .background(Color.page)
+                    .picksPlanFile($isPicking, files)
             }
         }
         .navigationTitle("Example plans")

@@ -9,6 +9,10 @@ extension Color {
     /// For outlines and icons. Too light to put white text on.
     static let accent = Color(hex: 0xff6b57)
 
+    /// Dark enough for white text.
+    static let mainButton = Color(hex: 0xd6402b)
+    static let outline = Color(hex: 0x3a4d6d)
+
     private init(hex: UInt32) {
         let part = { (shift: UInt32) in Double(hex >> shift & 0xff) / 255 }
         self.init(red: part(16), green: part(8), blue: part(0))
@@ -23,6 +27,36 @@ extension View {
             .background(background, in: shape)
             .overlay { if outlined { shape.strokeBorder(Color.accent) } }
             .contentShape(shape)
+    }
+}
+
+struct MainButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        WideLabel(configuration: configuration)
+            .foregroundStyle(.white)
+            .background(Color.mainButton, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+struct OutlinedButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        WideLabel(configuration: configuration)
+            .foregroundStyle(Color.ink)
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.outline) }
+    }
+}
+
+private struct WideLabel: View {
+    let configuration: ButtonStyleConfiguration
+
+    var body: some View {
+        configuration.label
+            .fontWeight(.semibold)
+            .multilineTextAlignment(.center)
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 

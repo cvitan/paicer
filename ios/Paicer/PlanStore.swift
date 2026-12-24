@@ -21,6 +21,8 @@ final class PlanStore {
 
     private(set) var state = State.none
 
+    var plan: Plan? { if case .plan(let plan) = state { plan } else { nil } }
+
     private let current, old, support, lastGood: URL
     private let today: () -> String
 

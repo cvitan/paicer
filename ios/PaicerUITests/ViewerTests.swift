@@ -9,6 +9,7 @@ final class ViewerTests: XCTestCase {
     }
 
     private func open(_ example: String) {
+        app.launchArguments = ["-today", "2026-03-05"]  // without anyone's own plan
         app.launch()
         app.buttons[containing: example].tap()
     }
@@ -63,6 +64,27 @@ final class ViewerTests: XCTestCase {
         see("When something hurts")
         app.buttons["Less"].tap()
         XCTAssertFalse(app.staticTexts[containing: "When something hurts"].exists)
+    }
+
+    func testYourOwnPlanOpensOnToday() {
+        app.launchArguments = ["-plan", "hm-tri-combo", "-today", "2026-03-05"]
+        app.launch()
+        see("Week 2 · Mar 2 – 8")
+        XCTAssertTrue(app.navigationBars["Your week"].exists)
+        XCTAssertTrue(app.buttons[containing: "Today, Tempo 2x15 min"].exists)
+        XCTAssertEqual(app.navigationBars.buttons.count, 1, "only Settings, no way back")
+
+        app.tabBars.buttons["Plan"].tap()
+        see("Week 2 · This week")
+        app.tabBars.buttons["Week"].tap()
+
+        app.buttons["Settings"].tap()
+        app.buttons["Example plans"].tap()
+        see("First 5K")
+        app.navigationBars["Example plans"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Open a plan file"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        see("Week 2 · Mar 2 – 8")
     }
 
     func testSwipingChangesTheWeek() {
