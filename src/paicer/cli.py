@@ -225,8 +225,11 @@ def main():
     # Windows gives output that another program reads, such as a coding agent,
     # an older encoding. Without this, printing ✓ or emoji ends in an error.
     for stream in (sys.stdout, sys.stderr):
-        # A program that starts Paicer can also remove or replace them.
-        if isinstance(stream, io.TextIOWrapper) and not stream.isatty():
+        # A program that starts Paicer can also remove or replace them. Windows
+        # calls discarded output (NUL) a terminal, and real ones use UTF-8 there.
+        if isinstance(stream, io.TextIOWrapper) and (
+            sys.platform == "win32" or not stream.isatty()
+        ):
             stream.reconfigure(encoding="utf-8", errors=stream.errors)
     cli()
 

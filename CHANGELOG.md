@@ -22,7 +22,9 @@ Paicer's plan rules now run on a new, faster core. Your plans, commands and docu
 
 ### Upgrading from 0.4.1
 
-Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it. Your plan file doesn't change.
+1. On a less common system, such as Alpine Linux, [install Rust](docs/installation.md#systems) first.
+2. Upgrade the CLI with `uv tool upgrade paicer` or `python -m pip install --upgrade paicer`, depending on how you installed it.
+3. Run `paicer validate` once and fix anything it reports. Most plans need no change.
 
 ## 0.4.1 (2026-12-23)
 

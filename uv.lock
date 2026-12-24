@@ -342,6 +342,7 @@ dependencies = [
 dev = [
     { name = "garmin-fit-sdk" },
     { name = "jsonschema" },
+    { name = "packaging" },
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
@@ -358,6 +359,7 @@ requires-dist = [
 dev = [
     { name = "garmin-fit-sdk", specifier = ">=21.141" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
+    { name = "packaging", specifier = ">=24" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.15.2" },

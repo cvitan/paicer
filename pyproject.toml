@@ -14,6 +14,7 @@ dependencies = [
 dev = [
     # Checks that the plan format is itself a valid schema.
     "jsonschema>=4.23,<5",
+    "packaging>=24",
     "pytest>=8.0",
     # Builds plans in tests, grades evals and reads 0.3 plans to convert.
     "pyyaml>=6.0",

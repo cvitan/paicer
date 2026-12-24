@@ -357,6 +357,13 @@ def test_piped_output_keeps_special_characters(tmp_path, forced):
     assert shown.returncode == 0, shown.stderr
     assert "Easy → 🏃" in shown.stdout.decode("utf-8")
 
+    # Windows calls discarded output a terminal.
+    discarded = subprocess.run(
+        [*command, "plan", "show", "w1", "--plan", str(path)],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+    )  # fmt: skip
+    assert discarded.returncode == 0, discarded.stderr
+
 
 def test_piped_output_keeps_odd_file_names(monkeypatch):
     """Linux file names need not be text. Python's own error handling prints them."""
