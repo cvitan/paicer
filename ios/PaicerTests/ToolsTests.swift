@@ -22,7 +22,7 @@ final class ToolsTests: XCTestCase {
     }
 
     func testSeveralExercisesAreLookedUpAtOnce() {
-        let answer = ExerciseSearch.answer(["goblet_squat", "Dumbbell Row", "zzz", " ", "goblet_squat"])
+        let answer = ExerciseSearch.answer(["goblet_squat", "Dumbbell Row", "zzz", " ", "Goblet Squat"])
         let groups = answer.components(separatedBy: "\n\n").map { $0.components(separatedBy: "\n") }
         XCTAssertEqual(groups.map(\.first), ["# goblet_squat", "# Dumbbell Row", "# zzz"])
         XCTAssertEqual(groups[0][1], "goblet_squat")

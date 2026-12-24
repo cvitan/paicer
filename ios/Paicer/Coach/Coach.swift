@@ -325,13 +325,20 @@ final class Coach {
     private static let refused =
         "Refused. Show the outline and wait for the athlete to tap Build this plan."
 
-    private var units: String { Locale.current.measurementSystem == .us ? "imperial" : "metric" }
-
     /// What Coach needs for writing, so that it doesn't ask for each file. It
     /// stays in the conversation, so nothing is sent twice.
     private func guides(for outline: Outline) -> String {
-        var names = ["plan-authoring.md", "reference-\(outline.units ?? units).yaml"]
-        if outline.hasStrength == true { names.append("strength-coaching.md") }
+        var names = ["plan-authoring.md"], missing = ""
+        if let units = outline.units {
+            names.append("reference-\(units).yaml")
+        } else {
+            missing += " Read the reference plan with the agreed units, which is not here yet."
+        }
+        if let hasStrength = outline.hasStrength {
+            if hasStrength { names.append("strength-coaching.md") }
+        } else {
+            missing += " If there is strength and you haven't yet, read strength-coaching.md."
+        }
         let known = conversation.items.compactMap { item -> String? in
             let object = item.object
             return object["output"] as? String ?? object["content"] as? String
@@ -341,12 +348,13 @@ final class Coach {
             else { return nil }
             return "<file name=\"\(name)\">\n\(text)\n</file>"
         }
-        guard !files.isEmpty else { return "" }
-        return "\n\nThe files you need for writing:\n\n" + files.joined(separator: "\n\n")
+        guard !files.isEmpty else { return missing }
+        return missing + "\n\nThe files you need for writing:\n\n" + files.joined(separator: "\n\n")
     }
 
     private var instructions: String {
         let app = Bundle.main.url(forResource: "App", withExtension: "md")
+        let units = Locale.current.measurementSystem == .us ? "imperial" : "metric"
         let language = Locale.preferredLanguages.first ?? "en"
         return [
             app.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "",
@@ -444,12 +452,12 @@ final class Coach {
         times.checked(failed: (try? result.get()) == nil)
         switch result {
         case .success(let plan):
-            times.isValid()
             do { try plans.use(Candidate(yaml: draft, plan: plan)) } catch {
                 // The call stays open, so trying again needs no other request.
                 end(.notSaved)
                 return nil
             }
+            times.isValid()
             // Complete, so that Coach can go on from it later.
             for call in openCalls { conversation.items.append(call.answer("Saved.")) }
             isDone = true

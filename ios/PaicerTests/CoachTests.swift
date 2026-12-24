@@ -284,7 +284,10 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(text.contains(authoring))
 
         text = try await given(units: nil, strength: nil)
-        XCTAssertTrue(text.contains(metric) || text.contains(imperial), "an older conversation")
+        XCTAssertFalse(text.contains(metric) || text.contains(imperial), "an older card doesn't say which")
+        XCTAssertTrue(text.contains(authoring))
+        XCTAssertTrue(text.contains("Read the reference plan with the agreed units"))
+        XCTAssertTrue(text.contains("read strength-coaching.md"))
     }
 
     func testAnotherTapDoesNotSendTheGuidesAgain() async throws {

@@ -64,6 +64,21 @@ final class BuildTimesTests: XCTestCase {
         XCTAssertNil(times.opened)
     }
 
+    func testAFinishedBuildIsLoggedOnce() {
+        var reports: [String] = []
+        let times = BuildTimes(now: { .zero }, log: { reports.append($0) })
+        times.tapped()
+        times.ended()
+        XCTAssertEqual(reports.count, 1, "a build that stopped")
+        times.goesOn()
+        times.isValid()
+        times.ended()
+        times.opens()
+        times.opens()
+        XCTAssertEqual(reports.count, 2)
+        XCTAssertFalse(reports[1].contains("opened -"), reports[1])
+    }
+
     func testNothingCountsOutsideABuild() async {
         let times = times()
         times.asks()

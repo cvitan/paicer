@@ -32,7 +32,7 @@ enum ExerciseSearch {
     static func answer(_ terms: [String]) -> String {
         var seen = Set<String>()
         let terms = terms.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            .filter { !$0.isEmpty && seen.insert(id($0)).inserted }
         guard !terms.isEmpty else { return "Nothing to look up. Send a part of each exercise's name." }
         var groups = terms.prefix(mostTerms).map { group($0, most: terms.count == 1 ? 100 : 30) }
         if terms.count > mostTerms {
@@ -41,11 +41,16 @@ enum ExerciseSearch {
         return groups.joined(separator: "\n\n")
     }
 
+    /// The way ids are written, which is also how the core searches.
+    private static func id(_ term: String) -> String {
+        term.lowercased().replacingOccurrences(of: " ", with: "_")
+    }
+
     private static func group(_ term: String, most: Int) -> String {
         var ids = searchExercises(term: term), lines = ["# \(term)"]
         guard !ids.isEmpty else { return lines[0] + "\nNo exercise matches. Try a shorter word." }
         // Would otherwise be cut off when many others contain it.
-        let exact = term.lowercased().replacingOccurrences(of: " ", with: "_")
+        let exact = id(term)
         if let index = ids.firstIndex(of: exact) {
             ids.remove(at: index)
             ids.insert(exact, at: 0)

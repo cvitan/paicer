@@ -34,7 +34,20 @@ final class BuildTimes {
     private var tap: Duration?
     private var asked = Duration.zero
 
-    init(now: @escaping () -> Duration = BuildTimes.clock()) { self.now = now }
+    private let log: (String) -> Void
+
+    init(
+        now: @escaping () -> Duration = BuildTimes.clock(),
+        log: @escaping (String) -> Void = BuildTimes.write
+    ) {
+        self.now = now
+        self.log = log
+    }
+
+    /// Console or `simctl` can read it.
+    nonisolated static func write(_ report: String) {
+        Logger(subsystem: "fit.paicer", category: "build").notice("\(report, privacy: .public)")
+    }
 
     /// Goes on while the phone sleeps, and never jumps.
     nonisolated static func clock() -> () -> Duration {
@@ -93,10 +106,10 @@ final class BuildTimes {
         return result
     }
 
-    /// Writes the numbers to the log, where Console or `simctl` can read them.
     func ended() {
-        guard tap != nil else { return }
-        Self.log.notice("\(self.report, privacy: .public)")
+        // A finished build is logged once its plan is on the screen.
+        guard tap != nil, valid == nil || opened != nil else { return }
+        log(report)
     }
 
     /// The plan is on the screen.
@@ -105,8 +118,6 @@ final class BuildTimes {
         mark(\.opened)
         ended()
     }
-
-    private static let log = Logger(subsystem: "fit.paicer", category: "build")
 
     private func mark(_ moment: ReferenceWritableKeyPath<BuildTimes, Duration?>) {
         guard let tap, self[keyPath: moment] == nil else { return }
