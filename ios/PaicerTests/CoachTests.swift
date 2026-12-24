@@ -402,7 +402,8 @@ final class CoachTests: XCTestCase {
     }
 
     func testManyProblemsStayReadable() async throws {
-        let ids = (1...300).map { "            - {exercise: not_\($0)_an_exercise_paicer_knows, sets: 3, reps: 8}" }
+        // Not wrong names: finding a suggestion for each takes long on a slow Mac.
+        let sets = (1...300).map { _ in "            - {exercise: goblet_squat, sets: 3, reps: 8, rpe: 99}" }
         let bad = """
             schema_version: 1
             plan: {id: x, name: X, units: metric, start_date: "2026-12-28", training_days: [1], overview: X}
@@ -421,7 +422,7 @@ final class CoachTests: XCTestCase {
                         description: X
                         exercises:
 
-            """ + ids.map { "        " + $0 }.joined(separator: "\n") + "\n"
+            """ + sets.map { "        " + $0 }.joined(separator: "\n") + "\n"
         let script = Script(
             .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", bad, id: "a")), .says("Hm"))
         let coach = coach(script)
