@@ -1,0 +1,473 @@
+event: response.created
+data: {"response": {"id": "resp_x"}, "type": "response.created"}
+
+event: response.output_item.added
+data: {"item": {"call_id": "call_2", "id": "ctc_x", "input": "", "name": "write_draft", "namespace": "paicer", "status": "in_progress", "type": "custom_tool_call"}, "output_index": 0, "type": "response.output_item.added"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "# First 5K: eight weeks from walking to running 5 km, three ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "times a week.\nschema_version: 1\n\n# Every session starts and ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ends with the same walk.\nx-walks:\n  - &warm_up\n    type: war", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "mup\n    duration: {value: 5, unit: min}\n    description: \"Wa", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "lk 5 min\"\n  - &cool_down\n    type: cooldown\n    duration: {v", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "alue: 5, unit: min}\n    description: \"Walk 5 min\"\n\n# One run", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " and the walk after it. Each session repeats one of these.\nx", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "-run-and-walk:\n  - &run_1\n    - type: work\n      duration: {", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "value: 1, unit: min}\n      rpe: 4\n      description: \"Run 1 ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "min, easy\"\n    - type: recovery\n      duration: {value: 2, u", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "nit: min}\n      description: \"Walk 2 min\"\n  - &run_2\n    - t", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ype: work\n      duration: {value: 2, unit: min}\n      rpe: 4", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "\n      description: \"Run 2 min, easy\"\n    - type: recovery\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "     duration: {value: 2, unit: min}\n      description: \"Wal", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "k 2 min\"\n  - &run_3\n    - type: work\n      duration: {value:", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " 3, unit: min}\n      rpe: 4\n      description: \"Run 3 min, e", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "asy\"\n    - type: recovery\n      duration: {value: 2, unit: m", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "in}\n      description: \"Walk 2 min\"\n  - &run_5\n    - type: w", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ork\n      duration: {value: 5, unit: min}\n      rpe: 4\n     ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " description: \"Run 5 min, easy\"\n    - type: recovery\n      d", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "uration: {value: 2, unit: min}\n      description: \"Walk 2 mi", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "n\"\n  - &run_8\n    - type: work\n      duration: {value: 8, un", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "it: min}\n      rpe: 4\n      description: \"Run 8 min, easy\"\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "   - type: recovery\n      duration: {value: 2, unit: min}\n  ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "    description: \"Walk 2 min\"\n  - &run_12\n    - type: work\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "     duration: {value: 12, unit: min}\n      rpe: 4\n      des", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "cription: \"Run 12 min, easy\"\n    - type: recovery\n      dura", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "tion: {value: 2, unit: min}\n      description: \"Walk 2 min\"\n", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "  - &run_10\n    - type: work\n      duration: {value: 10, uni", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "t: min}\n      rpe: 4\n      description: \"Run 10 min, easy\"\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "   - type: recovery\n      duration: {value: 1, unit: min}\n  ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "    description: \"Walk 1 min\"\n\nplan:\n  id: first-5k\n  units:", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " metric\n  name: \"First 5K\"\n  start_date: \"2027-01-04\"\n  trai", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ning_days: [2, 4, 7]  # Tue, Thu, Sun\n  overview: |\n    Eigh", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "t weeks from walking to running 5 km. You need three days a ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "week, about 30 to 50 minutes each time, and shoes you like t", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "o run in. It suits you if you can walk for half an hour and ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "are new to running, or coming back to it.\n\n    **How it work", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "s.** You run a little, walk a little, and repeat. The runs g", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "et longer and the walks stay. Every session starts and ends ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "with a 5 minute walk.\n\n    **How fast?** Slowly. An easy run", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " is about 4 out of 10 (RPE 4): you can still talk in full se", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ntences. If you cannot, slow down. Nobody is too slow for th", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "is plan.\n\n    **When a week feels too hard,** do it again be", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "fore you move on. That is part of the plan, not a step back.", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " If you miss a day, just carry on with the next one.\n\n    **", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "When something hurts,** stop. Tired legs are normal. Sharp p", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ain, or pain that stays or gets worse, is not, so get advice", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " from a doctor or physiotherapist before you run again. Stop", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " and get help right away for chest pain, dizziness or unusua", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "l shortness of breath. If you have a health condition or hav", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "e not exercised for a long time, ask your doctor before you ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "start.\n\nphases:\n  - phase: 1\n    name: \"Run a little further", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "\"\n    description: |\n      Three sessions a week, with at le", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ast one day off between them. The Sunday session is one roun", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "d longer.\n    weeks:\n      - week: 1\n        description: \"Y", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "our first week. Run so slowly that you could chat, and enjoy", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " the walks.\"\n        workouts:\n          - id: w1-tue\n      ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "      day: 1\n            type: run\n            name: \"6 x 1 ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "min run\"\n            description: \"Run 1 min, walk 2 min, 6 ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "times. About 28 minutes with the walks before and after.\"\n  ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "          steps:\n              - *warm_up\n              - re", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "peat: 6\n                steps: *run_1\n              - *cool_", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "down\n          - id: w1-thu\n            day: 2\n            t", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ype: run\n            name: \"6 x 1 min run again\"\n           ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " description: \"Run 1 min, walk 2 min, 6 times. About 28 minu", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "tes with the walks before and after.\"\n            steps:\n   ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "           - *warm_up\n              - repeat: 6\n            ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "    steps: *run_1\n              - *cool_down\n          - id:", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " w1-sun\n            day: 3\n            type: run\n           ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " name: \"7 x 1 min run\"\n            description: \"Run 1 min, ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "walk 2 min, 7 times. About 31 minutes with the walks before ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "and after.\"\n            steps:\n              - *warm_up\n    ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "          - repeat: 7\n                steps: *run_1\n        ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "      - *cool_down\n      - week: 2\n        description: \"The", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " runs are twice as long now, so keep them just as slow.\"\n   ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "     workouts:\n          - id: w2-tue\n            day: 1\n   ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "         type: run\n            name: \"6 x 2 min run\"\n       ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "     description: \"Run 2 min, walk 2 min, 6 times. About 34 ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "minutes with the walks before and after.\"\n            steps:", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "\n              - *warm_up\n              - repeat: 6\n        ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "        steps: *run_2\n              - *cool_down\n          -", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " id: w2-thu\n            day: 2\n            type: run\n       ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "     name: \"6 x 2 min run again\"\n            description: \"R", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "un 2 min, walk 2 min, 6 times. About 34 minutes with the wal", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ks before and after.\"\n            steps:\n              - *wa", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "rm_up\n              - repeat: 6\n                steps: *run_", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "2\n              - *cool_down\n          - id: w2-sun\n        ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "    day: 3\n            type: run\n            name: \"7 x 2 mi", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "n run\"\n            description: \"Run 2 min, walk 2 min, 7 ti", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "mes. About 38 minutes with the walks before and after.\"\n    ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "        steps:\n              - *warm_up\n              - repe", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "at: 7\n                steps: *run_2\n              - *cool_do", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "wn\n      - week: 3\n        description: \"Fewer, longer runs.", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " If you are out of breath, slow down before you stop.\"\n     ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "   workouts:\n          - id: w3-tue\n            day: 1\n     ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "       type: run\n            name: \"5 x 3 min run\"\n         ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "   description: \"Run 3 min, walk 2 min, 5 times. About 35 mi", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "nutes with the walks before and after.\"\n            steps:\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "             - *warm_up\n              - repeat: 5\n          ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "      steps: *run_3\n              - *cool_down\n          - i", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "d: w3-thu\n            day: 2\n            type: run\n         ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "   name: \"5 x 3 min run again\"\n            description: \"Run", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " 3 min, walk 2 min, 5 times. About 35 minutes with the walks", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " before and after.\"\n            steps:\n              - *warm", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "_up\n              - repeat: 5\n                steps: *run_3\n", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "              - *cool_down\n          - id: w3-sun\n          ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "  day: 3\n            type: run\n            name: \"6 x 3 min ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "run\"\n            description: \"Run 3 min, walk 2 min, 6 time", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "s. About 40 minutes with the walks before and after.\"\n      ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "      steps:\n              - *warm_up\n              - repeat", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": ": 6\n                steps: *run_3\n              - *cool_down", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "\n      - week: 4\n        description: \"An easier week, so yo", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ur legs can catch up. Do not add anything.\"\n        workouts", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": ":\n          - id: w4-tue\n            day: 1\n            type", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": ": run\n            name: \"4 x 3 min run\"\n            descript", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ion: \"Run 3 min, walk 2 min, 4 times. About 30 minutes with ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "the walks before and after.\"\n            steps:\n            ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "  - *warm_up\n              - repeat: 4\n                steps", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": ": *run_3\n              - *cool_down\n          - id: w4-thu\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "           day: 2\n            type: run\n            name: \"4", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " x 3 min run again\"\n            description: \"Run 3 min, wal", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "k 2 min, 4 times. About 30 minutes with the walks before and", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " after.\"\n            steps:\n              - *warm_up\n       ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "       - repeat: 4\n                steps: *run_3\n           ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "   - *cool_down\n          - id: w4-sun\n            day: 3\n  ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "          type: run\n            name: \"5 x 3 min run\"\n      ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "      description: \"Run 3 min, walk 2 min, 5 times. About 35", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " minutes with the walks before and after.\"\n            steps", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": ":\n              - *warm_up\n              - repeat: 5\n       ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "         steps: *run_3\n              - *cool_down\n      - we", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ek: 5\n        description: \"Five minutes at a time. The firs", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "t one often feels the hardest.\"\n        workouts:\n          ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "- id: w5-tue\n            day: 1\n            type: run\n      ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "      name: \"4 x 5 min run\"\n            description: \"Run 5 ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "min, walk 2 min, 4 times. About 38 minutes with the walks be", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "fore and after.\"\n            steps:\n              - *warm_up", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "\n              - repeat: 4\n                steps: *run_5\n   ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "           - *cool_down\n          - id: w5-thu\n            d", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ay: 2\n            type: run\n            name: \"4 x 5 min run", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": " again\"\n            description: \"Run 5 min, walk 2 min, 4 t", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "imes. About 38 minutes with the walks before and after.\"\n   ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "         steps:\n              - *warm_up\n              - rep", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "eat: 4\n                steps: *run_5\n              - *cool_d", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "own\n          - id: w5-sun\n            day: 3\n            ty", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "pe: run\n            name: \"5 x 5 min run\"\n            descri", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ption: \"Run 5 min, walk 2 min, 5 times. About 45 minutes wit", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "h the walks before and after.\"\n            steps:\n          ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "    - *warm_up\n              - repeat: 5\n                ste", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "ps: *run_5\n              - *cool_down\n      - week: 6\n      ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "  description: \"Longer runs, still at the pace of a chat.\"\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "       workouts:\n          - id: w6-tue\n            day: 1\n ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "           type: run\n            name: \"3 x 8 min run\"\n     ", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "       description: \"Run 8 min, walk 2 min, 3 times. About 4", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "0 minutes with the walks before and after.\"\n            step", "item_id": "ctc_x", "output_index": 0, "type": "response.custom_tool_call_input.delta"}
+
+event: response.custom_tool_call_input.delta
+data: {"delta": "s:\n              - *warm_up\n        

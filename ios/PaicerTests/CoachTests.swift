@@ -384,6 +384,21 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(coach.messages.last?.text, "Great.")
     }
 
+    func testTheAppWasClosedBeforeCoachAnswered() async throws {
+        let first = coach(Script(.says("When?")))
+        XCTAssertFalse(first.owesAnAnswer)
+        first.send("A first 5K")
+        first.stop()
+        let script = Script(.says("When?"))
+        let second = coach(script)
+        XCTAssertTrue(second.owesAnAnswer)
+        XCTAssertEqual(script.questions.count, 0)
+        second.carryOn()
+        await wait(second)
+        XCTAssertFalse(second.owesAnAnswer)
+        XCTAssertEqual(second.messages.map(\.text), ["A first 5K", "When?"])
+    }
+
     func testHalfAnAnswerIsNotShownTwice() async throws {
         let script = Script(
             .cutOff(MadeUpAnswer.message("When is your race?"), after: 8), .says("When is your race?"))

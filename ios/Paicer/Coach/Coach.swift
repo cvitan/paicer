@@ -63,6 +63,17 @@ final class Coach {
     var outline: Outline? { conversation.outline }
     var isBuilding: Bool { conversation.mayBuild }
 
+    /// Something is there that can go on later.
+    var hasStarted: Bool { !conversation.messages.isEmpty && !isDone }
+    /// The whole draft was written once, and is now being improved.
+    var isRevising: Bool { !conversation.draft.isEmpty && !conversation.isCutOff }
+    /// The app was closed before Coach answered.
+    var owesAnAnswer: Bool {
+        guard activity == .waiting, problem == nil, hasStarted, !isBuilding, openOutline == nil
+        else { return false }
+        return conversation.items.last?.object["role"] as? String != "assistant"
+    }
+
     // MARK: - What the athlete does
 
     func send(_ text: String) {

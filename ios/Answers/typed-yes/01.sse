@@ -1,0 +1,15 @@
+event: response.created
+data: {"response": {"id": "resp_x"}, "type": "response.created"}
+
+event: response.output_item.added
+data: {"item": {"content": [], "id": "msg_x", "role": "assistant", "status": "in_progress", "type": "message"}, "output_index": 0, "type": "response.output_item.added"}
+
+event: response.output_text.delta
+data: {"delta": "Great goal! **Which days** can you train?", "item_id": "msg_x", "output_index": 0, "type": "response.output_text.delta"}
+
+event: response.output_item.done
+data: {"item": {"content": [{"annotations": [], "text": "Great goal! **Which days** can you train?", "type": "output_text"}], "id": "msg_x", "role": "assistant", "status": "completed", "type": "message"}, "output_index": 0, "type": "response.output_item.done"}
+
+event: response.completed
+data: {"response": {"id": "resp_x", "status": "completed"}, "type": "response.completed"}
+

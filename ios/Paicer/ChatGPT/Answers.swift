@@ -253,12 +253,28 @@ struct AnswerReader {
 }
 
 #if DEBUG
+    /// Connects at once, without OpenAI.
+    @MainActor @Observable
+    final class PretendedConnection: Connection {
+        private(set) var state: ConnectionState
+        init(isConnected: Bool) { state = isConnected ? .connected : .none }
+        func connect() async throws { state = .connected }
+        func access() async throws -> String { "" }
+        func renew(after refused: String) async throws -> String { "" }
+        func disconnect() async -> Bool {
+            state = .none
+            return true
+        }
+    }
+
     /// Plays answers from files, for tests and for trying the app without ChatGPT.
     @MainActor
     final class RecordedAnswers: Answering {
         private var files: [URL]
+        private let isSlow: Bool
 
-        init(folder: URL) {
+        init(folder: URL, isSlow: Bool = false) {
+            self.isSlow = isSlow
             let all = try? FileManager.default.contentsOfDirectory(
                 at: folder, includingPropertiesForKeys: nil)
             files = (all ?? []).filter { $0.pathExtension == "sse" }
@@ -267,6 +283,7 @@ struct AnswerReader {
 
         func ask(_ question: Question) -> AsyncThrowingStream<AnswerEvent, Error> {
             let file = files.isEmpty ? nil : files.removeFirst()
+            let isSlow = isSlow
             return AsyncThrowingStream { stream in
                 Task.detached {
                     do {
@@ -277,6 +294,7 @@ struct AnswerReader {
                             else { continue }
                             stream.yield(found)
                             if case .finished = found { return stream.finish() }
+                            if isSlow { try await Task.sleep(for: .milliseconds(100)) }
                         }
                         throw ChatGPTProblem.interrupted
                     } catch { stream.finish(throwing: error) }

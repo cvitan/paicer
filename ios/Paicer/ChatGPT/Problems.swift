@@ -17,6 +17,21 @@ enum ChatGPTProblem: Error, Equatable {
     /// Holds a short code, never anything OpenAI or the athlete wrote.
     case other(String)
 
+    var text: String {
+        switch self {
+        case .noInternet: "You're offline."
+        case .interrupted: "The connection was interrupted."
+        case .notConnected: "Connect ChatGPT again to continue."
+        case .planNotAllowed: "Paicer needs your permission to use your ChatGPT plan."
+        case .otherAccount: "That's a different ChatGPT account. Disconnect first to switch."
+        case .notEligible:
+            "This ChatGPT account can't be used in other apps. Examples and plan files still work."
+        case .usageLimit: "You've reached your ChatGPT usage limit."
+        case .busy: "ChatGPT isn't available right now. Try again in a few minutes."
+        case .other(let code): "Something went wrong with ChatGPT (\(code))."
+        }
+    }
+
     /// A code from OpenAI, or from what looks like one.
     init(code: String) {
         switch code {
