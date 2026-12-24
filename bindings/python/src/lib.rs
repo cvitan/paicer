@@ -28,6 +28,11 @@ mod _core {
     }
 
     #[pyfunction]
+    fn expand(text: &str, complete: bool) -> String {
+        paicer_core::expand(text, complete)
+    }
+
+    #[pyfunction]
     fn search(term: &str) -> Vec<String> {
         paicer_core::search(term)
     }

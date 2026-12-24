@@ -269,14 +269,14 @@ final class CoachTests: XCTestCase {
     }
 
     func testTheTapBringsTheGuides() async throws {
-        let metric = "<file name=\"reference-metric.yaml\">", imperial = "<file name=\"reference-imperial.yaml\">"
         let strength = "<file name=\"strength-coaching.md\">", authoring = "# Plan Authoring"
+        let short = "# The short form"
         var text = try await given(units: "imperial", strength: true)
-        for part in [imperial, strength, authoring] { XCTAssertTrue(text.contains(part), part) }
-        XCTAssertFalse(text.contains(metric))
-
+        for part in [short, strength, authoring, "Units: imperial."] {
+            XCTAssertTrue(text.contains(part), part)
+        }
         text = try await given(units: "metric", strength: false)
-        XCTAssertTrue(text.contains(metric))
+        XCTAssertTrue(text.contains("Units: metric."))
         XCTAssertFalse(text.contains(strength))
 
         text = try await given(units: "metric", strength: true, readFirst: "strength-coaching.md")
@@ -284,9 +284,8 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(text.contains(authoring))
 
         text = try await given(units: nil, strength: nil)
-        XCTAssertFalse(text.contains(metric) || text.contains(imperial), "an older card doesn't say which")
+        XCTAssertFalse(text.contains("Units:"), "an older card doesn't say which")
         XCTAssertTrue(text.contains(authoring))
-        XCTAssertTrue(text.contains("Read the reference plan with the agreed units"))
         XCTAssertTrue(text.contains("read strength-coaching.md"))
     }
 
@@ -300,6 +299,7 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(try script.lastItem(1).contains("# Plan Authoring"))
         XCTAssertTrue(try script.lastItem(3).contains("tapped Build this plan"))
         XCTAssertFalse(try script.lastItem(3).contains("# Plan Authoring"))
+        XCTAssertFalse(try script.lastItem(3).contains("# The short form"))
     }
 
     func testAStrengthPlanTakesThreeRequests() async throws {
@@ -881,6 +881,130 @@ final class CoachTests: XCTestCase {
         await wait(coach)
         XCTAssertTrue(coach.isDone)
         XCTAssertEqual(script.questions.count, 3, "saving again needs no ChatGPT")
+    }
+
+    // MARK: - The short form
+
+    /// The 10K of the recording, as Coach could have written it.
+    private func short() throws -> String {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let file = folder.appending(path: "core/tests/recipes/10k.yaml")
+        return try String(contentsOf: file, encoding: .utf8)
+    }
+
+    private func saved() throws -> String {
+        try String(contentsOf: root.appending(path: "Documents/Plan.yaml"), encoding: .utf8)
+    }
+
+    func testAShortDraftIsSavedAsAnOrdinaryPlan() async throws {
+        yaml = try short()
+        let script = Script(
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "b")))
+        let coach = coach(script)
+        await send("A 10K", to: coach)
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(coach.weeks.map(\.week), Array(1...9))
+        XCTAssertEqual(coach.weeks.map(\.workouts), [5, 5, 5, 5, 5, 5, 4, 4, 3])
+        XCTAssertEqual(coach.preview?.weeks.count, 9)
+        XCTAssertTrue(try script.lastItem(2).contains(#""valid":true"#))
+
+        let plan = try saved()
+        XCTAssertTrue(plan.hasPrefix("schema_version: 1\n"))
+        for word in ["recipe", "templates", "params", "$"] { XCTAssertFalse(plan.contains(word), word) }
+        XCTAssertEqual(checkPlan(yaml: plan), "[]")
+        XCTAssertEqual(plans.plan, try Plan.read(plan))
+        // Coach only ever sees what it wrote itself.
+        let told = script.questions.flatMap(\.items).map(\.json).joined()
+        XCTAssertFalse(told.contains("id: w1-mon"))
+    }
+
+    func testAShortDraftContinuesAfterARestart() async throws {
+        yaml = try short()
+        // In a template of the first week, in a week, and between two phases.
+        for (end, weeks) in [("name: \"Easy $km", 0), ("Long $km", 0), ("5 km with 3 x 800", 2), ("name: \"Peak", 6)] {
+            guard yaml.contains(end) else { continue }
+            let script = Script(
+                .calls(showOutline),
+                .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until(end)))
+            let first = coach(script)
+            await send("A 10K", to: first)
+            await build(first)
+            XCTAssertEqual(first.weeks.count, weeks, end)
+            XCTAssertEqual(first.preview?.weeks.count ?? 0, weeks, end)
+            let start = try XCTUnwrap(store.unfinished()).draft
+            XCTAssertTrue(yaml.hasPrefix(start), end)
+            guard weeks > 0 else {
+                first.startOver()
+                continue
+            }
+            let more = Script(
+                .calls(MadeUpAnswer.writing("add_to_draft", String(yaml.dropFirst(start.count)), id: "b")),
+                .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+            let second = coach(more)
+            XCTAssertEqual(second.weeks.count, weeks, end)
+            XCTAssertEqual(second.preview, first.preview, end)
+            second.carryOn()
+            await wait(second)
+            let told = try more.lastItem(0)
+            XCTAssertTrue(told.contains(start), "what Coach wrote, not the plan it stands for")
+            XCTAssertTrue(second.isDone, end)
+            XCTAssertEqual(plans.plan?.weeks.count, 9, end)
+        }
+    }
+
+    func testAMistakeInAShortDraftIsCorrected() async throws {
+        yaml = try short()
+        let wrong = yaml.replacingOccurrences(of: #"["fri",5],["lift","Friday full body 2x8""#, with: #"["fry",5],["lift","Friday full body 2x8""#)
+        XCTAssertNotEqual(wrong, yaml)
+        let script = Script(
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", wrong, id: "a")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "b")),
+            .calls(MadeUpAnswer.call("edit_draft", ["old": "\"fry\"", "new": "\"fri\""], id: "c")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "d")))
+        let coach = coach(script)
+        await send("A 10K", to: coach)
+        await build(coach)
+        XCTAssertTrue(try script.lastItem(2).contains("no template fry"))
+        XCTAssertTrue(try script.lastItem(3).hasPrefix("Not saved."))
+        XCTAssertTrue(try script.lastItem(3).contains("no template fry"))
+        XCTAssertTrue(try script.lastItem(4).contains(#""valid":true"#))
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(coach.weeks.count, 9)
+    }
+
+    func testAShortDraftThatKeepsFailingIsWrittenOut() async throws {
+        let wrong = try short().replacingOccurrences(of: "[\"fri\"", with: "[\"fry\"")
+        let script = Script(.calls(showOutline))
+        script.replies += (1...3).map { _ in .calls(MadeUpAnswer.writing("write_draft", wrong, id: "a")) }
+        script.replies += [
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")),
+        ]
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertFalse(try script.lastItem(3).contains("schema_version: 1"))
+        XCTAssertTrue(try script.lastItem(4).contains("schema_version: 1"))
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(try saved(), yaml)
+    }
+
+    func testTheExampleOfTheShortFormWorks() throws {
+        let text = try XCTUnwrap(Skill.short)
+        let parts = text.components(separatedBy: "```yaml\n").dropFirst()
+        let example = try XCTUnwrap(parts.first?.components(separatedBy: "```").first)
+        struct Answer: Decodable {
+            struct Problem: Decodable { let path, message: String }
+            let yaml: String
+            let errors: [Problem]
+        }
+        let answer = try JSONDecoder().decode(
+            Answer.self, from: Data(expandDraft(text: example, complete: true).utf8))
+        XCTAssertEqual(answer.errors.map { $0.path + $0.message }, [])
+        XCTAssertGreaterThan(try Plan.read(answer.yaml).weeks.count, 1)
     }
 
     // MARK: - Starting over

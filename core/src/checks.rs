@@ -69,7 +69,7 @@ fn looks_old(data: &V) -> bool {
 }
 
 /// YAML shapes that JSON cannot represent.
-fn structure(node: &Rc<V>, path: &str, done: &mut HashSet<*const V>) -> Option<Problem> {
+pub fn structure(node: &Rc<V>, path: &str, done: &mut HashSet<*const V>) -> Option<Problem> {
     if done.contains(&Rc::as_ptr(node)) {
         return None;
     }

@@ -37,6 +37,15 @@ fn drafted_plan(yaml: String, complete: bool) -> String {
     paicer_core::drafted(&yaml, complete)
 }
 
+/// A draft in Coach's short form, or an ordinary plan, as an ordinary plan:
+/// `{"text": "...", "yaml": "...", "weeks": [...], "errors": [...]}`. `text` and
+/// `weeks` are what `draftedPlan` returns, and `yaml` is that text written out.
+/// Only a `complete` draft is checked. With errors it is no plan.
+#[uniffi::export]
+fn expand_draft(text: String, complete: bool) -> String {
+    paicer_core::expand(&text, complete)
+}
+
 /// Exercise ids whose id or category contains the term.
 #[uniffi::export]
 fn search_exercises(term: String) -> Vec<String> {

@@ -81,7 +81,7 @@ pub fn load(text: &str) -> Result<Rc<V>> {
 
 /// PyYAML starts a new line at U+0085, U+2028 and U+2029 and the parser does
 /// not. Nobody types those, so refusing them is safer than guessing.
-fn allowed(c: char) -> bool {
+pub fn allowed(c: char) -> bool {
     !matches!(c, '\u{85}' | '\u{2028}' | '\u{2029}' | '\u{feff}')
         && matches!(c, '\t' | '\n' | ' '..='~' | '\u{a0}'..='\u{d7ff}'
         | '\u{e000}'..='\u{fffd}' | '\u{10000}'..)
@@ -411,7 +411,7 @@ fn scalar_tag(
 }
 
 /// PyYAML's implicit types, in its order.
-fn guess(text: &str) -> &'static str {
+pub fn guess(text: &str) -> &'static str {
     static RULES: OnceLock<Vec<(&str, Regex)>> = OnceLock::new();
     let rules = RULES.get_or_init(|| {
         [
