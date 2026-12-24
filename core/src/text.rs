@@ -1,5 +1,5 @@
 //! Units, and the short texts that describe steps and exercises.
-use crate::checks::rows;
+use crate::checks::{exercises_in, rows};
 use crate::exercises;
 use crate::value::{exponent, float, V};
 
@@ -111,6 +111,127 @@ pub fn cue(exercise: &V) -> String {
     }
 }
 
+fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
+}
+
+/// `heart rate zone 2`, `5:10–5:40 per km` or `180–200 W`
+fn target(target: &V) -> String {
+    let field = |key: &str| target.get(key).map(|value| &**value);
+    if let Some(zone) = field("zone") {
+        return format!("heart rate zone {}", number(zone));
+    }
+    let unit = field("unit").map_or("", |unit| unit.str());
+    let pace = unit.starts_with("sec_per_");
+    let end = |key: &str| match field(key) {
+        Some(value) if pace => {
+            let seconds = value.number().unwrap_or_default().round() as i128;
+            format!("{}:{:02}", seconds / 60, seconds % 60)
+        }
+        Some(value) => number(value),
+        None => String::new(),
+    };
+    let (min, max) = (end("min"), end("max"));
+    let range = if min == max { min } else { format!("{min}–{max}") };
+    let unit = match unit {
+        "sec_per_km" => "per km",
+        "sec_per_mi" => "per mi",
+        "km_per_h" => "km/h",
+        "mi_per_h" => "mph",
+        "m_per_s" => "m/s",
+        other => other,
+    };
+    format!("{range} {unit}")
+}
+
+/// The athlete's own description, or how long the step is.
+fn describe(step: &V) -> String {
+    if let Some(text) = step.get("description") {
+        return text.str().into();
+    }
+    let size = step.get("duration").or(step.get("distance"));
+    size.map_or("Until done".into(), |size| measure(size))
+}
+
+fn is_work(step: &V) -> bool {
+    step.get("type").is_some_and(|kind| kind.str() == "work")
+}
+
+/// What a step is: `Warm-up`, or `15 min` for the work itself.
+pub fn step_label(step: &V) -> String {
+    match step.get("type").map_or("", |kind| kind.str()) {
+        "warmup" => "Warm-up".into(),
+        "recovery" => "Recovery".into(),
+        "rest" => "Rest".into(),
+        "cooldown" => "Cool-down".into(),
+        _ => describe(step),
+    }
+}
+
+/// What the label leaves out, such as `2 km · heart rate zone 2`. May be empty.
+pub fn step_text(step: &V) -> String {
+    let size = (!is_work(step)).then(|| describe(step));
+    let aim = step.get("target").map(|aim| target(aim));
+    let effort = match step.get("description") {
+        Some(_) => None,
+        None => step.get("rpe").map(|rpe| effort(rpe)),
+    };
+    let parts: Vec<String> = size.into_iter().chain(aim).chain(effort).collect();
+    capital(&parts.join(" · "))
+}
+
+fn first_work(parent: &V) -> Option<&V> {
+    rows(parent, "steps").into_iter().find_map(|step| match step.get("repeat") {
+        Some(_) => first_work(step),
+        None => is_work(step).then_some(&**step),
+    })
+}
+
+/// One short line that says what a workout is about.
+pub fn summary(workout: &V) -> String {
+    let first_line = || {
+        let text = workout.get("description").map_or("", |text| text.str());
+        text.trim().lines().next().unwrap_or_default().trim_end().to_string()
+    };
+    match workout.get("type").map_or("", |kind| kind.str()) {
+        "strength" => match exercise_names(workout).len() {
+            0 => return first_line(),
+            1 => return "1 exercise".into(),
+            count => return format!("{count} exercises"),
+        },
+        "multisport" => {
+            let legs = rows(workout, "legs");
+            let sports =
+                legs.iter().filter_map(|leg| leg.get("sport")).map(|kind| sport(kind.str()));
+            let sports: Vec<&str> = sports.collect();
+            return if sports.is_empty() { first_line() } else { sports.join(" + ") };
+        }
+        _ => {}
+    }
+    if let Some(rule) = workout.get("race_strategy").and_then(|strategy| strategy.get("one_liner"))
+    {
+        return rule.str().into();
+    }
+    let aim = first_work(workout).and_then(|step| {
+        let aim = step.get("target").map(|aim| target(aim));
+        aim.or(step.get("rpe").map(|rpe| effort(rpe)))
+    });
+    aim.map_or_else(first_line, |aim| capital(&aim))
+}
+
+/// The names of a workout's exercises, each once.
+pub fn exercise_names(workout: &V) -> Vec<&'static str> {
+    let mut names = vec![];
+    for (exercise, _) in exercises_in(workout) {
+        let name = exercise_name(exercise);
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
 pub fn exercise_name(exercise: &V) -> &'static str {
     exercises::name(exercise.get("exercise").map_or("", |id| id.str()))
 }
@@ -211,5 +332,124 @@ mod tests {
         assert_eq!(seconds(V::Int(3725)), "62:05");
         assert_eq!(seconds(V::Float(59.5)), "59.5s");
         assert_eq!(seconds(V::Float(60.9)), "1:00");
+    }
+
+    fn yaml(text: &str) -> std::rc::Rc<V> {
+        crate::yaml::load(text).unwrap_or_else(|_| panic!("{text}"))
+    }
+
+    #[test]
+    fn steps_have_a_label_and_a_text() {
+        for (step, label, text) in [
+            (
+                "{type: work, distance: {value: 9, unit: km}, target: {type: hr_zone, zone: 2}}",
+                "9 km",
+                "Heart rate zone 2",
+            ),
+            (
+                "{type: work, duration: {value: 15, unit: min}, target: {type: pace, min: 310, max: 340, unit: sec_per_km}}",
+                "15 min",
+                "5:10–5:40 per km",
+            ),
+            (
+                "{type: work, distance: {value: 1, unit: mi}, target: {type: pace, min: 480, max: 480, unit: sec_per_mi}}",
+                "1 mi",
+                "8:00 per mi",
+            ),
+            (
+                "{type: work, distance: {value: 1, unit: km}, target: {type: pace, min: 299.6, max: 300.4, unit: sec_per_km}}",
+                "1 km",
+                "5:00 per km",
+            ),
+            (
+                "{type: work, duration: {value: 3, unit: min}, target: {type: power, min: 180, max: 200, unit: W}, rpe: 7}",
+                "3 min",
+                "180–200 W · RPE 7",
+            ),
+            (
+                "{type: work, duration: {value: 3, unit: min}, target: {type: speed, min: 30, max: 32.5, unit: km_per_h}}",
+                "3 min",
+                "30–32.5 km/h",
+            ),
+            (
+                "{type: work, duration: {value: 3, unit: min}, target: {type: speed, min: 20, max: 20.0, unit: mi_per_h}}",
+                "3 min",
+                "20 mph",
+            ),
+            (
+                "{type: work, duration: {value: 3, unit: min}, target: {type: speed, min: 3, max: 4, unit: m_per_s}}",
+                "3 min",
+                "3–4 m/s",
+            ),
+            (
+                "{type: work, duration: {value: 3, unit: min}, target: {type: cadence, min: 85, max: 95, unit: rpm}}",
+                "3 min",
+                "85–95 rpm",
+            ),
+            (
+                "{type: work, distance: {value: 400, unit: m}, description: 400m fast @ RPE 8-9, rpe: 8}",
+                "400m fast @ RPE 8-9",
+                "",
+            ),
+            (
+                "{type: warmup, distance: {value: 2, unit: km}, target: {type: hr_zone, zone: 2}}",
+                "Warm-up",
+                "2 km · heart rate zone 2",
+            ),
+            (
+                "{type: cooldown, distance: {value: 1, unit: km}, description: easy jog}",
+                "Cool-down",
+                "Easy jog",
+            ),
+            ("{type: recovery, duration: {value: 90, unit: s}}", "Recovery", "1:30"),
+            ("{type: rest, manual: true}", "Rest", "Until done"),
+            ("{type: work, manual: true}", "Until done", ""),
+        ] {
+            let step = yaml(step);
+            assert_eq!((step_label(&step).as_str(), step_text(&step).as_str()), (label, text));
+        }
+    }
+
+    #[test]
+    fn workouts_have_a_summary() {
+        let squat = "{exercise: barbell_back_squat, sets: 3, reps: 8}";
+        let press = "{exercise: barbell_bench_press, reps: 5}";
+        let paced = "target: {type: pace, min: 310, max: 340, unit: sec_per_km}";
+        for (workout, want) in [
+            (format!("{{type: strength, exercises: [{squat}, {squat}]}}"), "1 exercise"),
+            (
+                format!("{{type: strength, exercises: [{squat}, {{sets: 2, superset: [{press}, {squat}]}}]}}"),
+                "2 exercises",
+            ),
+            (
+                "{type: multisport, legs: [{sport: bike, steps: []}, {sport: run, steps: []}]}".into(),
+                "Bike + Run",
+            ),
+            (
+                "{type: race, description: D, race_strategy: {hr_cap: 165, one_liner: Hold back}}".into(),
+                "Hold back",
+            ),
+            (
+                format!("{{type: run, description: D, steps: [{{type: warmup, rpe: 2}}, {{repeat: 2, steps: [{{type: rest}}, {{type: work, rpe: 7, {paced}}}]}}, {{type: work, rpe: 9}}]}}"),
+                "5:10–5:40 per km",
+            ),
+            (
+                "{type: run, description: D, steps: [{type: work, target: {type: hr_zone, zone: 2}}]}".into(),
+                "Heart rate zone 2",
+            ),
+            (
+                "{type: run, description: D, steps: [{type: work, description: Fast, rpe: {min: 7, max: 8}}]}".into(),
+                "RPE 7-8",
+            ),
+            (
+                "{type: run, description: \"\\n Easy run. \\nThen rest.\", steps: [{type: work}, {type: work, rpe: 9}]}".into(),
+                "Easy run.",
+            ),
+            ("{type: swim, description: Just swim}".into(), "Just swim"),
+            ("{type: strength, description: Free lifting}".into(), "Free lifting"),
+            ("{type: multisport, description: Both sports}".into(), "Both sports"),
+        ] {
+            assert_eq!(summary(&yaml(&workout)), want, "{workout}");
+        }
     }
 }

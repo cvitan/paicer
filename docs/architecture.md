@@ -74,8 +74,8 @@ An opened plan carries a `computed` object next to the fields it describes. The 
 |---|---|
 | Phase | `dates` |
 | Week | `start`, `end`, `dates` |
-| Workout | `date`, `date_text`, `lines`, `exercise_names`, `sport`, `garmin_sync` |
-| Step with an `rpe` | `effort` |
+| Workout | `date`, `date_text`, `lines`, `exercise_names`, `summary`, `sport`, `garmin_sync` |
+| Step, except a repeat | `label` and `text`, such as `Warm-up` and `2 km · heart rate zone 2`, and `effort` if it has an `rpe` |
 | Exercise | `name`, `text` |
 | `race_strategy` | `cap_release` |
 
