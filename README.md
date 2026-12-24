@@ -36,6 +36,8 @@ codex plugin add paicer@paicer
 
 Paicer asks about your recent training and helps you fit the sessions into your week. Once you agree on a schedule, it saves your plan locally as a YAML file.
 
+To read it in the iPhone app, save the file to the Files app on your iPhone, for example through iCloud Drive. Then choose **Open a plan file** in Paicer, on the first screen or in Settings.
+
 ### Review progress
 
 > Friday’s long run felt harder than expected. Can we review the week and talk about what to change?
