@@ -67,6 +67,20 @@ fn every_saved_plan_opens_the_same() {
 }
 
 #[test]
+fn every_saved_draft_has_the_same_weeks() {
+    let plans = read("opened.json");
+    for case in read("drafted.json") {
+        let plan = plans.iter().find(|plan| plan["name"] == case["plan"]).unwrap();
+        let start = |count: &Value| -> String {
+            plan["yaml"].as_str().unwrap().chars().take(count.as_u64().unwrap() as usize).collect()
+        };
+        let complete = case["complete"].as_bool().unwrap();
+        let got = parsed(paicer_core::drafted(&start(&case["cut"]), complete));
+        assert_eq!(got, json!({"text": start(&case["text"]), "weeks": case["weeks"]}), "{case}");
+    }
+}
+
+#[test]
 fn every_saved_week_shows_the_same() {
     compare(&read("opened.json"), |case| {
         let mut shown = serde_json::Map::new();

@@ -1,0 +1,253 @@
+[
+ {
+  "plan": "example first-5k",
+  "cut": 3336,
+  "complete": false,
+  "text": 0,
+  "weeks": []
+ },
+ {
+  "plan": "example first-5k",
+  "cut": 4474,
+  "complete": false,
+  "text": 4459,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 3
+   }
+  ]
+ },
+ {
+  "plan": "example first-5k",
+  "cut": 5598,
+  "complete": false,
+  "text": 5583,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 3
+   },
+   {
+    "week": 2,
+    "workouts": 3
+   }
+  ]
+ },
+ {
+  "plan": "example first-5k",
+  "cut": 8326,
+  "complete": false,
+  "text": 7850,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 3
+   },
+   {
+    "week": 2,
+    "workouts": 3
+   },
+   {
+    "week": 3,
+    "workouts": 3
+   },
+   {
+    "week": 4,
+    "workouts": 3
+   }
+  ]
+ },
+ {
+  "plan": "example first-5k",
+  "cut": 8326,
+  "complete": true,
+  "text": 8326,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 3
+   },
+   {
+    "week": 2,
+    "workouts": 3
+   },
+   {
+    "week": 3,
+    "workouts": 3
+   },
+   {
+    "week": 4,
+    "workouts": 3
+   },
+   {
+    "week": 5,
+    "workouts": 2
+   }
+  ]
+ },
+ {
+  "plan": "example first-5k",
+  "cut": 12549,
+  "complete": false,
+  "text": 11220,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 3
+   },
+   {
+    "week": 2,
+    "workouts": 3
+   },
+   {
+    "week": 3,
+    "workouts": 3
+   },
+   {
+    "week": 4,
+    "workouts": 3
+   },
+   {
+    "week": 5,
+    "workouts": 3
+   },
+   {
+    "week": 6,
+    "workouts": 3
+   },
+   {
+    "week": 7,
+    "workouts": 3
+   }
+  ]
+ },
+ {
+  "plan": "example first-5k",
+  "cut": 12549,
+  "complete": true,
+  "text": 12549,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 3
+   },
+   {
+    "week": 2,
+    "workouts": 3
+   },
+   {
+    "week": 3,
+    "workouts": 3
+   },
+   {
+    "week": 4,
+    "workouts": 3
+   },
+   {
+    "week": 5,
+    "workouts": 3
+   },
+   {
+    "week": 6,
+    "workouts": 3
+   },
+   {
+    "week": 7,
+    "workouts": 3
+   },
+   {
+    "week": 8,
+    "workouts": 3
+   }
+  ]
+ },
+ {
+  "plan": "example hm-tri-combo",
+  "cut": 26738,
+  "complete": false,
+  "text": 26726,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 5
+   },
+   {
+    "week": 2,
+    "workouts": 5
+   },
+   {
+    "week": 3,
+    "workouts": 5
+   },
+   {
+    "week": 4,
+    "workouts": 5
+   },
+   {
+    "week": 5,
+    "workouts": 5
+   }
+  ]
+ },
+ {
+  "plan": "example hm-tri-combo",
+  "cut": 27223,
+  "complete": false,
+  "text": 26726,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 5
+   },
+   {
+    "week": 2,
+    "workouts": 5
+   },
+   {
+    "week": 3,
+    "workouts": 5
+   },
+   {
+    "week": 4,
+    "workouts": 5
+   },
+   {
+    "week": 5,
+    "workouts": 5
+   }
+  ]
+ },
+ {
+  "plan": "example strength-8week",
+  "cut": 33988,
+  "complete": false,
+  "text": 33973,
+  "weeks": [
+   {
+    "week": 1,
+    "workouts": 6
+   },
+   {
+    "week": 2,
+    "workouts": 6
+   },
+   {
+    "week": 3,
+    "workouts": 6
+   },
+   {
+    "week": 4,
+    "workouts": 6
+   },
+   {
+    "week": 5,
+    "workouts": 6
+   },
+   {
+    "week": 6,
+    "workouts": 6
+   }
+  ]
+ }
+]

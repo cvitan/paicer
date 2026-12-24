@@ -9,6 +9,9 @@ def open(yaml: str) -> str:
 def show(yaml: str, week: int, day: int | None = None) -> str:
     """Return JSON: {"errors": [...], "result": null | what `plan show --json` prints}."""
 
+def drafted(yaml: str, complete: bool) -> str:
+    """Return JSON: {"text": the plan up to its last finished week, "weeks": [{"week", "workouts"}]}."""
+
 def search(term: str) -> list[str]:
     """Return exercise ids whose id or category contains the term."""
 
