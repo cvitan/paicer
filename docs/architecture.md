@@ -39,9 +39,7 @@ The Claude Code and Codex plugin contains no logic. Its two skills tell the assi
 
 ## Website and visual identity
 
-GitHub Pages publishes [site/](../site/) directly from main. The homepage and privacy page share [style.css](../site/style.css) and [paicer.svg](../site/paicer.svg). The SVG contains the full P, including its position and stroke. Use it directly on warm oat (#ECDEC4) and keep the stem flush with the bottom edge.
-
-Use burnt orange (#C95829) for the mark, a deeper orange for buttons with white labels, and ocean blue for workout data and Coach. The site uses system fonts. The example week pairs each radio button with a session through CSS, so the chart and its text work without scripts. The dark phone illustration shows the proposed iPhone experience, including Coach.
+GitHub Pages publishes `site/` directly from main. The [visual identity guide](brand/README.md) covers the website and iPhone app and links to the shared artwork and colors.
 
 ## Plans name no service
 
