@@ -1,3 +1,4 @@
+import PaicerCore
 import XCTest
 
 @testable import Paicer
@@ -181,6 +182,54 @@ final class CoachTests: XCTestCase {
             try FileManager.default.contentsOfDirectory(
                 atPath: folder.appending(path: "Old plans").path), ["Old one 2026-12-24.yaml"])
         XCTAssertNil(store.unfinished())
+    }
+
+    /// ChatGPT's real answers from 24 December 2026, with a made-up athlete.
+    private var recording: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Answers/10k")
+    }
+
+    func testARealConversation() async throws {
+        let coach = Coach(
+            answers: RecordedAnswers(folder: recording), conversations: store, plans: plans,
+            today: { "2026-12-24" })
+        await send("I want to run a 10K and get stronger", to: coach)
+        XCTAssertTrue(coach.messages.last?.text.contains("race date") == true)
+        await send("Sunday February 28 2027", to: coach)
+        await send("Sub 60", to: coach)
+        XCTAssertNil(coach.problem)
+        XCTAssertEqual(coach.outline?.days.count, 4)
+        XCTAssertNil(plans.plan)
+
+        await build(coach)
+        XCTAssertNil(coach.problem)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(coach.weeks.map(\.week), Array(1...9))
+        XCTAssertEqual(plans.plan?.name, "Sub-60 10K and dumbbell strength")
+        XCTAssertEqual(plans.plan?.weeks.count, 9)
+    }
+
+    func testTheWeeksOfARealPlanAppearOneByOne() async throws {
+        var draft = "", seen: [Int] = []
+        let file = recording.appending(path: "11.sse")
+        for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
+            guard line.contains(#""type": "response.custom_tool_call_input.delta""#) else { continue }
+            let event = try JSONSerialization.jsonObject(with: Data(line.dropFirst(6).utf8))
+            let piece = try XCTUnwrap((event as? [String: Any])?["delta"] as? String)
+            draft += piece
+            guard piece.contains("\n") else { continue }
+            let count = try weeks(in: draft, complete: false)
+            if count != seen.last { seen.append(count) }
+        }
+        XCTAssertEqual(seen, Array(0...8), "the ninth is finished when the writing ends")
+        XCTAssertEqual(try weeks(in: draft, complete: true), 9)
+    }
+
+    private func weeks(in draft: String, complete: Bool) throws -> Int {
+        let json = draftedPlan(yaml: draft, complete: complete)
+        let answer = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        return (answer?["weeks"] as? [Any])?.count ?? 0
     }
 
     func testTheInstructionsHoldTheSkillAndNoCommands() async throws {
