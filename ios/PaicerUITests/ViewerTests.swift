@@ -87,6 +87,28 @@ final class ViewerTests: XCTestCase {
         see("Week 2 · Mar 2 – 8")
     }
 
+    func testEverythingCanBeReachedWithTheLargestText() {
+        let largest = [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launchArguments = ["-today", "2026-03-05"] + largest
+        app.launch()
+        XCTAssertTrue(app.buttons["Open a plan file"].isHittable)
+        app.buttons[containing: "Half marathon + triathlon"].tap()
+        app.buttons["Next week"].tap()
+        see("Week 2 of 21")
+        let tempo = app.buttons[containing: "Tempo 2x15 min"]
+        for _ in 1...5 where !tempo.isHittable { app.swipeUp() }
+        tempo.tap()
+        let last = app.staticTexts[containing: "Flat route."]
+        for _ in 1...10 where !last.isHittable { app.swipeUp() }
+        XCTAssertTrue(last.isHittable)
+        goBack()
+        goBack()
+        app.buttons["Open a plan file"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Browse"].waitForExistence(timeout: 15))
+    }
+
     func testSwipingChangesTheWeek() {
         open("First 5K")
         see("Week 1 of 8")

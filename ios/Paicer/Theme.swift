@@ -78,12 +78,14 @@ struct Page<Content: View>: View {
 /// A title with a smaller line below it.
 struct TitleAndDetail: View {
     let title, detail: String
+    var detailLines: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
             if !detail.isEmpty {
                 Text(inline(detail)).font(.subheadline).foregroundStyle(Color.muted)
+                    .lineLimit(detailLines)
             }
         }
         .multilineTextAlignment(.leading)

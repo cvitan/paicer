@@ -26,7 +26,8 @@ The Claude Code and Codex plugin contains no logic. Its two skills tell the assi
 | `src/paicer/cli.py`, `config.py` | Commands and the settings in `~/.paicer/config` |
 | `core/` | Every plan rule, in Rust. See [The Rust core](#the-rust-core) |
 | `bindings/python/` | Makes the core importable as `paicer._core` |
-| `bindings/swift/` | Makes the core usable from Swift, for a future iPhone app |
+| `bindings/swift/` | Makes the core usable from Swift, for the iPhone app |
+| `ios/` | The iPhone app. See [The iPhone app](#the-iphone-app) |
 | `src/paicer/validation.py` | Reads a plan file and hands its text to the core |
 | `src/paicer/edits.py` | Replacing a plan file safely, with a backup |
 | `src/paicer/formatters/`, `render.py` | Markdown and HTML documents |
@@ -56,7 +57,7 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 
 ## The Rust core
 
-`core/` holds every plan rule: reading YAML, the plan check, dates, exercise lookup, units and the short texts. It is written in Rust so the CLI and future phone apps share one copy. Python keeps what belongs to a computer: commands, settings, files, documents and Garmin.
+`core/` holds every plan rule: reading YAML, the plan check, dates, exercise lookup, units and the short texts. It is written in Rust so the CLI and the iPhone app share one copy. Python keeps what belongs to a computer: commands, settings, files, documents and Garmin.
 
 | Function | Returns |
 |---|---|
@@ -96,10 +97,38 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 **From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
 
+## The iPhone app
+
+`ios/` is a SwiftUI app for iOS 17 and later. It shows the example plans from `examples/`, or a plan file made by the CLI. It has no server and uses no other libraries.
+
+It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` returns, so every check, date and step text comes from the core. The app decides only which week is current, from dates the core worked out, and how things look.
+
+| Screen | Shows |
+|---|---|
+| Example plans | The examples, with weekdays instead of dates, and **Open a plan file**. The first screen until there is a plan |
+| Week and Plan | Two tabs for one plan. Your own plan opens on the current week and marks today |
+| Workout | Steps, legs or exercises, the race strategy and the description |
+| Settings | Example plans, opening another file, privacy |
+| Your plan | What is wrong when the plan file no longer works, with a way out |
+
+`PlanStore.swift` keeps the files:
+
+| What | Where |
+|---|---|
+| Current plan | `Plan.yaml` in the app's folder, visible in the Files app |
+| Plans it replaced | `Old plans/` next to it |
+| Last version without problems | Private app storage |
+
+The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Nothing replaces a plan before a copy of it is kept.
+
+`Config.xcconfig` holds the app ID and version. Your own `Local.xcconfig`, which Git ignores, holds the Apple team ID needed to run on a phone: `DEVELOPMENT_TEAM = <your team ID>`. Run `scripts/build_swift.py` before opening the project in Xcode, and again after changing the core. With `--app` it also runs the app's tests in a simulator. The saved cases run inside the app too, so running `PaicerTests` on a phone checks the core there.
+
+In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders.
+
 ## Packages and releases
 
 `maturin` builds the package. PyPI gets one build per system, so nobody needs Rust on a Mac, on Windows (Intel/AMD) or on common Linux systems (Intel/AMD and ARM). Each build works on Python 3.12 and later. Other systems build from the source package, which needs Rust.
 
 `scripts/check_packages.py` requires that a package contains the tracked source files and nothing else, so local settings and athletes' plans can never leak into a release. It then installs the package in an empty environment and uses it.
 
-Pull requests run the Rust checks on Linux, the Python tests and package checks on Linux, Mac and Windows, and the Swift tests in an iPhone simulator. The job named `test` passes only if all of them do, and it protects `main`. A release builds and tries every package on its own system, then uploads all of them together or none. The steps are in [releasing.md](releasing.md).
+Pull requests run the Rust checks on Linux, the Python tests and package checks on Linux, Mac and Windows, and the tests of the Swift package and the iPhone app in a simulator. The job named `test` passes only if all of them do, and it protects `main`. A release builds and tries every package on its own system, then uploads all of them together or none. The steps are in [releasing.md](releasing.md).

@@ -110,7 +110,7 @@ private struct WorkoutRow: View {
                 .font(.subheadline)
                 .foregroundStyle(isToday ? Color.accent : Color.muted)
                 .frame(width: size.isAccessibilitySize ? nil : dayWidth, alignment: .leading)
-            TitleAndDetail(title: workout.name, detail: detail).lineLimit(3)
+            TitleAndDetail(title: workout.name, detail: detail, detailLines: 3)
         }
         .card(outlined: isToday)
     }

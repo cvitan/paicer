@@ -53,3 +53,6 @@ Thumbs.db
 /ios/Local.xcconfig
 /ios/build/
 xcuserdata/
+
+# Xcode test results, which hold device logs and names
+*.xcresult
