@@ -8,6 +8,7 @@ struct WeekScreen: View {
     let title: String?
     @Binding var week: Int
     var store: PlanStore?
+    let checkIn: (Int) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,6 +43,7 @@ struct WeekScreen: View {
                     ForEach(plan.weeks.indices, id: \.self) { index in
                         WeekPage(
                             week: plan.weeks[index], dated: dated, today: today, store: store,
+                            checkIn: checkIn, current: index == plan.currentWeek(on: today),
                             hasEnded: dated && index == plan.weeks.count - 1
                                 && plan.weeks[index].end < today
                         )
@@ -106,11 +108,41 @@ struct WeekPage: View {
     let dated: Bool
     let today: String
     var store: PlanStore?
+    let checkIn: (Int) -> Void
+    let current: Bool
+    @State private var failed = false
     /// This was the last week of the plan, and it is over.
     var hasEnded = false
 
     var body: some View {
         Page {
+            if let store, let number = store.invitation(on: today), current || number == week.number {
+                HStack(spacing: 4) {
+                    Button { checkIn(number) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "bubble.left").font(.title2)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("How did week \(number) go?").font(.headline)
+                                Text("Check in with Coach").font(.subheadline)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    Button {
+                        do { try store.dismiss(number) } catch { failed = true }
+                    } label: {
+                        Image(systemName: "xmark").font(.title3.weight(.semibold))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Dismiss check-in")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.data)
+                .card(Color.data.opacity(0.11))
+                .alert("Couldn't dismiss check-in", isPresented: $failed) { Button("OK") {} }
+            }
             ForEach(week.inDayOrder) { workout in
                 let isToday = dated && workout.date == today
                 HStack(spacing: 4) {

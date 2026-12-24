@@ -66,6 +66,40 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertTrue(store().history.ticks.isEmpty)
     }
 
+    func testInvitationCarriesOverAndDismissalSurvivesRestart() throws {
+        let first = store()
+        try use("Spring", in: first)
+        XCTAssertNil(first.invitation(on: "2027-01-09"))
+        XCTAssertEqual(first.invitation(on: "2027-01-10"), 1)
+        XCTAssertEqual(store().invitation(on: "2027-01-11"), 1)
+        XCTAssertEqual(first.invitation(on: "2027-01-17"), 2)
+        try first.dismiss(1)
+        XCTAssertNil(store().invitation(on: "2027-01-11"))
+        for id in ["w2-tue", "w2-thu", "w2-sun"] { try first.toggle(id) }
+        XCTAssertEqual(store().invitation(on: "2027-01-12"), 2)
+    }
+
+    func testCheckInIsLocalUntilAnAnswerAndKnowsThePlan() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-tue")
+        let script = Script(.says("What changed?"))
+        let review = Review(plans: first, answers: script, today: { "2027-01-10" })
+        review.begin(1)
+        XCTAssertTrue(script.questions.isEmpty)
+        XCTAssertNil(first.invitation(on: "2027-01-10"))
+        review.send("It felt easy.")
+        await review.work?.value
+        let request = try XCTUnwrap(script.questions.first)
+        XCTAssertTrue(request.instructions.contains("Unticked means unknown"))
+        let context = try XCTUnwrap(request.items.first?.object["content"] as? String)
+        XCTAssertTrue(context.contains("Completed workout IDs: [\"w1-tue\"]"))
+        XCTAssertTrue(context.contains("Spring"))
+        XCTAssertEqual(store().history.messages?.last?.text, "What changed?")
+        try use("Summer", in: first)
+        XCTAssertTrue(review.messages.isEmpty)
+    }
+
     func testANewStoreHasNoPlan() {
         XCTAssertEqual(store().state, .none)
     }

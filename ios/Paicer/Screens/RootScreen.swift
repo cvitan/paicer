@@ -81,6 +81,7 @@ struct RootScreen: View {
     }
 
     private func showCurrentWeek() {
+        creating.review.stop()
         today = now()
         week = store.plan?.currentWeek(on: today) ?? 0
     }

@@ -9,8 +9,6 @@ struct ChatScreen: View {
     private var isTyping: Bool { typingIn != nil }
     /// The keyboard is closing to show the outline.
     @State private var makesRoom = false
-    @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.openURL) private var openURL
 
     private static let end = "end"
 
@@ -72,34 +70,51 @@ struct ChatScreen: View {
     }
 
     private var composer: some View {
+        Composer(draft: $draft, typingIn: $typingIn,
+            prompt: coach.outline == nil ? "Message" : "Or say what to change",
+            waiting: coach.activity == .waiting, send: coach.send, stop: coach.stop)
+    }
+}
+
+struct Composer: View {
+    @Binding var draft: MessageDraft
+    @FocusState.Binding var typingIn: Int?
+    let prompt: String
+    let waiting: Bool
+    let send: (String) -> Void
+    let stop: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 0) {
                 MessageField(
                     draft: $draft,
-                    prompt: coach.outline == nil ? "Message" : "Or say what to change",
+                    prompt: prompt,
                     typingIn: $typingIn
                 )
                 .padding(.leading, 14)
                 .padding(.vertical, 11)
-                if coach.activity == .waiting {
+                if waiting {
                     let isEmpty = draft.text.allSatisfy(\.isWhitespace)
                     Button {
-                        coach.send(draft.text)
-                        draft.clear(whileTyping: isTyping)
+                        send(draft.text)
+                        draft.clear(whileTyping: typingIn != nil)
                     } label: {
                         icon("arrow.up.circle.fill", "Send")
                     }
                     .disabled(isEmpty)
                     .opacity(isEmpty ? 0.4 : 1)
                 } else {
-                    Button { coach.stop() } label: { icon("stop.circle.fill", "Stop") }
+                    Button { stop() } label: { icon("stop.circle.fill", "Stop") }
                 }
             }
             .frame(minHeight: 44)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.outline) }
             // Room is short while typing with large text.
-            if !(isTyping && size.isAccessibilitySize) {
+            if !(typingIn != nil && size.isAccessibilitySize) {
                 HStack(spacing: 4) {
                     Text("Using ChatGPT plan ·").foregroundStyle(Color.muted)
                     Button("Manage usage") { openURL(Links.usage) }
@@ -187,7 +202,7 @@ extension Coach.Activity {
     }
 }
 
-private struct Bubble: View {
+struct Bubble: View {
     let message: Message
 
     var body: some View {

@@ -23,7 +23,7 @@ struct ConnectScreen: View {
                 .foregroundStyle(Color.muted)
                 .padding(.horizontal, 4)
                 .padding(.bottom, 8)
-            TitleAndDetail(title: "Sent to OpenAI", detail: "What you type and your plan").card()
+            TitleAndDetail(title: "Sent to OpenAI", detail: "Your messages, plan and workout checkmarks").card()
             TitleAndDetail(title: "Sent to Paicer", detail: "Nothing").card()
             Button { openURL(Links.install) } label: {
                 LinkRow(
@@ -76,7 +76,7 @@ struct PlanUseScreen: View {
                 Text("You're using your ChatGPT plan")
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(
-                    "Creating plans in Paicer counts toward your ChatGPT usage. You can manage it in ChatGPT's settings."
+                    "Using Coach in Paicer counts toward your ChatGPT usage. You can manage it in ChatGPT's settings."
                 )
                 .foregroundStyle(Color.muted)
             }

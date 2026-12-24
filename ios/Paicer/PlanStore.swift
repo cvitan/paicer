@@ -26,14 +26,45 @@ final class PlanStore {
     struct History: Codable {
         let planID: String
         var instance = UUID()
+        var dismissed: Int?
+        var messages: [Message]?
         var ticks: [String: Date] = [:]
     }
 
     private(set) var history = History(planID: "")
-    private var historyFile: URL { support.appending(path: "Training.json") }
+    private var historyFolder: URL { support.appending(path: "Coach") }
+    private var historyFile: URL { historyFolder.appending(path: "Training.json") }
+    private(set) var yaml = ""
+
+    func invitation(on day: String) -> Int? {
+        let latest = plan?.weeks.last { week in
+            guard week.start <= day else { return false }
+            let required = week.workouts.filter { !$0.optional }
+            return week.end <= day || (!required.isEmpty && required.allSatisfy { history.ticks[$0.id] != nil })
+        }
+        guard let latest, latest.number > (history.dismissed ?? 0) else { return nil }
+        return latest.number
+    }
+
+    func dismiss(_ week: Int) throws {
+        var next = history
+        next.dismissed = max(week, next.dismissed ?? 0)
+        try record(next)
+    }
+
+    func remember(_ message: Message) throws {
+        var next = history
+        next.messages = Array(((next.messages ?? []) + [message]).suffix(40))
+        try record(next)
+    }
+
 
     private func record(_ next: History) throws {
-        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        var folder = historyFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
         try JSONEncoder().encode(next).write(to: historyFile, options: .atomic)
         history = next
     }
@@ -72,6 +103,7 @@ final class PlanStore {
                 history = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
             }
             if history.planID != found.plan.id { try record(History(planID: found.plan.id)) }
+            yaml = found.yaml
             state = .plan(found.plan)
             keepAsLastGood(found.yaml)
         } catch let error as PlanProblems {
@@ -130,6 +162,7 @@ final class PlanStore {
     private func replaceCurrent(with candidate: Candidate) throws {
         try Data(candidate.yaml.utf8).write(to: current, options: .atomic)
         keepAsLastGood(candidate.yaml)
+        yaml = candidate.yaml
         state = .plan(candidate.plan)
     }
 
