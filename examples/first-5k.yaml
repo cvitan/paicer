@@ -1,0 +1,360 @@
+# First 5K: eight weeks from walking to running 5 km, three times a week.
+schema_version: 1
+
+# Every session starts and ends with the same walk.
+x-walks:
+  - &warm_up
+    type: warmup
+    duration: {value: 5, unit: min}
+    description: "Walk 5 min"
+  - &cool_down
+    type: cooldown
+    duration: {value: 5, unit: min}
+    description: "Walk 5 min"
+
+# One run and the walk after it. Each session repeats one of these.
+x-run-and-walk:
+  - &run_1
+    - type: work
+      duration: {value: 1, unit: min}
+      rpe: 4
+      description: "Run 1 min, easy"
+    - type: recovery
+      duration: {value: 2, unit: min}
+      description: "Walk 2 min"
+  - &run_2
+    - type: work
+      duration: {value: 2, unit: min}
+      rpe: 4
+      description: "Run 2 min, easy"
+    - type: recovery
+      duration: {value: 2, unit: min}
+      description: "Walk 2 min"
+  - &run_3
+    - type: work
+      duration: {value: 3, unit: min}
+      rpe: 4
+      description: "Run 3 min, easy"
+    - type: recovery
+      duration: {value: 2, unit: min}
+      description: "Walk 2 min"
+  - &run_5
+    - type: work
+      duration: {value: 5, unit: min}
+      rpe: 4
+      description: "Run 5 min, easy"
+    - type: recovery
+      duration: {value: 2, unit: min}
+      description: "Walk 2 min"
+  - &run_8
+    - type: work
+      duration: {value: 8, unit: min}
+      rpe: 4
+      description: "Run 8 min, easy"
+    - type: recovery
+      duration: {value: 2, unit: min}
+      description: "Walk 2 min"
+  - &run_12
+    - type: work
+      duration: {value: 12, unit: min}
+      rpe: 4
+      description: "Run 12 min, easy"
+    - type: recovery
+      duration: {value: 2, unit: min}
+      description: "Walk 2 min"
+  - &run_10
+    - type: work
+      duration: {value: 10, unit: min}
+      rpe: 4
+      description: "Run 10 min, easy"
+    - type: recovery
+      duration: {value: 1, unit: min}
+      description: "Walk 1 min"
+
+plan:
+  id: first-5k
+  units: metric
+  name: "First 5K"
+  start_date: "2027-01-04"
+  training_days: [2, 4, 7]  # Tue, Thu, Sun
+  overview: |
+    Eight weeks from walking to running 5 km. You need three days a week, about 30 to 50 minutes each time, and shoes you like to run in. It suits you if you can walk for half an hour and are new to running, or coming back to it.
+
+    **How it works.** You run a little, walk a little, and repeat. The runs get longer and the walks stay. Every session starts and ends with a 5 minute walk.
+
+    **How fast?** Slowly. An easy run is about 4 out of 10 (RPE 4): you can still talk in full sentences. If you cannot, slow down. Nobody is too slow for this plan.
+
+    **When a week feels too hard,** do it again before you move on. That is part of the plan, not a step back. If you miss a day, just carry on with the next one.
+
+    **When something hurts,** stop. Tired legs are normal. Sharp pain, or pain that stays or gets worse, is not, so get advice from a doctor or physiotherapist before you run again. Stop and get help right away for chest pain, dizziness or unusual shortness of breath. If you have a health condition or have not exercised for a long time, ask your doctor before you start.
+
+phases:
+  - phase: 1
+    name: "Run a little further"
+    description: |
+      Three sessions a week, with at least one day off between them. The Sunday session is one round longer.
+    weeks:
+      - week: 1
+        description: "Your first week. Run so slowly that you could chat, and enjoy the walks."
+        workouts:
+          - id: w1-tue
+            day: 1
+            type: run
+            name: "6 x 1 min run"
+            description: "Run 1 min, walk 2 min, 6 times. About 28 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 6
+                steps: *run_1
+              - *cool_down
+          - id: w1-thu
+            day: 2
+            type: run
+            name: "6 x 1 min run again"
+            description: "Run 1 min, walk 2 min, 6 times. About 28 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 6
+                steps: *run_1
+              - *cool_down
+          - id: w1-sun
+            day: 3
+            type: run
+            name: "7 x 1 min run"
+            description: "Run 1 min, walk 2 min, 7 times. About 31 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 7
+                steps: *run_1
+              - *cool_down
+      - week: 2
+        description: "The runs are twice as long now, so keep them just as slow."
+        workouts:
+          - id: w2-tue
+            day: 1
+            type: run
+            name: "6 x 2 min run"
+            description: "Run 2 min, walk 2 min, 6 times. About 34 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 6
+                steps: *run_2
+              - *cool_down
+          - id: w2-thu
+            day: 2
+            type: run
+            name: "6 x 2 min run again"
+            description: "Run 2 min, walk 2 min, 6 times. About 34 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 6
+                steps: *run_2
+              - *cool_down
+          - id: w2-sun
+            day: 3
+            type: run
+            name: "7 x 2 min run"
+            description: "Run 2 min, walk 2 min, 7 times. About 38 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 7
+                steps: *run_2
+              - *cool_down
+      - week: 3
+        description: "Fewer, longer runs. If you are out of breath, slow down before you stop."
+        workouts:
+          - id: w3-tue
+            day: 1
+            type: run
+            name: "5 x 3 min run"
+            description: "Run 3 min, walk 2 min, 5 times. About 35 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 5
+                steps: *run_3
+              - *cool_down
+          - id: w3-thu
+            day: 2
+            type: run
+            name: "5 x 3 min run again"
+            description: "Run 3 min, walk 2 min, 5 times. About 35 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 5
+                steps: *run_3
+              - *cool_down
+          - id: w3-sun
+            day: 3
+            type: run
+            name: "6 x 3 min run"
+            description: "Run 3 min, walk 2 min, 6 times. About 40 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 6
+                steps: *run_3
+              - *cool_down
+      - week: 4
+        description: "An easier week, so your legs can catch up. Do not add anything."
+        workouts:
+          - id: w4-tue
+            day: 1
+            type: run
+            name: "4 x 3 min run"
+            description: "Run 3 min, walk 2 min, 4 times. About 30 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 4
+                steps: *run_3
+              - *cool_down
+          - id: w4-thu
+            day: 2
+            type: run
+            name: "4 x 3 min run again"
+            description: "Run 3 min, walk 2 min, 4 times. About 30 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 4
+                steps: *run_3
+              - *cool_down
+          - id: w4-sun
+            day: 3
+            type: run
+            name: "5 x 3 min run"
+            description: "Run 3 min, walk 2 min, 5 times. About 35 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 5
+                steps: *run_3
+              - *cool_down
+      - week: 5
+        description: "Five minutes at a time. The first one often feels the hardest."
+        workouts:
+          - id: w5-tue
+            day: 1
+            type: run
+            name: "4 x 5 min run"
+            description: "Run 5 min, walk 2 min, 4 times. About 38 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 4
+                steps: *run_5
+              - *cool_down
+          - id: w5-thu
+            day: 2
+            type: run
+            name: "4 x 5 min run again"
+            description: "Run 5 min, walk 2 min, 4 times. About 38 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 4
+                steps: *run_5
+              - *cool_down
+          - id: w5-sun
+            day: 3
+            type: run
+            name: "5 x 5 min run"
+            description: "Run 5 min, walk 2 min, 5 times. About 45 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 5
+                steps: *run_5
+              - *cool_down
+      - week: 6
+        description: "Longer runs, still at the pace of a chat."
+        workouts:
+          - id: w6-tue
+            day: 1
+            type: run
+            name: "3 x 8 min run"
+            description: "Run 8 min, walk 2 min, 3 times. About 40 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 3
+                steps: *run_8
+              - *cool_down
+          - id: w6-thu
+            day: 2
+            type: run
+            name: "3 x 8 min run again"
+            description: "Run 8 min, walk 2 min, 3 times. About 40 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 3
+                steps: *run_8
+              - *cool_down
+          - id: w6-sun
+            day: 3
+            type: run
+            name: "4 x 8 min run"
+            description: "Run 8 min, walk 2 min, 4 times. About 50 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 4
+                steps: *run_8
+              - *cool_down
+      - week: 7
+        description: "The biggest week. On Sunday you run for 36 minutes in total."
+        workouts:
+          - id: w7-tue
+            day: 1
+            type: run
+            name: "2 x 12 min run"
+            description: "Run 12 min, walk 2 min, 2 times. About 38 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 2
+                steps: *run_12
+              - *cool_down
+          - id: w7-thu
+            day: 2
+            type: run
+            name: "2 x 12 min run again"
+            description: "Run 12 min, walk 2 min, 2 times. About 38 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 2
+                steps: *run_12
+              - *cool_down
+          - id: w7-sun
+            day: 3
+            type: run
+            name: "3 x 12 min run"
+            description: "Run 12 min, walk 2 min, 3 times. About 52 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 3
+                steps: *run_12
+              - *cool_down
+      - week: 8
+        description: "A light week, then your 5K. You have done the work, so arrive rested."
+        workouts:
+          - id: w8-tue
+            day: 1
+            type: run
+            name: "2 x 10 min run"
+            description: "Run 10 min, walk 1 min, 2 times. About 32 minutes with the walks before and after."
+            steps:
+              - *warm_up
+              - repeat: 2
+                steps: *run_10
+              - *cool_down
+          - id: w8-thu
+            day: 2
+            type: run
+            name: "Easy 15 min run"
+            description: "15 minutes without a planned walk, as slowly as you like. It should leave you wanting more."
+            steps:
+              - *warm_up
+              - type: work
+                duration: {value: 15, unit: min}
+                rpe: 4
+                description: "Run 15 min, easy"
+              - *cool_down
+          - id: w8-5k
+            day: 3
+            type: race
+            name: "Your first 5K"
+            description: |
+              5 km, with a short walk whenever you need one.
+
+              Join a local run or pick a route you like. Walk for 5 minutes first, then start slower than you want to. If you feel good after 4 km, run the last one a little faster. Walk for 5 minutes afterwards, and be proud: you ran a 5K.

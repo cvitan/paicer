@@ -76,6 +76,8 @@ Reference plans: `examples/reference-metric.yaml` and `examples/reference-imperi
 
 Real-world examples: `examples/hm-tri-combo.yaml` (endurance) and `examples/strength-8week.yaml` (strength-primary, shows progression and deload across 8 weeks).
 
+`examples/first-5k.yaml` is for people new to running. It works by effort, without pace or heart rate targets.
+
 Garmin API: `docs/garmin-api.md` for how the adapter maps plans to Garmin workout JSON.
 
 **Strength exercise ids** are exact strings from Paicer's catalog (1,846 exercises). Never guess them — use `paicer exercises --search`. Plausible ids are frequently wrong (`air_squat`, not `bodyweight_squat`). Validation checks every id. Ids are stored in plans, so never rename one.
