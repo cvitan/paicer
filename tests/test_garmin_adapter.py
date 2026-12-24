@@ -8,7 +8,7 @@ import pytest
 
 from paicer.config import write_config
 from paicer.integrations.garmin import GarminIntegration
-from tests.plans import m, step, workout
+from tests.plans import m, opened_workout, step, workout
 
 
 @pytest.fixture(autouse=True)
@@ -18,7 +18,7 @@ def home(tmp_path, monkeypatch):
 
 
 def build(session):
-    return GarminIntegration().build_workout(session)
+    return GarminIntegration().build_workout(opened_workout(session))
 
 
 def steps(session):
@@ -223,7 +223,7 @@ def test_load_uses_the_garmin_account_unit(system, load, value):
     garmin.client.get_userprofile_settings.return_value = {"measurementSystem": system}
     garmin.read_account_units()
     session = workout(type="strength", exercises=[dict(SQUAT, load=load)])
-    built = garmin.build_workout(session)
+    built = garmin.build_workout(opened_workout(session))
     work = built["workoutSegments"][0]["workoutSteps"][0]["workoutSteps"][0]
     assert work["weightValue"] == value
     # The note keeps the prescribed unit.
@@ -252,8 +252,14 @@ def test_weight_unit_is_always_connects_constant():
     assert "weightUnit" not in one()
 
 
+def test_whole_seconds_are_sent_without_a_fraction():
+    """480 == 480.0 in Python, so compare the text Garmin receives."""
+    sent = json.dumps(one(duration=m(8, "min"))["endConditionValue"])
+    rest = json.dumps(lift(dict(SQUAT, sets=1))[1]["endConditionValue"])
+    assert (sent, rest) == ("480", "90")
+
+
 def test_every_example_builds():
-    from paicer.plan_utils import syncs_to_garmin
     from paicer.validation import load_checked_plan
 
     for path in (Path(__file__).parents[1] / "examples").glob("*.yaml"):
@@ -262,5 +268,6 @@ def test_every_example_builds():
         garmin = GarminIntegration()
         for phase in data["phases"]:
             for week in phase["weeks"]:
-                for session in filter(syncs_to_garmin, week["workouts"]):
-                    json.dumps(garmin.build_workout(session), allow_nan=False)
+                for session in week["workouts"]:
+                    if session["computed"]["garmin_sync"]:
+                        json.dumps(garmin.build_workout(session), allow_nan=False)

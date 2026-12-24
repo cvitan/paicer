@@ -24,16 +24,14 @@ The Claude Code and Codex plugin contains no logic. Its two skills tell the assi
 | Part | Responsibility |
 |---|---|
 | `src/paicer/cli.py`, `config.py` | Commands and the settings in `~/.paicer/config` |
-| `src/paicer/validation.py` | The plan check |
-| `src/paicer/plan_utils.py`, `units.py`, `inspection.py` | Dates, short texts for steps and exercises, units, `plan show` |
-| `src/paicer/exercises.py` | Finding exercises |
+| `core/` | Every plan rule, in Rust. See [The Rust core](#the-rust-core) |
+| `bindings/python/` | Makes the core importable as `paicer._core` |
+| `src/paicer/validation.py` | Reads a plan file and hands its text to the core |
 | `src/paicer/edits.py` | Replacing a plan file safely, with a backup |
 | `src/paicer/formatters/`, `render.py` | Markdown and HTML documents |
 | `src/paicer/sync.py`, `review_data.py` | Selecting workouts for Garmin, and collecting activities for a review |
 | `src/paicer/integrations/` | Everything that is specific to Garmin |
 | `src/paicer/data/` | The plan format and the exercise lists |
-| `core/` | The plan rules in Rust. See [The Rust core](#the-rust-core) |
-| `bindings/python/` | Makes the core importable as `paicer._core` |
 | `plugins/paicer/` | The plugin, with copies of the guides made by `scripts/build_skills.py` |
 | `guides/` | Coaching rules and plan authoring, the originals |
 | `evals/` | Trials of the skills with a real assistant |
@@ -44,7 +42,7 @@ A plan describes training, not Garmin workouts. It keeps the athlete's own units
 
 Garmin's field names, ids and unit rules live in `integrations/`. They change without notice and are full of surprises, listed in [garmin-api.md](garmin-api.md). Keeping them there means a plan never has to change because Garmin did, and an app without Garmin can read the same file.
 
-`src/paicer/data/plan-v1.schema.json` defines the format. It is a public contract: other apps read it, and installed plugins link to that path, so the file does not move. A field that JSON Schema cannot check, such as week numbering, is checked in code.
+`src/paicer/data/plan-v1.schema.json` defines the format. It is a public contract: other apps read it, and installed plugins link to that path, so the file does not move. A field that JSON Schema cannot check, such as week numbering, is checked in the core.
 
 ## Strength exercises
 
@@ -57,9 +55,7 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 
 ## The Rust core
 
-`core/` contains the plan rules in Rust: reading YAML, the plan check, dates, exercise lookup, units and the short texts. It exists so the CLI and future phone apps can share one copy of those rules instead of each having their own.
-
-**The CLI does not use it yet.** The Python code above still does the work. The core ships inside the package, and tests prove that both give the same answers. Until the CLI switches, change a rule in both places.
+`core/` holds every plan rule: reading YAML, the plan check, dates, exercise lookup, units and the short texts. It is written in Rust so the CLI and future phone apps share one copy. Python keeps what belongs to a computer: commands, settings, files, documents and Garmin.
 
 | Function | Returns |
 |---|---|
@@ -71,12 +67,23 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 
 Text goes in, and plans and problems come out as JSON text, which keeps the connection to each language small. The core reads no files, network or settings. It builds in the plan format and exercise list from `src/paicer/data/`.
 
-**Reading YAML** is the delicate part. Python's reader, PyYAML, follows YAML 1.1, where an unquoted `5:10` is the number 310. The `saphyr-parser` library follows YAML 1.2. `core/src/yaml.rs` uses the library for the syntax, applies the older rules for values and refuses what PyYAML refuses. It is written for one exact version of the library, so an update needs a full comparison.
+An opened plan carries a `computed` object next to the fields it describes. The plan format allows no such field, so it cannot clash, and it is never written to a file.
+
+| On | Values in `computed` |
+|---|---|
+| Phase | `dates` |
+| Week | `start`, `end`, `dates` |
+| Workout | `date`, `date_text`, `lines`, `exercise_names`, `sport`, `garmin_sync` |
+| Step with an `rpe` | `effort` |
+| Exercise | `name`, `text` |
+| `race_strategy` | `cap_release` |
+
+**Reading YAML** is the delicate part. Paicer first used PyYAML, which follows YAML 1.1, where an unquoted `5:10` is the number 310. The `saphyr-parser` library follows YAML 1.2. `core/src/yaml.rs` uses the library for the syntax, applies the older rules for values and refuses what PyYAML refuses, so plans keep their meaning. It is written for one exact version of the library, so read what changed before updating it.
 
 The core refuses a few things PyYAML accepts, and names the line:
 
 - quoted text or bracketed items that continue with too little indentation
-- hidden characters: a Unicode line separator, or a byte order mark in the middle of a file
+- hidden characters: the Unicode line breaks U+0085, U+2028 and U+2029, or a byte order mark in the middle of a file
 - plans nested more than 100 levels deep, or that aliases expand past a million values
 - whole numbers over 38 digits
 - an alias used as a key without a space before the colon: `*name: 1`. `*name : 1` works
@@ -84,10 +91,7 @@ The core refuses a few things PyYAML accepts, and names the line:
 
 It also returns the problem `internal_error` for a bug of its own, so it cannot end the program that uses it, and stops suggesting names after 200 different unknown exercises in one plan, to stay fast.
 
-**Two checks keep Rust and Python equal:**
-
-- `core/tests/cases/` holds plans with the answers Python gives. Rust and Python tests both read them. `scripts/save_cases.py` writes them again after a rule changes.
-- `scripts/compare_core.py` damages plans at random and compares both. It runs on every pull request.
+**Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
 ## Packages and releases
 

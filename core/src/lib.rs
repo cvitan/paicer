@@ -46,7 +46,10 @@ fn listed(problems: Vec<Problem>) -> Value {
 /// Every problem in a plan, as a JSON list of {code, path, message}.
 /// An empty list means the plan is valid.
 pub fn check(yaml: &str) -> String {
-    listed(safely(|| checks::valid_plan(yaml)).err().unwrap_or_default()).to_string()
+    let plan = safely(|| {
+        checks::valid_plan(yaml).and_then(|data| open::fits(&data).map_err(|problem| vec![problem]))
+    });
+    listed(plan.err().unwrap_or_default()).to_string()
 }
 
 /// The problems, or the whole plan with `computed` values added:

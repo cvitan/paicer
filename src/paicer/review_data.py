@@ -1,58 +1,43 @@
 """Normalize Garmin data and reconcile planned sessions for paicer review."""
 
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from .integrations.garmin_exercises import paicer_exercise
-from .plan_utils import first_monday_on_or_after, syncs_to_garmin
+
+
+def _weeks(plan_data):
+    return [week for phase in plan_data["phases"] for week in phase["weeks"]]
 
 
 def default_review_week(plan_data, today=None):
     """Select the default week and an optional explanation for stderr."""
     today = today or datetime.now()
-    first_monday = first_monday_on_or_after(plan_data["plan"]["start_date"])
-    elapsed = (today - first_monday).days
+    weeks = _weeks(plan_data)
+    first_monday = date.fromisoformat(weeks[0]["computed"]["start"])
+    elapsed = (today.date() - first_monday).days
     if elapsed < 0:
-        raise ValueError(f"The plan starts on {first_monday.date()}. No training week has started.")
-    last_week = plan_data["phases"][-1]["weeks"][-1]["week"]
+        raise ValueError(f"The plan starts on {first_monday}. No training week has started.")
+    last_week = weeks[-1]["week"]
     if elapsed >= last_week * 7:
         return last_week, f"The plan has ended. Reviewing its final week (week {last_week})."
     # Keep the Sunday review convention and the first-week fallback.
     return max(1, (elapsed + 1) // 7), None
 
 
-def get_week_dates(start_date, week_num):
-    """Get Monday-Sunday date range for a week, padded +/- 2 days."""
-    first_monday = first_monday_on_or_after(start_date)
-
-    week_start = first_monday + timedelta(weeks=(week_num - 1))
-    week_end = week_start + timedelta(days=6)
-
-    # Pad range to catch workouts done on different days
-    search_start = week_start - timedelta(days=2)
-    search_end = week_end + timedelta(days=2)
-
-    return week_start, week_end, search_start, search_end
-
-
-def get_planned_workouts(plan_data, week_num):
-    """Extract planned workouts for a given week."""
-    workouts = []
-    for phase in plan_data["phases"]:
-        for week in phase["weeks"]:
-            if week["week"] == week_num:
-                for w in week["workouts"]:
-                    workouts.append(
-                        {
-                            "id": w["id"],
-                            "day": w["day"],
-                            "name": w["name"],
-                            "type": w["type"],
-                            "description": w["description"],
-                            "garmin_sync": syncs_to_garmin(w),
-                        }
-                    )
-    return workouts
+def get_planned_workouts(week):
+    """Keep what a review needs from a week's workouts."""
+    return [
+        {
+            "id": w["id"],
+            "day": w["day"],
+            "name": w["name"],
+            "type": w["type"],
+            "description": w["description"],
+            "garmin_sync": w["computed"]["garmin_sync"],
+        }
+        for w in week["workouts"]
+    ]
 
 
 def get_activity_intervals(garmin, activity_id):
@@ -358,22 +343,22 @@ def match_sessions(week, planned, activities, day=None):
 def build_review(plan_data, week_num, day_num):
     from .integrations.garmin import GarminIntegration
 
-    start_date = plan_data["plan"]["start_date"]
-    week_start, week_end, search_start, search_end = get_week_dates(
-        start_date, week_num
-    )
-    planned = get_planned_workouts(plan_data, week_num)
+    week = next((w for w in _weeks(plan_data) if w["week"] == week_num), None)
+    planned = get_planned_workouts(week) if week else []
     if not planned or (
         day_num is not None and not any(w["day"] == day_num for w in planned)
     ):
         raise ValueError("No workouts in the selected week or training slot.")
+    start, end = week["computed"]["start"], week["computed"]["end"]
+    # Look two days either side for workouts done on another day.
+    padding = timedelta(days=2)
 
     try:
         garmin = GarminIntegration()
         garmin.authenticate()
         activities = garmin.client.get_activities_by_date(
-            search_start.strftime("%Y-%m-%d"),
-            search_end.strftime("%Y-%m-%d"),
+            str(date.fromisoformat(start) - padding),
+            str(date.fromisoformat(end) + padding),
         )
     except Exception as e:
         raise ValueError(f"Failed to fetch Garmin data: {e}") from e
@@ -437,17 +422,14 @@ def build_review(plan_data, week_num, day_num):
 
     training_status = {}
     try:
-        status = garmin.client.get_training_status(week_end.strftime("%Y-%m-%d"))
+        status = garmin.client.get_training_status(end)
         training_status = extract_training_status(status)
     except Exception as e:
         print(f"Warning: failed to fetch training status: {e}", file=sys.stderr)
 
     output = {
         "week": week_num,
-        "week_dates": {
-            "start": week_start.strftime("%Y-%m-%d"),
-            "end": week_end.strftime("%Y-%m-%d"),
-        },
+        "week_dates": {"start": start, "end": end},
         "planned": planned,
         "activities": activity_data,
         "trainingStatus": training_status,

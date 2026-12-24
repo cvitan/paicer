@@ -18,14 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: Swatinem/rust-cache@v2
-      - uses: astral-sh/setup-uv@v5
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      - name: Compare the Rust and Python plan checks
-        run: |
-          uv sync --locked --group dev
-          uv run --locked python scripts/compare_core.py --seconds 40 --seed 1
 
   python:
     strategy:

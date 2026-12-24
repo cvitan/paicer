@@ -135,6 +135,16 @@ fn compose(text: &str, texts: &mut Vec<Text>) -> std::result::Result<Option<Rc<N
         let (event, span) = event.map_err(|e| match e.info() {
             // The parser has a limit of its own, above ours, and reads ahead.
             "recursion limit exceeded" => Stop::Problem(too_deep()),
+            // The parser points near a tab, not at it.
+            info if info.contains("tab") || info.contains("Tab") => {
+                let near = e.marker().index().saturating_sub(1);
+                let tab = text.chars().skip(near).position(|c| c == '\t');
+                let at = tab.map(|after| place(&text.chars().collect::<Vec<_>>(), near + after));
+                Stop::Problem(match at {
+                    Some(at) => invalid(TABS, at),
+                    None => invalid(capital(info), marked(e.marker())),
+                })
+            }
             info => {
                 let problem = invalid(capital(info), marked(e.marker()));
                 if info.starts_with("comments must be separated") {
@@ -293,7 +303,8 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
             _ => match texts.next_if(|text| text.start <= at) {
                 Some(text) => {
                     key = Some(at);
-                    at = inside(chars, at, text, !brackets.is_empty())?;
+                    // Always move on, even if the parser reports an end before the start.
+                    at = inside(chars, at, text, !brackets.is_empty())?.max(at + 1);
                 }
                 None => {
                     match c {
@@ -702,6 +713,8 @@ mod tests {
     fn mistakes_python_refuses_are_refused_with_a_place() {
         let cases = [
             ("a:\t1", 1, 3),
+            ("a: 1\n\tb: 2\n", 2, 1),
+            ("a: 1\nc:\n\tb: 2\n", 3, 1),
             ("a: 1\t# note", 1, 5),
             ("a: b\tc", 1, 5),
             ("a: 'b'\t# note", 1, 7),

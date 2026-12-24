@@ -22,16 +22,7 @@ fn compare(cases: &[Value], answer: impl Fn(&Value) -> (Value, Value)) {
 #[test]
 fn every_saved_check_matches() {
     compare(&read("checks.json"), |case| {
-        let mut errors: Value =
-            serde_json::from_str(&paicer_core::check(case["yaml"].as_str().unwrap())).unwrap();
-        for error in errors.as_array_mut().unwrap() {
-            if error["code"] == "invalid_yaml" {
-                error["message"] = json!("");
-            }
-        }
-        let refused = json!([{"code": "invalid_yaml", "path": "$", "message": ""}]);
-        let want = if case["rust_refuses"] == true { refused } else { case["errors"].clone() };
-        (errors, want)
+        (parsed(paicer_core::check(case["yaml"].as_str().unwrap())), case["errors"].clone())
     });
 }
 
@@ -142,6 +133,7 @@ fn a_plan_that_runs_past_the_last_date_is_a_problem() {
     for start in ["9999-12-31", "9999-12-27"] {
         let yaml = PLAN.replace("START", start);
         let shown = parsed(paicer_core::show(&yaml, 1, None));
+        assert_eq!(parsed(paicer_core::check(&yaml)), shown["errors"]);
         for (answer, field) in [(opened(start), "plan"), (shown, "result")] {
             assert_eq!(answer[field], Value::Null);
             let errors = answer["errors"].as_array().unwrap();

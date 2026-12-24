@@ -217,4 +217,4 @@ Include an optional `race_strategy:` block only when the athlete has agreed on a
 
 ## Validation
 
-Run `paicer validate --plan PATH --json` on the draft. Rendering writes a document. An `old_format` error means the plan predates Paicer 0.4. The athlete can convert it with [`scripts/migrate_plan.py`](https://github.com/cvitan-dev/paicer/blob/main/scripts/migrate_plan.py), which writes a new file.
+Run `paicer validate --plan PATH --json` on the draft. Rendering writes a document. An `old_format` error means the plan predates Paicer 0.4. The athlete can convert it with `uv run --no-project --with paicer==0.4.1 https://raw.githubusercontent.com/cvitan-dev/paicer/0.4.1/scripts/migrate_plan.py my-plan.yaml`, which writes a new file. [Convert an older plan](https://github.com/cvitan-dev/paicer/blob/main/docs/cli.md#convert-an-older-plan) explains the options.

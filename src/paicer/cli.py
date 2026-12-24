@@ -157,27 +157,28 @@ def exercises(term, category):
     Plans need the exact id. With no options, lists every category and its
     exercise count.
     """
-    from .exercises import categories, closest, exercises_in, search
+    from . import _core
 
     if term and category:
         raise click.BadParameter("Use --search or --category, not both.")
 
     if term:
-        results = search(term)
+        results = _core.search(term)
         if not results:
             raise click.ClickException(f"No exercises matching '{term}'.")
         click.echo("\n".join(results))
         return
 
     if category:
-        names = exercises_in(category)
+        names = _core.in_category(category)
         if not names:
-            hint = closest(category.lower(), categories())
+            close = _core.suggest(category.lower(), [name for name, _ in _core.categories()])
+            hint = f" — did you mean {close!r}" if close else ""
             raise click.ClickException(f"Unknown category '{category}'{hint}")
         click.echo("\n".join(names))
         return
 
-    for name, count in categories().items():
+    for name, count in _core.categories():
         click.echo(f"{name} ({count})")
 
 
@@ -249,9 +250,8 @@ def _fail_plan(errors, as_json, *, scope_error=False):
     raise click.exceptions.Exit(1)
 
 
-def _checked_plan(plan_path, as_json):
+def _plan_path(plan_path, as_json):
     from .config import get_plan_path
-    from .validation import load_checked_plan
 
     try:
         path = plan_path if plan_path is not None else get_plan_path()
@@ -270,7 +270,13 @@ def _checked_plan(plan_path, as_json):
             ],
             as_json,
         )
-    data, errors = load_checked_plan(path)
+    return path
+
+
+def _checked_plan(plan_path, as_json):
+    from .validation import load_checked_plan
+
+    data, errors = load_checked_plan(_plan_path(plan_path, as_json))
     if errors:
         _fail_plan(errors, as_json)
     return data
@@ -294,7 +300,7 @@ def show(scope, plan_path, as_json):
     import json
     import re
     import textwrap
-    from .inspection import select_workouts
+    from .validation import show_workouts
 
     match = re.fullmatch(r"w([1-9][0-9]*)(?:d([1-9][0-9]*))?", scope, re.IGNORECASE)
     if not match:
@@ -309,29 +315,25 @@ def show(scope, plan_path, as_json):
             as_json,
             scope_error=True,
         )
-    data = _checked_plan(plan_path, as_json)
-    try:
-        week, day = match.groups()
-        result = select_workouts(data, int(week), int(day) if day else None)
-        if result is None:
-            _fail_plan(
-                [
-                    {
-                        "code": "scope_not_found",
-                        "path": "scope",
-                        "message": f"No workouts found for {scope}.",
-                    }
-                ],
-                as_json,
-                scope_error=True,
-            )
-        if as_json:
-            click.echo(json.dumps(result, indent=2, allow_nan=False))
-            return
-    except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+    week, day = (int(number) if number else None for number in match.groups())
+    result, errors = show_workouts(_plan_path(plan_path, as_json), week, day)
+    if errors:
+        _fail_plan(errors, as_json)
+    if result is None:
         _fail_plan(
-            [{"code": "invalid_plan_value", "path": "$", "message": str(exc)}], as_json
+            [
+                {
+                    "code": "scope_not_found",
+                    "path": "scope",
+                    "message": f"No workouts found for {scope}.",
+                }
+            ],
+            as_json,
+            scope_error=True,
         )
+    if as_json:
+        click.echo(json.dumps(result, indent=2))
+        return
     click.echo(f"{result['plan']} — {result['phase_name']} — Week {result['week']}")
     for workout in result["workouts"]:
         optional = " (optional)" if workout["optional"] else ""
@@ -347,7 +349,6 @@ def show(scope, plan_path, as_json):
 @click.option("--commit", "approval", metavar="TOKEN", help="Apply the exact preview after agreement.")
 def apply_plan(candidate, plan_path, approval):
     """Validate and preview a separate candidate. Only --commit writes the plan."""
-    import yaml
     from .config import get_plan_path
     from .edits import update_plan
 
@@ -356,5 +357,5 @@ def apply_plan(candidate, plan_path, approval):
         if not path:
             raise ValueError("Pass --plan or configure a plan.")
         click.echo(update_plan(path, candidate, approval))
-    except (OSError, ValueError, TypeError, OverflowError, RecursionError, yaml.YAMLError) as exc:
+    except (OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc

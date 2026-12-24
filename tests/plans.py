@@ -1,5 +1,11 @@
 """Small valid plans for tests."""
 
+import json
+
+import yaml
+
+from paicer import _core
+
 
 def m(value, unit):
     return {"value": value, "unit": unit}
@@ -42,3 +48,25 @@ def plan(*workouts, **fields):
         },
         "phases": [phase],
     }
+
+
+def written(data):
+    """Return a plan as the text of its file."""
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+
+def check(data):
+    """Return the problems in a plan."""
+    return json.loads(_core.check(written(data)))
+
+
+def opened(data):
+    """Return a plan as the CLI reads it, with its `computed` values."""
+    result = json.loads(_core.open(written(data)))
+    assert result["errors"] == []
+    return result["plan"]
+
+
+def opened_workout(session):
+    """Return one workout as the CLI reads it."""
+    return opened(plan(session))["phases"][0]["weeks"][0]["workouts"][0]

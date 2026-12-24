@@ -1,4 +1,4 @@
-"""Paicer's plan rules, written in Rust in `core/`. The CLI does not use them yet."""
+"""Paicer's plan rules, written in Rust in `core/`."""
 
 def check(yaml: str) -> str:
     """Return a JSON list of {code, path, message}. Empty means valid."""
