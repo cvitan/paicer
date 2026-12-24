@@ -12,7 +12,7 @@ src/paicer/      — The CLI: commands, documents, Garmin sync, review
 bindings/python/ — Makes the core importable as paicer._core
 bindings/swift/  — Makes the core usable from Swift, for the iPhone app
 ios/             — The iPhone app, in SwiftUI. It holds no plan rules
-plugins/paicer/  — Shared Codex and Claude Code plugin, including both skills
+plugins/paicer/  — Shared Codex and Claude Code plugin, including both skills. The iPhone app bundles create-plan
 guides/          — Canonical coaching references
 scripts/         — Generators, package checks, comparisons, plan migration
 examples/        — Example training plans

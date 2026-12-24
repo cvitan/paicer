@@ -68,6 +68,7 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 | `check` | Every problem in a plan |
 | `open` | The problems, or the plan with a `computed` object wherever a date or text has to be worked out |
 | `show` | What `paicer plan show --json` prints |
+| `drafted` | Which weeks of a half-written plan are finished, and its text up to there |
 | `search`, `categories`, `in_category`, `suggest` | Exercise ids and the closest match |
 | `convert` | A distance, time, weight, speed or pace in another unit |
 
@@ -99,20 +100,21 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 **Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
-**From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
+**From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `draftedPlan`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
 
 ## The iPhone app
 
-`ios/` is a SwiftUI app for iOS 17 and later. It shows the example plans from `examples/`, or a plan file made by the CLI. It has no server and uses no other libraries.
+`ios/` is a SwiftUI app for iOS 17 and later. It shows the example plans from `examples/` or a plan file made by the CLI, and creates a plan in a chat that uses the athlete's own ChatGPT plan. It has no server and uses no other libraries.
 
 It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` returns, so every check, date and step text comes from the core. The app decides only which week is current, from dates the core worked out, and how things look.
 
 | Screen | Shows |
 |---|---|
-| Example plans | The examples, with weekdays instead of dates, and **Open a plan file**. The first screen until there is a plan |
+| Example plans | The examples, with weekdays instead of dates, **Create your plan** and **Open a plan file**. The first screen until there is a plan |
 | Week and Plan | Two tabs for one plan. Your own plan opens on the current week and marks today |
 | Workout | Steps, legs or exercises, the race strategy and the description |
-| Settings | Example plans, opening another file, privacy |
+| Create your plan | Connecting ChatGPT, the chat, the outline and the weeks as they are written |
+| Settings | Starting a new plan, example plans, opening another file, ChatGPT, privacy |
 | Your plan | What is wrong when the plan file no longer works, with a way out |
 
 The look follows the [visual guide](brand/README.md), light or dark like the phone. `Theme.swift` holds its colors.
@@ -124,12 +126,36 @@ The look follows the [visual guide](brand/README.md), light or dark like the pho
 | Current plan | `Plan.yaml` in the app's folder, visible in the Files app |
 | Plans it replaced | `Old plans/` next to it |
 | Last version without problems | Private app storage |
+| Conversation and draft, and the conversation behind the last plan made here | `Coach/` in private app storage, left out of backups |
+| ChatGPT sign-in | Keychain, on this phone only |
 
 The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Nothing replaces a plan before a copy of it is kept.
 
+### Creating a plan
+
+`Coach` runs the conversation. It sends the plugin's own create-plan skill, bundled from `plugins/paicer/`, with `Coach/App.md` in front. That text says which tool replaces which command. So changing the skill changes the app too.
+
+1. Coach asks questions, then shows an outline as a card.
+2. Only a tap on **Build this plan** starts building. The app enforces this: before the tap, the tools that write are not offered, and calls to them are refused. Typing anything, even "yes", closes them again.
+3. While Coach writes, the core says which weeks are finished, and the app shows and saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
+4. The core checks each draft. Only a plan without problems can be finished, and `PlanStore` keeps the plan it replaces.
+
+Coach's tools read the skill's guides, look up exercises and change the draft. None of them reaches the network, other files or Garmin. Coach stops after 40 requests for one message, or 5 checks in a row that don't get better.
+
+`ChatGPT/` talks to OpenAI, following [its open-source sign-in](https://developers.openai.com/siwc/token-sharing-open-source):
+
+- `SignIn` opens OpenAI's page, which returns to an address on the phone itself, `127.0.0.1`. The ID token's signature is checked before anything is saved. Access lasts an hour and is renewed when needed.
+- ChatGPT lists every new registration as another app, so the registration stays after disconnecting.
+- `OpenAI` sends the whole conversation each time, because OpenAI is told to keep nothing. It uses the first model OpenAI lists for the account. Many usual settings are refused there, so check OpenAI's list of limits before adding one.
+- OpenAI accepts tools only inside a `namespace`. The draft goes to a tool that takes plain text, which is why it can be read while it arrives.
+
+Tests never contact OpenAI. `ios/Answers/` holds the answers they play instead. Before adding a recorded one, replace every ID, encrypted text and account value with `x`.
+
+### Building and testing it
+
 `Config.xcconfig` holds the app ID and version. Your own `Local.xcconfig`, which Git ignores, holds the Apple team ID needed to run on a phone: `DEVELOPMENT_TEAM = <your team ID>`. Run `scripts/build_swift.py` before opening the project in Xcode, and again after changing the core. With `--app` it also runs the app's quick tests in a simulator, and with `--taps` it taps through the app. GitHub taps through it only after a merge, because that is slow there, so run `--taps` before changing a screen. The saved cases run inside the app too, so running `PaicerTests` on a phone checks the core there.
 
-In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders.
+In debug builds, `-plan <example id>` and `-today <date>` start the app with that plan and day in temporary folders. `-answers <folder>` plays the answers in that folder instead of asking ChatGPT, `-connected yes` skips connecting, and `-slowly yes` shows the weeks appearing.
 
 ## Packages and releases
 
