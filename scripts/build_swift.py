@@ -35,7 +35,7 @@ def build():
         run("cargo", "build", "--locked", "--release", "--lib", "--target", target)
 
     # UniFFI reads what to generate from a library built for this Mac.
-    run("cargo", "build", "--locked", "--lib")
+    run("cargo", "build", "--locked", "--features", "generate")
     generated = BUILD / "generated"
     shutil.rmtree(BUILD, ignore_errors=True)
     library = "target/debug/libpaicer_swift.dylib"
