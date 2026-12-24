@@ -46,6 +46,25 @@ final class ViewerTests: XCTestCase {
         XCTAssertTrue(app.buttons["Previous week"].isEnabled)
     }
 
+    func testAWeekInThePlanOpensIt() {
+        open("Half marathon + triathlon")
+        app.tabBars.buttons["Plan"].tap()
+        see("Weeks 1–5")
+        app.buttons[containing: "Week 3"].tap()
+        see("Week 3 of 21")
+        XCTAssertTrue(app.tabBars.buttons["Week"].isSelected)
+    }
+
+    func testTheWholeOverviewCanBeRead() {
+        open("First 5K")
+        app.tabBars.buttons["Plan"].tap()
+        XCTAssertFalse(app.staticTexts[containing: "When something hurts"].exists)
+        app.buttons["More"].tap()
+        see("When something hurts")
+        app.buttons["Less"].tap()
+        XCTAssertFalse(app.staticTexts[containing: "When something hurts"].exists)
+    }
+
     func testSwipingChangesTheWeek() {
         open("First 5K")
         see("Week 1 of 8")

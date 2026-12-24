@@ -7,11 +7,21 @@ struct PlanTabs: View {
     let dated: Bool
     let today: String
     @Binding var week: Int
+    @State private var tab = Tab.week
+
+    private enum Tab { case week, plan }
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             WeekScreen(plan: plan, dated: dated, today: today, week: $week)
                 .tabItem { Label("Week", systemImage: "calendar") }
+                .tag(Tab.week)
+            PlanScreen(plan: plan, dated: dated, today: today) { chosen in
+                week = chosen
+                tab = .week
+            }
+            .tabItem { Label("Plan", systemImage: "list.bullet") }
+            .tag(Tab.plan)
         }
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -26,7 +26,7 @@ struct WorkoutScreen: View {
 
             if let strategy = workout.strategy { StrategyCard(strategy: strategy) }
 
-            Text(workout.description).foregroundStyle(Color.muted).padding(4)
+            MarkdownView(workout.description).foregroundStyle(Color.muted).padding(4)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -108,7 +108,7 @@ private struct StrategyCard: View {
             Text(strategy.rule).font(.headline)
             Text(strategy.cap)
             if let target = strategy.target { Text(target) }
-            if let notes = strategy.notes { Text(notes).foregroundStyle(Color.muted) }
+            if let notes = strategy.notes { MarkdownView(notes).foregroundStyle(Color.muted) }
         }
         .card(.raised)
     }

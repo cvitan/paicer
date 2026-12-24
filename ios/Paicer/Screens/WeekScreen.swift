@@ -87,7 +87,7 @@ private struct WeekPage: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text(week.description)
+            MarkdownView(week.description)
                 .font(.subheadline)
                 .foregroundStyle(Color.muted)
                 .padding(.horizontal, 4)

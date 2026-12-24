@@ -49,7 +49,7 @@ struct TitleAndDetail: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
             if !detail.isEmpty {
-                Text(detail).font(.subheadline).foregroundStyle(Color.muted)
+                Text(inline(detail)).font(.subheadline).foregroundStyle(Color.muted)
             }
         }
         .multilineTextAlignment(.leading)
@@ -59,6 +59,7 @@ struct TitleAndDetail: View {
 /// A row that leads somewhere else.
 struct LinkRow: View {
     let title, detail: String
+    var outlined = false
 
     var body: some View {
         HStack {
@@ -68,6 +69,6 @@ struct LinkRow: View {
                 .foregroundStyle(Color.muted)
                 .accessibilityHidden(true)
         }
-        .card()
+        .card(outlined: outlined)
     }
 }
