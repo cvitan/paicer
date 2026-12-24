@@ -125,7 +125,8 @@ final class CoachTests: XCTestCase {
         let documents = root.appending(path: "Documents")
         try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
         plans = PlanStore(
-            documents: documents, support: root.appending(path: "Support"), today: { "2026-12-24" })
+            documents: documents, support: root.appending(path: "Support"),
+            settings: UserDefaults(suiteName: root.lastPathComponent)!, today: { "2026-12-24" })
         yaml = try savedPlan("example first-5k")
     }
 

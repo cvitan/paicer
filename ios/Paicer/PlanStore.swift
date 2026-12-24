@@ -88,8 +88,14 @@ final class PlanStore {
 
     private let current, old, support, lastGood: URL
     private let today: () -> String
+    private let settings: UserDefaults
+    // Private storage can be temporarily unwritable when a new plan starts.
+    // Never reuse its predecessor's ticks on the next launch, even for the same ID.
+    private static let needsFreshHistory = "needsFreshTrainingHistory"
 
-    init(documents: URL, support: URL, today: @escaping () -> String) {
+    init(documents: URL, support: URL, settings: UserDefaults = .standard,
+        today: @escaping () -> String) {
+        self.settings = settings
         current = documents.appendingPathComponent("Plan.yaml")
         old = documents.appendingPathComponent("Old plans")
         self.support = support
@@ -125,7 +131,7 @@ final class PlanStore {
     /// unreadable ticks or allow a proposal to change a possibly completed session.
     private func loadHistory(for id: String) {
         do {
-            if exists(historyFile) {
+            if !settings.bool(forKey: Self.needsFreshHistory), exists(historyFile) {
                 let saved = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
                 if saved.planID == id {
                     history = saved
@@ -134,6 +140,7 @@ final class PlanStore {
                 }
             }
             try record(History(planID: id))
+            settings.removeObject(forKey: Self.needsFreshHistory)
         } catch {
             if history.planID != id { history = History(planID: id) }
             historyUnavailable = true
@@ -161,13 +168,15 @@ final class PlanStore {
         {
             try keep(lastGood, name: good.plan.name)
         }
-        let previous = history
-        try record(History(planID: candidate.plan.id))
+        try replaceCurrent(with: candidate)
+        let fresh = History(planID: candidate.plan.id)
         do {
-            try replaceCurrent(with: candidate)
+            try record(fresh)
+            settings.removeObject(forKey: Self.needsFreshHistory)
         } catch {
-            try record(previous)
-            throw error
+            settings.set(true, forKey: Self.needsFreshHistory)
+            history = fresh
+            historyUnavailable = true
         }
     }
 
@@ -176,6 +185,7 @@ final class PlanStore {
         let good = try Self.read(lastGood)
         try keepCurrent()
         try replaceCurrent(with: good)
+        loadHistory(for: good.plan.id)
     }
 
     var shareFile: URL { current }
@@ -210,7 +220,10 @@ final class PlanStore {
         NSFileCoordinator().coordinate(writingItemAt: current, options: .forReplacing,
             error: &coordinationError) { url in
             result = Result {
-                guard url == current, isCurrent(preview.base) else { throw Self.stale }
+                guard url.standardizedFileURL.resolvingSymlinksInPath()
+                        == current.standardizedFileURL.resolvingSymlinksInPath(),
+                    isCurrent(preview.base)
+                else { throw Self.stale }
                 try keepCurrent()
                 let previous = history
                 var next = history

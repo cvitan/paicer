@@ -68,14 +68,15 @@ private struct Start {
             }
             let today = value("-today") ?? Day.iso(Date())
             let support = folder.appending(path: "Support")
-            let store = PlanStore(documents: documents, support: support, today: { today })
+            let settings = UserDefaults(suiteName: name) ?? .standard
+            let store = PlanStore(documents: documents, support: support, settings: settings, today: { today })
             let answers = URL(fileURLWithPath: value("-answers") ?? "")
             let creating = Creating(
                 connection: PretendedConnection(isConnected: value("-connected") != nil),
                 answers: RecordedAnswers(folder: answers, isSlow: value("-slowly") != nil),
                 plans: store,
                 conversations: ConversationStore(folder: support.appending(path: "Coach")),
-                settings: UserDefaults(suiteName: name) ?? .standard, today: { today })
+                settings: settings, today: { today })
             if value("-connected") != nil { creating.sawPlanUse() }
             return (store, creating, { today })
         }

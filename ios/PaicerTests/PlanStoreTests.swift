@@ -220,6 +220,54 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(try text(current), try yaml("Spring"))
     }
 
+    func testRestoreAfterRestartRecoversAndProtectsCompletedWorkouts() throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-thu")
+        try Data("broken".utf8).write(to: current)
+        let reopened = store()
+        XCTAssertNil(reopened.plan)
+        try reopened.restore()
+        XCTAssertEqual(reopened.history.instance, first.history.instance)
+        XCTAssertThrowsError(try Preview(base: reopened.baseline, replacements: [edit]))
+        try reopened.toggle("w1-tue")
+        XCTAssertEqual(Set(store().history.ticks.keys), ["w1-thu", "w1-tue"])
+    }
+
+    func testNewPlanOpensWithoutPrivateStorageAndDoesNotInheritOldTicks() throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-thu")
+        let folder = root.appending(path: "Support/Coach")
+        let saved = root.appending(path: "Saved")
+        try FileManager.default.moveItem(at: folder, to: saved)
+        try Data().write(to: folder)
+        try use("Spring", in: first)
+        XCTAssertTrue(first.historyUnavailable)
+        XCTAssertEqual(first.plan?.name, "Spring")
+        XCTAssertTrue(first.history.ticks.isEmpty)
+        XCTAssertEqual(oldNames().count, 1)
+        try FileManager.default.removeItem(at: folder)
+        try FileManager.default.moveItem(at: saved, to: folder)
+        let reopened = store()
+        XCTAssertFalse(reopened.historyUnavailable)
+        XCTAssertTrue(reopened.history.ticks.isEmpty)
+        try reopened.toggle("w1-tue")
+        XCTAssertEqual(Set(store().history.ticks.keys), ["w1-tue"])
+    }
+
+    func testCoordinatedSaveAndUndoThroughDirectoryAlias() throws {
+        let alias = root.appending(path: "Alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: documents)
+        let first = PlanStore(documents: alias, support: root.appending(path: "Support"),
+            settings: UserDefaults(suiteName: root.lastPathComponent)!, today: { "2026-12-23" })
+        try use("Spring", in: first)
+        try first.save(Preview(base: first.baseline, replacements: [edit]))
+        XCTAssertTrue(try text(current).contains(edit.new))
+        try first.undo()
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+    }
+
     func testHistoryCreationFailureCanBeRetriedWithoutRestoringThePlan() throws {
         try Data(yaml("Spring").utf8).write(to: current)
         let folder = root.appending(path: "Support")
