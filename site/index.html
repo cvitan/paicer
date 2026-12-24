@@ -130,7 +130,7 @@
       <div class="wrap split">
         <h2>Install</h2>
         <div>
-          <p>You need Python 3.12 or later, <a href="https://docs.astral.sh/uv/">uv</a>, and either Claude Code or Codex.</p>
+          <p>You need Python 3.12 or later and <a href="https://docs.astral.sh/uv/">uv</a>. To create and review plans, you also need Claude Code or Codex.</p>
           <pre tabindex="0"><code>uv tool install paicer</code></pre>
           <p>Already have it? Run <code>uv tool upgrade paicer</code>, because the plugins need version 0.4.0 or later. Plans from 0.3 or earlier have to be <a href="https://github.com/cvitan-dev/paicer/blob/main/docs/cli.md#convert-an-older-plan">converted</a> first.</p>
           <h3>Add it to Claude Code</h3>
@@ -150,14 +150,15 @@ codex plugin add paicer@paicer</code></pre>
         <div>
           <p>Workouts go to your watch from a computer, even if you made the plan on your iPhone.</p>
           <ol class="steps">
-            <li><h3>Install Paicer</h3><p>On your computer, run the first command under <a href="#install">Install</a>. You don’t need Claude Code or Codex for this.</p></li>
+            <li><h3>Install Paicer</h3><p>On your computer, install <a href="https://docs.astral.sh/uv/">uv</a> and Python 3.12 or later, then run the first command under <a href="#install">Install</a>. Sending a plan doesn’t need Claude Code or Codex.</p></li>
             <li><h3>Find your plan file</h3><p>Is your plan on your iPhone? Open the Files app, go to On My iPhone, then Paicer, and send <code>Plan.yaml</code> to your computer.</p></li>
             <li>
               <h3>Send a week to Garmin</h3>
-              <p>Open a terminal in the folder with your plan, sign in to Garmin and send week&nbsp;1.</p>
+              <p>Open a terminal in the folder with your plan, sign in to Garmin and send the week you’re in. This is for week&nbsp;1:</p>
               <pre tabindex="0"><code>paicer login
+paicer sync w1 --dry-run --plan Plan.yaml
 paicer sync w1 --plan Plan.yaml</code></pre>
-              <p>The workouts appear in your Garmin Connect calendar, and on your watch after its next sync. Use <code>w2</code> for week 2 or <code>all</code> for the whole plan. Sending a week again replaces its workouts.</p>
+              <p>The second command only shows what will be sent. After the third, the workouts appear in your Garmin Connect calendar, and on your watch after its next sync. Use <code>w2</code> for week 2 or <code>all</code> for the whole plan. Sending a week again replaces its workouts.</p>
             </li>
           </ol>
         </div>
