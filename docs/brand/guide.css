@@ -62,7 +62,7 @@ footer .wrap { grid-template-columns:1fr; }
 }
 
 .device { --base:var(--paper); --surface:white; --sub:var(--muted); --tone:var(--action); --hint:var(--ocean); --cloud:var(--coach); --raised:#EFEAE1; --divider:#17272e22; width:min(100%,330px); margin:auto; background:var(--base); color:var(--ink); border:7px solid #101112; box-shadow:0 0 0 2px #565655,0 18px 36px #18272e24; border-radius:46px; padding:12px 14px 8px; font:600 15px/1.32 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; letter-spacing:-.02em; }
-.device.dark { --base:var(--charcoal); --surface:var(--graphite); --sub:var(--stone); --tone:var(--ember); --cloud:var(--deep); --hint:var(--mist); --raised:#303131; --divider:#eeeeee26; color:var(--ivory); }
+.device.dark { --base:var(--charcoal); --surface:var(--graphite); --sub:var(--stone); --tone:var(--ember); --cloud:var(--deep); --hint:var(--mist); --raised:#2B2C2C; --divider:#eeeeee26; color:var(--ivory); }
 .status,.dates,.meter,.work,.talk,.tabs { display:flex; align-items:center; gap:10px; }
 .status,.dates { justify-content:space-between; }
 .status { font-size:12px; padding:0 12px 20px; position:relative; }

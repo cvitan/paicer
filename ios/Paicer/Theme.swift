@@ -4,7 +4,7 @@ import SwiftUI
 extension Color {
     static let page = Color(light: 0xFAF8F2, dark: 0x151616)
     static let card = Color(light: 0xFFFFFF, dark: 0x242525)
-    static let raised = Color(light: 0xEFEAE1, dark: 0x303131)
+    static let raised = Color(light: 0xEFEAE1, dark: 0x2B2C2C)
     static let ink = Color(light: 0x18272E, dark: 0xF4EEDF)
     static let muted = Color(light: 0x586268, dark: 0xBAB6AC)
     /// What can be tapped or is selected, and today.

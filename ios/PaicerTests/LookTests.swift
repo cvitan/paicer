@@ -26,6 +26,7 @@ final class LookTests: XCTestCase {
             ("ink on raised", .ink, .raised), ("muted on page", .muted, .page),
             ("muted on card", .muted, .card), ("muted on raised", .muted, .raised),
             ("accent on page", .accent, .page), ("accent on card", .accent, .card),
+            ("accent on raised", .accent, .raised), ("data on raised", .data, .raised),
             ("data on card", .data, .card), ("main button", .onMainButton, .mainButton),
         ]
         for style in [UIUserInterfaceStyle.light, .dark] {
