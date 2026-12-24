@@ -1,7 +1,10 @@
 //! Plans with their dates and texts worked out, and the `plan show` result.
-use crate::checks::{exercises_in, rows, syncs};
+use crate::checks::{rows, syncs};
 use crate::dates::{phase_range, week_range, Day};
-use crate::text::{cue, effort, exercise_name, lines, marker, sport, Line};
+use crate::text::{
+    cue, effort, exercise_name, exercise_names, lines, marker, sport, step_label, step_text,
+    summary, Line,
+};
 use crate::value::V;
 use crate::Problem;
 use std::rc::Rc;
@@ -120,18 +123,12 @@ fn open_week(calendar: &Calendar, phase: &V, week: &V) -> V {
 }
 
 fn open_workout(workout: &V, day: Option<Day>) -> V {
-    let mut names: Vec<&str> = vec![];
-    for (exercise, _) in exercises_in(workout) {
-        let name = exercise_name(exercise);
-        if !names.contains(&name) {
-            names.push(name);
-        }
-    }
     let extra = computed(vec![
         ("date", day.map_or(V::Null, |day| text(day.iso()))),
         ("date_text", day.map_or(V::Null, |day| text(day.short()))),
         ("lines", list(lines(workout).into_iter().map(line))),
-        ("exercise_names", list(names.into_iter().map(text))),
+        ("exercise_names", list(exercise_names(workout).into_iter().map(text))),
+        ("summary", text(summary(workout))),
         ("sport", text(sport(workout.get("type").unwrap().str()))),
         ("garmin_sync", V::Bool(syncs(workout))),
     ]);
@@ -163,8 +160,14 @@ fn line(line: Line) -> V {
 }
 
 fn open_step(step: &V) -> V {
-    let effort = step.get("rpe").map(|rpe| computed(vec![("effort", text(effort(rpe)))]));
-    copy(step, effort.into_iter().collect(), |key, value| match key {
+    let mut texts = vec![];
+    if step.get("repeat").is_none() {
+        texts.push(("label", text(step_label(step))));
+        texts.push(("text", text(step_text(step))));
+    }
+    texts.extend(step.get("rpe").map(|rpe| ("effort", text(effort(rpe)))));
+    let extra = (!texts.is_empty()).then(|| computed(texts));
+    copy(step, extra.into_iter().collect(), |key, value| match key {
         "steps" => each(value, |step| open_step(step)),
         _ => None,
     })

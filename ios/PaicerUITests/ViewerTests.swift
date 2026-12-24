@@ -1,0 +1,141 @@
+import XCTest
+
+@MainActor
+final class ViewerTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    private func open(_ example: String) {
+        app.launchArguments = ["-today", "2026-03-05"]  // without anyone's own plan
+        app.launch()
+        app.buttons[containing: example].tap()
+    }
+
+    private func see(_ text: String, line: UInt = #line) {
+        let found = app.descendants(matching: .any)[containing: text]
+        XCTAssertTrue(found.waitForExistence(timeout: 20), "no \(text)", line: line)
+    }
+
+    /// In small steps, so that nothing is scrolled past.
+    private func scroll(to element: XCUIElement, line: UInt = #line) {
+        for _ in 1...30 where !element.isHittable {
+            let page = app.windows.firstMatch
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(
+                forDuration: 0.05,
+                thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        XCTAssertTrue(element.isHittable, "\(element) cannot be reached", line: line)
+    }
+
+    private func goBack() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    func testFromAnExampleToAWorkoutAndBack() {
+        open("Half marathon + triathlon")
+        app.buttons["Next week"].tap()
+        see("Week 2 of 21")
+        app.buttons[containing: "Tempo 2x15 min"].tap()
+        see("2 times")
+        see("15 min")
+        see("5:10–5:40 per km")
+        goBack()
+        see("Week 2 of 21")
+        goBack()
+        XCTAssertTrue(app.navigationBars["Example plans"].waitForExistence(timeout: 20))
+    }
+
+    func testWeeksStopAtBothEnds() {
+        open("Half marathon + triathlon")
+        see("Week 1 of 21")
+        XCTAssertFalse(app.buttons["Previous week"].isEnabled)
+        for _ in 1...20 { app.buttons["Next week"].tap() }
+        see("Week 21 of 21")
+        XCTAssertFalse(app.buttons["Next week"].isEnabled)
+        XCTAssertTrue(app.buttons["Previous week"].isEnabled)
+    }
+
+    func testAWeekInThePlanOpensIt() {
+        open("Half marathon + triathlon")
+        app.tabBars.buttons["Plan"].tap()
+        see("Weeks 1–5")
+        app.buttons[containing: "Week 3"].tap()
+        see("Week 3 of 21")
+        XCTAssertTrue(app.tabBars.buttons["Week"].isSelected)
+    }
+
+    func testTheWholeOverviewCanBeRead() {
+        open("First 5K")
+        app.tabBars.buttons["Plan"].tap()
+        XCTAssertFalse(app.staticTexts[containing: "When something hurts"].exists)
+        app.buttons["More"].tap()
+        see("When something hurts")
+        app.buttons["Less"].tap()
+        XCTAssertFalse(app.staticTexts[containing: "When something hurts"].exists)
+    }
+
+    func testYourOwnPlanOpensOnToday() {
+        app.launchArguments = ["-plan", "hm-tri-combo", "-today", "2026-03-05"]
+        app.launch()
+        see("Week 2 · Mar 2 – 8")
+        XCTAssertTrue(app.navigationBars["Your week"].exists)
+        XCTAssertTrue(app.buttons[containing: "Today, Tempo 2x15 min"].exists)
+        XCTAssertEqual(app.navigationBars.buttons.count, 1, "only Settings, no way back")
+
+        app.tabBars.buttons["Plan"].tap()
+        see("Week 2 · This week")
+        app.tabBars.buttons["Week"].tap()
+
+        app.buttons["Settings"].tap()
+        app.buttons["Example plans"].tap()
+        see("First 5K")
+        app.buttons[containing: "Strength block"].tap()
+        see("Week 1 of 8")
+        app.buttons[containing: "exercises"].tap()
+        see("sets")
+        app.navigationBars.allElementsBoundByIndex.last?.buttons.element(boundBy: 0).tap()
+        app.navigationBars["Strength block"].buttons.element(boundBy: 0).tap()
+        app.navigationBars["Example plans"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Open a plan file"].waitForExistence(timeout: 20))
+        app.buttons["Close"].tap()
+        see("Week 2 · Mar 2 – 8")
+    }
+
+    func testEverythingCanBeReachedWithTheLargestText() {
+        let largest = [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launchArguments = ["-today", "2026-03-05"] + largest
+        app.launch()
+        let openFile = app.buttons["Open a plan file"]
+        XCTAssertTrue(openFile.waitForExistence(timeout: 20))
+        XCTAssertTrue(openFile.isHittable)
+        app.buttons[containing: "Half marathon + triathlon"].tap()
+        app.buttons["Next week"].tap()
+        see("Week 2 of 21")
+        let tempo = app.buttons[containing: "Tempo 2x15 min"]
+        scroll(to: tempo)
+        tempo.tap()
+        see("2 times")
+        scroll(to: app.staticTexts[containing: "Flat route."])
+    }
+
+    func testSwipingChangesTheWeek() {
+        open("First 5K")
+        see("Week 1 of 8")
+        app.swipeLeft()
+        see("Week 2 of 8")
+        app.swipeRight()
+        see("Week 1 of 8")
+    }
+}
+
+extension XCUIElementQuery {
+    /// The first element whose label has this text in it.
+    subscript(containing text: String) -> XCUIElement {
+        matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+}

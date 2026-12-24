@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>First 5K</title>
+  <style>
+    @page { size: A4; margin: 1.5cm; }
+
+    :root { --bg: #f3f6fb; --panel: #fff; --line: #dfe6f0; --ink: #0f1b2e; --muted: #52627a; --link: #2b62b0; --coral: #ff6b57; --coral-ink: #c23a26; color-scheme: light; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0 auto; max-width: 960px; padding: 40px 28px 64px; background: var(--bg); color: var(--ink); font: 15px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif; -webkit-font-smoothing: antialiased; }
+    .plan-title { font-size: 2.3rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; }
+    .subtitle { color: var(--muted); margin: 8px 0 28px; }
+    .overview-section { background: var(--panel); border-radius: 18px; padding: 24px 28px; }
+    h1, h2 { font-size: 1.3rem; letter-spacing: -.02em; line-height: 1.2; margin: 28px 0 8px; }
+    .overview-section>:first-child { margin-top: 0; }
+    .overview-section>:last-child { margin-bottom: 0; }
+    .overview-section p { margin: 0 0 8px; }
+    .overview-section ul { margin: 0 0 12px; padding-left: 20px; }
+    .overview-section li::marker { color: var(--coral); }
+    .overview-section table { border-collapse: collapse; }
+    .overview-section th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 20px 6px 0; }
+    .overview-section td { border-top: 1px solid var(--line); padding: 7px 20px 7px 0; }
+    .week-page { margin-top: 44px; }
+    .phase-note { margin-top: 14px; padding: 0 20px; color: var(--muted); font-size: .85rem; }
+    .phase-title { font-weight: 600; }
+    .phase-description p, .week-description p { margin: 0; }
+    .phase-description ul, .phase-description ol, .week-description ul, .week-description ol { margin: 0; padding-left: 20px; }
+    .week-header { padding: 0 20px 14px; }
+    .week-title { font-size: 1.6rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; margin-bottom: 4px; }
+    .workout-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border-radius: 18px; overflow: hidden; }
+    .workout-table th { background: var(--ink); color: #fff; text-align: left; font-weight: 600; font-size: .9rem; padding: 10px 16px; }
+    .workout-table td { vertical-align: top; padding: 14px 16px; border-top: 1px solid var(--line); }
+    .workout-table tr:nth-child(2) td { border-top: 0; }
+    .workout-table tr.same-day td { border-top: 0; padding-top: 0; }
+    .workout-table th:first-child { width: 46px; text-align: center; }
+    .workout-table th:nth-child(2) { width: 220px; }
+    .workout-table td:first-child::before { content: ""; display: block; width: 16px; height: 16px; border: 1.5px solid #9fb0c9; border-radius: 5px; margin: 3px auto 0; }
+    .workout-name { color: var(--muted); font-size: .9rem; }
+    .workout-day { font-weight: 700; letter-spacing: -.01em; }
+    .workout-steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: .93rem; }
+    .workout-steps ul { padding-left: 16px; }
+    .exercise-list { margin-top: 6px; color: var(--muted); font-size: .93rem; }
+    .exercise-label { font-weight: 600; color: var(--ink); }
+    .race-strategy { margin-top: 10px; background: #fff0ed; border: 1px solid #f3cfc8; border-radius: 12px; padding: 12px 16px; }
+    .race-strategy-header { font-weight: 700; color: var(--coral-ink); }
+    .race-strategy-notes p { margin: 0; }
+    .race-strategy-notes ul, .race-strategy-notes ol { margin: 0; padding-left: 20px; }
+    .race-strategy-target, .race-strategy-notes { color: var(--muted); font-size: .93rem; margin-top: 4px; }
+    html { scroll-behavior: smooth; }
+    .week-page { scroll-margin-top: 16px; }
+    .jump { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; align-items: baseline; margin: 0 0 24px; }
+    .jump-phase { font-weight: 600; }
+    .jump-weeks { color: var(--muted); }
+    .jump-weeks a { display: inline-block; min-width: 32px; padding: 4px 2px; text-align: center; font-variant-numeric: tabular-nums; }
+    .jump a, .to-top { color: var(--link); text-decoration: none; }
+    .jump a:hover, .to-top:hover { text-decoration: underline; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; border-radius: 6px; }
+    .week-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .to-top { font-size: .9rem; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+    @media (prefers-reduced-motion:reduce) {
+      html { scroll-behavior: auto; }
+    }
+    @media screen and (max-width:640px) {
+      .jump { grid-template-columns: 1fr; gap: 0; }
+      .jump-weeks { margin-bottom: 10px; }
+      .jump-weeks a { min-width: 27px; }
+      body { padding: 24px 14px 40px; font-size: 16px; }
+      .plan-title { font-size: 1.9rem; }
+      .overview-section { padding: 18px; }
+      .phase-note { padding: 0 4px; }
+      .week-header { padding: 0 4px 12px; }
+      .workout-table, .workout-table tbody, .workout-table tr { display: block; }
+      .workout-table tr:first-child { display: none; }
+      .workout-table tr { padding: 14px 16px; border-top: 1px solid var(--line); }
+      .workout-table tr:nth-child(2) { border-top: 0; }
+      .workout-table tr.same-day { border-top: 0; padding-top: 0; }
+      .workout-table td { display: block; padding: 0; border: 0; }
+      .workout-table td:first-child { display: none; }
+      .workout-table td+td+td { margin-top: 4px; }
+    }
+    @media print {
+      html { font-size: 12px; }
+      .jump, .to-top { display: none; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: #fff; max-width: none; padding: 0; font-size: 12px; line-height: 1.38; }
+      .overview-page { break-after: page; }
+      .overview-section { padding: 0; }
+      .week-page { margin: 0; break-after: page; break-inside: avoid; }
+      .week-page:last-child { break-after: auto; }
+      .plan-title { font-size: 26px; }
+      .subtitle { margin: 5px 0 18px; }
+      .phase-note { padding: 0 14px; font-size: 10.5px; color: #6b7685; }
+      .week-header { padding: 0 14px 8px; }
+      .week-title { font-size: 19px; }
+      .workout-table { border: 1px solid #cdd7e5; border-radius: 10px; }
+      .workout-table th { padding: 5px 12px; }
+      .workout-table td { padding: 5.5px 12px; }
+      .workout-table th:first-child { width: 36px; }
+      .workout-table th:nth-child(2) { width: 175px; }
+      .workout-table td:first-child::before { width: 12px; height: 12px; border-radius: 3.5px; border-color: var(--ink); margin-top: 2px; }
+      .workout-table tr { break-inside: avoid; }
+      .workout-steps, .exercise-list, .race-strategy { margin-top: 3px; }
+      .workout-steps li { line-height: 1.28; }
+      .race-strategy { padding: 6px 12px; border-radius: 8px; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class='overview-page'>
+    <div class='plan-title'>First 5K</div>
+    <div class='subtitle'>Plan Start: 2027-01-04 • Training Days: Tue, Thu, Sun</div>
+    <nav class='jump' aria-label='Weeks'><span class='jump-phase'>Phase 1: Run a little further</span><span class='jump-weeks'>Weeks <a href='#week-1' aria-label='Week 1'>1</a> <a href='#week-2' aria-label='Week 2'>2</a> <a href='#week-3' aria-label='Week 3'>3</a> <a href='#week-4' aria-label='Week 4'>4</a> <a href='#week-5' aria-label='Week 5'>5</a> <a href='#week-6' aria-label='Week 6'>6</a> <a href='#week-7' aria-label='Week 7'>7</a> <a href='#week-8' aria-label='Week 8'>8</a></span></nav>
+    <div class='overview-section'>
+      <p>Eight weeks from walking to running 5 km. You need three days a week, about 30 to 50 minutes each time, and shoes you like to run in. It suits you if you can walk for half an hour and are new to running, or coming back to it.</p>
+<p><strong>How it works.</strong> You run a little, walk a little, and repeat. The runs get longer and the walks stay. Every session starts and ends with a 5 minute walk.</p>
+<p><strong>How fast?</strong> Slowly. An easy run is about 4 out of 10 (RPE 4): you can still talk in full sentences. If you cannot, slow down. Nobody is too slow for this plan.</p>
+<p><strong>When a week feels too hard,</strong> do it again before you move on. That is part of the plan, not a step back. If you miss a day, just carry on with the next one.</p>
+<p><strong>When something hurts,</strong> stop. Tired legs are normal. Sharp pain, or pain that stays or gets worse, is not, so get advice from a doctor or physiotherapist before you run again. Stop and get help right away for chest pain, dizziness or unusual shortness of breath. If you have a health condition or have not exercised for a long time, ask your doctor before you start.</p>
+    </div>
+  </div>
+  <div class='week-page' id='week-1'>
+    <div class='week-header'>
+      <div class='week-title'>Week 1: Jan 4 – 10<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Your first week. Run so slowly that you could chat, and enjoy the walks.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Jan 5)</div><div class='workout-day'>Run: 6 x 1 min run</div></td>
+        <td class='workout-desc'>Run 1 min, walk 2 min, 6 times. About 28 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Jan 7)</div><div class='workout-day'>Run: 6 x 1 min run again</div></td>
+        <td class='workout-desc'>Run 1 min, walk 2 min, 6 times. About 28 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Jan 10)</div><div class='workout-day'>Run: 7 x 1 min run</div></td>
+        <td class='workout-desc'>Run 1 min, walk 2 min, 7 times. About 31 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-2'>
+    <div class='week-header'>
+      <div class='week-title'>Week 2: Jan 11 – 17<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>The runs are twice as long now, so keep them just as slow.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Jan 12)</div><div class='workout-day'>Run: 6 x 2 min run</div></td>
+        <td class='workout-desc'>Run 2 min, walk 2 min, 6 times. About 34 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Jan 14)</div><div class='workout-day'>Run: 6 x 2 min run again</div></td>
+        <td class='workout-desc'>Run 2 min, walk 2 min, 6 times. About 34 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Jan 17)</div><div class='workout-day'>Run: 7 x 2 min run</div></td>
+        <td class='workout-desc'>Run 2 min, walk 2 min, 7 times. About 38 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-3'>
+    <div class='week-header'>
+      <div class='week-title'>Week 3: Jan 18 – 24<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Fewer, longer runs. If you are out of breath, slow down before you stop.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Jan 19)</div><div class='workout-day'>Run: 5 x 3 min run</div></td>
+        <td class='workout-desc'>Run 3 min, walk 2 min, 5 times. About 35 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Jan 21)</div><div class='workout-day'>Run: 5 x 3 min run again</div></td>
+        <td class='workout-desc'>Run 3 min, walk 2 min, 5 times. About 35 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Jan 24)</div><div class='workout-day'>Run: 6 x 3 min run</div></td>
+        <td class='workout-desc'>Run 3 min, walk 2 min, 6 times. About 40 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-4'>
+    <div class='week-header'>
+      <div class='week-title'>Week 4: Jan 25 – 31<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>An easier week, so your legs can catch up. Do not add anything.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Jan 26)</div><div class='workout-day'>Run: 4 x 3 min run</div></td>
+        <td class='workout-desc'>Run 3 min, walk 2 min, 4 times. About 30 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Jan 28)</div><div class='workout-day'>Run: 4 x 3 min run again</div></td>
+        <td class='workout-desc'>Run 3 min, walk 2 min, 4 times. About 30 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Jan 31)</div><div class='workout-day'>Run: 5 x 3 min run</div></td>
+        <td class='workout-desc'>Run 3 min, walk 2 min, 5 times. About 35 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-5'>
+    <div class='week-header'>
+      <div class='week-title'>Week 5: Feb 1 – 7<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Five minutes at a time. The first one often feels the hardest.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Feb 2)</div><div class='workout-day'>Run: 4 x 5 min run</div></td>
+        <td class='workout-desc'>Run 5 min, walk 2 min, 4 times. About 38 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Feb 4)</div><div class='workout-day'>Run: 4 x 5 min run again</div></td>
+        <td class='workout-desc'>Run 5 min, walk 2 min, 4 times. About 38 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Feb 7)</div><div class='workout-day'>Run: 5 x 5 min run</div></td>
+        <td class='workout-desc'>Run 5 min, walk 2 min, 5 times. About 45 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-6'>
+    <div class='week-header'>
+      <div class='week-title'>Week 6: Feb 8 – 14<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>Longer runs, still at the pace of a chat.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Feb 9)</div><div class='workout-day'>Run: 3 x 8 min run</div></td>
+        <td class='workout-desc'>Run 8 min, walk 2 min, 3 times. About 40 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Feb 11)</div><div class='workout-day'>Run: 3 x 8 min run again</div></td>
+        <td class='workout-desc'>Run 8 min, walk 2 min, 3 times. About 40 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Feb 14)</div><div class='workout-day'>Run: 4 x 8 min run</div></td>
+        <td class='workout-desc'>Run 8 min, walk 2 min, 4 times. About 50 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-7'>
+    <div class='week-header'>
+      <div class='week-title'>Week 7: Feb 15 – 21<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>The biggest week. On Sunday you run for 36 minutes in total.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Feb 16)</div><div class='workout-day'>Run: 2 x 12 min run</div></td>
+        <td class='workout-desc'>Run 12 min, walk 2 min, 2 times. About 38 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Feb 18)</div><div class='workout-day'>Run: 2 x 12 min run again</div></td>
+        <td class='workout-desc'>Run 12 min, walk 2 min, 2 times. About 38 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Feb 21)</div><div class='workout-day'>Run: 3 x 12 min run</div></td>
+        <td class='workout-desc'>Run 12 min, walk 2 min, 3 times. About 52 minutes with the walks before and after.</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+  <div class='week-page' id='week-8'>
+    <div class='week-header'>
+      <div class='week-title'>Week 8: Feb 22 – 28<a class='to-top' href='#'>All weeks</a></div>
+      <div class='week-description'><p>A light week, then your 5K. You have done the work, so arrive rested.</p></div>
+    </div>
+    <table class='workout-table'>
+      <tr>
+        <th>✓</th>
+        <th>Workout</th>
+        <th>Details</th>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Tue (Feb 23)</div><div class='workout-day'>Run: 2 x 10 min run</div></td>
+        <td class='workout-desc'>Run 10 min, walk 1 min, 2 times. About 32 minutes with the walks before and after.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Thu (Feb 25)</div><div class='workout-day'>Run: Easy 15 min run</div></td>
+        <td class='workout-desc'>15 minutes without a planned walk, as slowly as you like. It should leave you wanting more.</td>
+      </tr>
+      <tr>
+        <td></td>
+        <td><div class='workout-name'>Sun (Feb 28)</div><div class='workout-day'>Race: Your first 5K</div></td>
+        <td class='workout-desc'>5 km, with a short walk whenever you need one.
+
+Join a local run or pick a route you like. Walk for 5 minutes first, then start slower than you want to. If you feel good after 4 km, run the last one a little faster. Walk for 5 minutes afterwards, and be proud: you ran a 5K.
+</td>
+      </tr>
+    </table>
+    <div class='phase-note'>
+      <div class='phase-title'>Phase 1: Run a little further (Jan 4 – Feb 28)</div>
+      <div class='phase-description'><p>Three sessions a week, with at least one day off between them. The Sunday session is one round longer.</p></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -4,7 +4,8 @@ import XCTest
 import PaicerCore
 
 /// The answers every language must give. `scripts/save_cases.py` writes them.
-/// A simulator can read them straight from the checkout.
+/// A simulator can read them straight from the checkout. The app's tests carry
+/// them along, because a phone cannot.
 final class CasesTests: XCTestCase {
     private typealias Object = [String: Any]
 
@@ -12,7 +13,8 @@ final class CasesTests: XCTestCase {
         let root = (1...5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
             url.deletingLastPathComponent()
         }
-        let file = root.appendingPathComponent("core/tests/cases/\(name)")
+        let file = Bundle(for: CasesTests.self).url(forResource: name, withExtension: nil)
+            ?? root.appendingPathComponent("core/tests/cases/\(name)")
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [Object])
     }
 

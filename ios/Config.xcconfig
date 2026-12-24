@@ -1,0 +1,8 @@
+// The app's settings. The test targets add their own ending to the ID.
+PRODUCT_BUNDLE_IDENTIFIER = fit.paicer.dev
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+
+// To run on your own iPhone, create Local.xcconfig with one line:
+// DEVELOPMENT_TEAM = <your Apple team ID>
+#include? "Local.xcconfig"

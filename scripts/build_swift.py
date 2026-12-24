@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Build the Swift package in bindings/swift. Needs a Mac with Xcode and Rust.
+"""Build the Swift package in bindings/swift, and test the iPhone app in ios.
+Needs a Mac with Xcode and Rust.
 
     python3 scripts/build_swift.py          # build the core and its Swift code
-    python3 scripts/build_swift.py --test   # then run the tests in a simulator
+    python3 scripts/build_swift.py --test   # then run the package's tests in a simulator
+    python3 scripts/build_swift.py --app    # then run the app's quick tests in a simulator
+    python3 scripts/build_swift.py --taps   # then tap through the app in a simulator
 
 Builds for iPhone and for the simulator of the Mac it runs on.
 """
@@ -15,7 +18,8 @@ import platform
 import shutil
 import subprocess
 
-PACKAGE = Path(__file__).resolve().parents[1] / "bindings/swift"
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "bindings/swift"
 BUILD, SOURCES = PACKAGE / "build", PACKAGE / "Sources/PaicerCore"
 PHONE = "aarch64-apple-ios"
 SIMULATOR = "aarch64-apple-ios-sim" if platform.machine() == "arm64" else "x86_64-apple-ios"
@@ -23,9 +27,9 @@ SIMULATOR = "aarch64-apple-ios-sim" if platform.machine() == "arm64" else "x86_6
 ENV = dict(os.environ, IPHONEOS_DEPLOYMENT_TARGET="17.0")
 
 
-def run(*command, **options):
+def run(*command, cwd=PACKAGE):
     print("+", *command, flush=True)
-    subprocess.run(command, cwd=PACKAGE, env=ENV, check=True, **options)
+    subprocess.run(command, cwd=cwd, env=ENV, check=True)
 
 
 def build():
@@ -70,16 +74,47 @@ def simulator():
     ]
     if not phones or max(phones)[0] < [17]:
         raise SystemExit("No simulator with iOS 17 or later. Add one in Xcode's settings.")
-    return max(phones)[1]
+    phone = max(phones)[1]
+    # Tests that start while it is still booting can fail on a slow Mac.
+    run("xcrun", "simctl", "bootstatus", phone, "-b")
+    return phone
+
+
+def test(*options, cwd=PACKAGE, results):
+    """Run tests in a simulator, and say why they failed: xcodebuild may only name them."""
+    phone, results = f"id={simulator()}", ROOT / results
+    shutil.rmtree(results, ignore_errors=True)
+    try:
+        run(
+            *("xcodebuild", "test", "-quiet", *options, "-destination", phone),
+            *("-resultBundlePath", str(results)),
+            cwd=cwd,
+        )
+    except subprocess.CalledProcessError:
+        if results.exists():
+            summary = ("get", "test-results", "summary", "--path", str(results))
+            subprocess.run(["xcrun", "xcresulttool", *summary])
+        raise SystemExit("The tests failed.") from None
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--test", action="store_true", help="also test in a simulator")
+    parser.add_argument("--test", action="store_true", help="also test the package in a simulator")
+    parser.add_argument("--app", action="store_true", help="also run the app's quick tests")
+    parser.add_argument("--taps", action="store_true", help="also tap through the app")
     args = parser.parse_args()
     build()
     if args.test:
-        run(
-            *("xcodebuild", "test", "-quiet", "-scheme", "PaicerCore"),
-            *("-destination", f"id={simulator()}", "-derivedDataPath", "build/derived"),
+        test(
+            *("-scheme", "PaicerCore", "-derivedDataPath", "build/derived"),
+            results="bindings/swift/build/tests.xcresult",
+        )
+    targets = ["PaicerTests"] * args.app + ["PaicerUITests"] * args.taps
+    if targets:
+        test(
+            *("-project", "ios/Paicer.xcodeproj", "-scheme", "Paicer"),
+            *("-derivedDataPath", "ios/build", "CODE_SIGNING_ALLOWED=NO"),
+            *(f"-only-testing:{target}" for target in targets),
+            cwd=ROOT,
+            results="ios/build/tests.xcresult",
         )

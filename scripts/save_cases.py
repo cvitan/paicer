@@ -151,6 +151,22 @@ phases:
 """
 
 
+# Every kind of target, some with equal ends or a description.
+TARGETS = """\
+              - {type: warmup, distance: {value: 2, unit: km}, target: {type: hr_zone, zone: 2}}
+              - repeat: 2
+                steps:
+                  - {type: work, duration: {value: 15, unit: min}, target: {type: pace, min: 310, max: 340, unit: sec_per_km}}
+                  - {type: recovery, duration: {value: 90, unit: s}}
+              - {type: work, distance: {value: 1, unit: mi}, target: {type: pace, min: 480, max: 480, unit: sec_per_mi}}
+              - {type: work, manual: true, target: {type: power, min: 180, max: 200, unit: W}, rpe: 7}
+              - {type: work, duration: {value: 3, unit: min}, target: {type: speed, min: 30, max: 32.5, unit: km_per_h}}
+              - {type: work, duration: {value: 3, unit: min}, target: {type: speed, min: 18, max: 20, unit: mi_per_h}}
+              - {type: work, duration: {value: 3, unit: min}, target: {type: speed, min: 3, max: 4, unit: m_per_s}, description: Strides}
+              - {type: cooldown, duration: {value: 5, unit: min}, target: {type: cadence, min: 85, max: 95, unit: rpm}, description: easy spin}
+"""
+
+
 def _with(old, new, base=BASE):
     assert base.count(old) == 1, old
     return base.replace(old, new)
@@ -204,6 +220,7 @@ def handwritten():
     cases["byte order mark"] = "\ufeff" + RICH
     cases["many kinds of workout"] = RICH
     cases["starts on a wednesday"] = _with("2026-01-05", "2026-01-07")
+    cases["every kind of target"] = _with(step, TARGETS).replace("type: swim", "type: run")
     cases["empty file"] = ""
     return cases
 

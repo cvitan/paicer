@@ -10,7 +10,8 @@ Training plan tool: YAML plan → Garmin workouts + Markdown/HTML documents.
 core/            — Every plan rule, in Rust, for the CLI and future apps
 src/paicer/      — The CLI: commands, documents, Garmin sync, review
 bindings/python/ — Makes the core importable as paicer._core
-bindings/swift/  — Makes the core usable from Swift, for a future iPhone app
+bindings/swift/  — Makes the core usable from Swift, for the iPhone app
+ios/             — The iPhone app, in SwiftUI. It holds no plan rules
 plugins/paicer/  — Shared Codex and Claude Code plugin, including both skills
 guides/          — Canonical coaching references
 scripts/         — Generators, package checks, comparisons, plan migration
@@ -35,6 +36,8 @@ paicer exercises --search bench    # Look up strength exercise ids
 uv run pytest                      # Run Python tests
 cargo test                         # Run Rust tests
 python3 scripts/build_swift.py --test  # Run the Swift tests in a simulator (Mac with Xcode)
+python3 scripts/build_swift.py --app   # Run the iPhone app's quick tests in a simulator
+python3 scripts/build_swift.py --taps  # Tap through the iPhone app in a simulator
 uv run python scripts/save_cases.py  # Save the core's answers after changing a rule
 ```
 
@@ -68,13 +71,15 @@ isolate configuration and Garmin tokens. Live sync replaces workouts.
 
 Read `guides/plan-authoring.md` for YAML structure rules, workout types, step patterns, unit conventions, and periodization principles.
 
-Plans are provider-independent. Keep Garmin field names, IDs and unit rules inside `integrations/`. A future iOS app reads the same schema, so treat a schema change as a change to a public contract.
+Plans are provider-independent. Keep Garmin field names, IDs and unit rules inside `integrations/`. The iPhone app reads the same schema, so treat a schema change as a change to a public contract.
 
 Strength programming — splits, set/rep schemes, equipment substitutions, interaction with endurance training — lives in `guides/strength-coaching.md`.
 
 Reference plans: `examples/reference-metric.yaml` and `examples/reference-imperial.yaml` demonstrate every pattern in a minimal 2-week plan.
 
 Real-world examples: `examples/hm-tri-combo.yaml` (endurance) and `examples/strength-8week.yaml` (strength-primary, shows progression and deload across 8 weeks).
+
+`examples/first-5k.yaml` is for people new to running. It works by effort, without pace or heart rate targets.
 
 Garmin API: `docs/garmin-api.md` for how the adapter maps plans to Garmin workout JSON.
 
