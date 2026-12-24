@@ -7,9 +7,7 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-import yaml
-
-from .validation import validate_plan
+from .validation import check_text
 
 
 @contextmanager
@@ -36,7 +34,7 @@ def update_plan(plan, candidate, approval=None):
     after = Path(candidate).read_bytes()
     if before == after:
         raise ValueError("No changes to apply.")
-    errors = validate_plan(yaml.safe_load(after.decode("utf-8")))
+    errors = check_text(after.decode("utf-8"))
     if errors:
         raise ValueError("\n".join(f"{e['path']}: {e['message']}" for e in errors))
     digest = sha256()

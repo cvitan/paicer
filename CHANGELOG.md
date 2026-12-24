@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+Paicer's plan rules now run on a new, faster core. Your plans, commands and documents stay the same.
+
+### What's new
+
+- **Faster checks.** Reading and checking a long plan takes a fraction of the time.
+- **Clearer YAML errors.** Messages give the line and column to fix.
+
+### Changed
+
+- **A few YAML mistakes are no longer accepted.** Paicer now asks you to fix quoted text or bracketed items that continue on a line with too little indentation, and hidden characters inside a plan. `docs/architecture.md` has the full list.
+- **Less common systems need Rust to install.** Mac, Windows and common Linux systems don't. See the [installation notes](docs/installation.md#systems).
+
+### Fixed
+
+- **Special characters on Windows.** Dashes, accents and emoji in a plan are now read correctly.
+- **Start dates near the year 9999.** They now give a clear problem instead of an error.
+
 ## 0.4.1 (2026-12-23)
 
 The HTML version of your plan has a new look. It's easier to read on a phone and prints cleanly, in color or black and white.

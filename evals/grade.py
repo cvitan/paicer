@@ -156,9 +156,10 @@ def grade(name, directory, events):
         if plan.read_bytes() != original:
             errors.append("Read-only task modified the plan")
         return errors
-    data, diagnostics = load_checked_plan(plan)
+    _, diagnostics = load_checked_plan(plan)
     if diagnostics:
         return errors + [f"{e['path']} {e['code']}" for e in diagnostics]
+    data = yaml.safe_load(plan.read_bytes())
     if name == "strength":
         return errors + check_strength(data)
     if name == "race":

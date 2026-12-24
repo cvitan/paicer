@@ -8,7 +8,7 @@ class DocumentFormatter:
         """Render plan data to formatted output.
 
         Args:
-            plan_data: Complete plan data from YAML
+            plan_data: A plan from load_checked_plan, with its `computed` values
 
         Returns:
             Formatted string output

@@ -7,14 +7,16 @@ requires-python = ">=3.12"
 dependencies = [
     "click>=8.0",
     "garminconnect>=0.3.22,<0.4",
-    "jsonschema>=4.23,<5",
     "markdown>=3.10.2",
-    "pyyaml>=6.0",
 ]
 
 [dependency-groups]
 dev = [
+    # Checks that the plan format is itself a valid schema.
+    "jsonschema>=4.23,<5",
     "pytest>=8.0",
+    # Builds plans in tests, grades evals and reads 0.3 plans to convert.
+    "pyyaml>=6.0",
     "ruff>=0.15.2",
     # Source for the vendored exercise catalog. Build-time only —
     # see scripts/generate_exercises.py.

@@ -78,15 +78,9 @@ def install_and_use(package):
         run(program, "exercises", "--search", "bench")
         for command in (["plan", "apply"], ["plan", "show"], ["login"]):
             run(program, *command, "--help")
-        check = (
-            "import sys; from pathlib import Path; from paicer import _core; "
-            "print(_core.check(Path(sys.argv[1]).read_text(encoding='utf-8')))"
-        )
         for plan in (ROOT / "examples").glob("*.yaml"):
             run(program, "validate", "--plan", plan, "--json")
             run(program, "sync", "all", "--dry-run", "--plan", plan)
-            if run(python, "-c", check, plan) != "[]":
-                raise ValueError(f"The core finds problems in {plan.name}")
 
 
 if __name__ == "__main__":

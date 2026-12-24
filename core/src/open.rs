@@ -76,6 +76,11 @@ impl<'a> Calendar<'a> {
     }
 }
 
+/// Whether every date of a valid plan exists.
+pub fn fits(data: &V) -> Result<(), Problem> {
+    Calendar::new(data).map(|_| ())
+}
+
 /// The whole plan with `computed` added wherever a value has to be worked out.
 /// Private `x-` notes are left out: they may hold values JSON cannot.
 pub fn open(data: &V) -> Result<V, Problem> {

@@ -1,7 +1,6 @@
 import json
 import os
 import re
-from .plan_utils import calculate_workout_date, iter_exercises, syncs_to_garmin
 from .validation import require_plan
 
 
@@ -25,6 +24,14 @@ def parse_filter(filter_str: str) -> tuple[int | None, int | None, int | None]:
     )
 
 
+def _has_load(workout):
+    return any(
+        "load" in exercise
+        for block in workout.get("exercises", [])
+        for exercise in block.get("superset", [block])
+    )
+
+
 def _get_integration(name: str):
     if name == "garmin":
         from .integrations.garmin import GarminIntegration
@@ -37,8 +44,6 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
     filter_phase, filter_week, filter_day = parse_filter(filter_str)
 
     data = require_plan(plan_file)
-    start_date = data["plan"]["start_date"]
-    global_training_days = data["plan"]["training_days"]
 
     integration_name = os.getenv("WORKOUT_INTEGRATION", "garmin").lower()
     integration = _get_integration(integration_name)
@@ -54,8 +59,6 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
         if filter_phase is not None and phase_num != filter_phase:
             continue
 
-        phase_training_days = phase.get("training_days", global_training_days)
-
         for week_data in phase["weeks"]:
             week_num = week_data["week"]
             if filter_week is not None and week_num != filter_week:
@@ -66,18 +69,12 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
                 if filter_day is not None and day_num != filter_day:
                     continue
 
-                if not syncs_to_garmin(workout):
+                if not workout["computed"]["garmin_sync"]:
                     skipped_workouts.append(workout)
                     continue
 
                 garmin_name = f"W{week_num}: {workout['name']}"
                 is_optional = workout.get("optional", False)
-
-                workout_date = None
-                if not is_optional or day_num <= len(phase_training_days):
-                    workout_date = calculate_workout_date(
-                        start_date, week_num, day_num, phase_training_days
-                    )
 
                 if garmin_name in prepared:
                     print(f"Error: Duplicate Garmin workout name: {garmin_name}")
@@ -89,9 +86,9 @@ def run_sync(plan_file: str, filter_str: str, no_schedule: bool = False, *, dry_
                 except Exception as e:
                     print(f"Error building {garmin_name}: {e}")
                     raise SystemExit(1) from e
-                schedule_date = None if no_schedule or is_optional else workout_date
+                schedule_date = None if no_schedule or is_optional else workout["computed"]["date"]
                 prepared[garmin_name] = (payload, schedule_date)
-                if any("load" in exercise for exercise, _ in iter_exercises(session)):
+                if _has_load(session):
                     weighted.append(session)
 
     if not prepared:

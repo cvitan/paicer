@@ -4,16 +4,6 @@ import re
 
 import markdown
 
-from ..plan_utils import (
-    calculate_workout_date,
-    calculate_week_dates,
-    calculate_phase_dates,
-    extract_step_lines,
-    strength_exercise_names,
-    format_display_date,
-    race_marker,
-    SPORT_LABELS,
-)
 from .base import DocumentFormatter
 
 # Colors and type follow the website (site/style.css), on a light background.
@@ -183,12 +173,12 @@ class HTMLFormatter(DocumentFormatter):
         # Phases
         for phase in phases:
             phase_training_days = phase.get("training_days", global_training_days)
-            phase_dates = calculate_phase_dates(start_date, phase["weeks"])
+            phase_dates = phase["computed"]["dates"]
 
             # Weeks (one per page)
             for week in phase["weeks"]:
                 week_num = week["week"]
-                week_dates = calculate_week_dates(start_date, week_num)
+                week_dates = week["computed"]["dates"]
 
                 html.append(f"  <div class='week-page' id='week-{week_num}'>")
 
@@ -214,15 +204,11 @@ class HTMLFormatter(DocumentFormatter):
                 prev_day = None
 
                 for workout in week["workouts"]:
-                    day_num = workout.get("day")
+                    day_num, computed = workout["day"], workout["computed"]
                     is_optional = workout.get("optional", False)
 
-                    # Skip non-optional workouts beyond training_days range
-                    if day_num and day_num > len(phase_training_days) and not is_optional:
-                        continue
-
                     # A second workout on the same day joins the row above
-                    same_day = day_num is not None and day_num == prev_day
+                    same_day = day_num == prev_day
                     row_class = " class='same-day'" if same_day else ""
 
                     desc = workout["description"]
@@ -232,12 +218,10 @@ class HTMLFormatter(DocumentFormatter):
 
                     html.append(f"      <tr{row_class}>")
                     html.append("        <td></td>")
-                    if day_num and not same_day:
-                        if day_num <= len(phase_training_days):
-                            workout_date = calculate_workout_date(
-                                start_date, week_num, day_num, phase_training_days
-                            )
-                            display_date = format_display_date(workout_date)
+                    if not same_day:
+                        # An optional workout can sit in a slot the week lacks
+                        if computed["date"]:
+                            display_date = computed["date_text"]
                             day_label = weekday_names[phase_training_days[day_num - 1] - 1]
                             title_display = (
                                 f"{workout_title} (Optional)" if is_optional else workout_title
@@ -264,7 +248,7 @@ class HTMLFormatter(DocumentFormatter):
                         one_liner = strategy.get("one_liner")
                         if one_liner:
                             desc_html += f"<div class='race-strategy-rule'><strong>The rule:</strong> {one_liner}</div>"
-                        unit, value = race_marker(strategy["cap_release"])
+                        unit, value = strategy["computed"]["cap_release"].split()
                         desc_html += (
                             f"<div>HR cap <strong>{strategy['hr_cap']}</strong> until {unit} "
                             f"<strong>{value}</strong>, then lift and push.</div>"
@@ -293,7 +277,7 @@ class HTMLFormatter(DocumentFormatter):
                     # set spelled out costs a dozen near-identical lines on
                     # a page that fits one week; the sets and reps are in
                     # the description already.
-                    exercises = strength_exercise_names(workout)
+                    exercises = computed["exercise_names"]
                     if exercises:
                         desc_html += (
                             "<div class='exercise-list'>"
@@ -301,7 +285,7 @@ class HTMLFormatter(DocumentFormatter):
                             f"{', '.join(exercises)}</div>"
                         )
                     else:
-                        steps = extract_step_lines(workout)
+                        steps = computed["lines"]
                         if steps:
                             desc_html += "<ol class='workout-steps'>"
                             desc_html += _step_list(steps)
@@ -334,7 +318,7 @@ LIST_MARKER = r"(?:[-*+]|\d{1,2}\.)"
 
 def _workout_title(workout):
     """Put the sport before the name, unless the name already starts with it."""
-    label, name = SPORT_LABELS[workout["type"]], workout["name"]
+    label, name = workout["computed"]["sport"], workout["name"]
     if name.lower().startswith((label.lower(), "race:")):
         return name
     return f"{label}: {name}"
@@ -398,7 +382,7 @@ def _week_links(phases):
 def _step_list(steps):
     lines = []
     for item in steps:
-        if isinstance(item, tuple):
+        if isinstance(item, list):
             reps, nested = item
             lines.append(f"<li>{reps}x:<ul>{_step_list(nested)}</ul></li>")
         else:

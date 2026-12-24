@@ -7,6 +7,15 @@ import pytest
 from click.testing import CliRunner
 from paicer.cli import cli
 from paicer.review_data import default_review_week
+from tests.plans import opened, plan, workout
+
+
+def two_weeks(start):
+    """A plan whose second week sits in its own phase."""
+    data = plan(start_date=start)
+    week = {"week": 2, "description": "Build", "workouts": [workout(name="Second")]}
+    phase = {"phase": 2, "name": "Peak", "description": "Peak", "weeks": [week]}
+    return opened({**data, "phases": [*data["phases"], phase]})
 
 
 @pytest.mark.parametrize(
@@ -20,11 +29,7 @@ from paicer.review_data import default_review_week
     ],
 )
 def test_default_review_week(date, week, ended):
-    plan = {
-        "plan": {"start_date": "2026-01-04"},
-        "phases": [{"weeks": [{"week": 1}]}, {"weeks": [{"week": 2}]}],
-    }
-    actual, note = default_review_week(plan, datetime.fromisoformat(date))
+    actual, note = default_review_week(two_weeks("2026-01-04"), datetime.fromisoformat(date))
     assert actual == week
     assert bool(note) == ended
 
@@ -38,7 +43,7 @@ def test_default_review_week(date, week, ended):
     ],
 )
 def test_default_review_stdout_and_scope(date, scope, expected):
-    data = {"plan": {"start_date": "2026-01-05"}, "phases": [{"weeks": [{"week": 2}]}]}
+    data = two_weeks("2026-01-05")
     with (
         patch("paicer.cli._checked_plan", return_value=data),
         patch("paicer.review_data.datetime") as clock,

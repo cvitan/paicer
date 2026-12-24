@@ -293,7 +293,8 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
             _ => match texts.next_if(|text| text.start <= at) {
                 Some(text) => {
                     key = Some(at);
-                    at = inside(chars, at, text, !brackets.is_empty())?;
+                    // Always move on, even if the parser reports an end before the start.
+                    at = inside(chars, at, text, !brackets.is_empty())?.max(at + 1);
                 }
                 None => {
                     match c {

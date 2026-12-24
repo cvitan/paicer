@@ -2,6 +2,12 @@
 
 See [Get started](../README.md#get-started) for a fresh install. The current plugins require Paicer 0.4.0 or later. Run `paicer version` to check.
 
+## Systems
+
+Paicer comes ready to use on a Mac, on Windows with an Intel or AMD processor, and on common Linux systems with an Intel, AMD or 64-bit ARM processor.
+
+On other systems, such as Alpine Linux, Windows on ARM or a 32-bit Raspberry Pi, your computer builds Paicer while installing. That needs [Rust](https://rustup.rs). Install it first, then install Paicer as usual.
+
 ## Upgrading
 
 If you installed the CLI with uv, run `uv tool upgrade paicer`. If you installed with pip, run `python -m pip install --upgrade paicer`.

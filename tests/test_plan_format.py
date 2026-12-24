@@ -1,4 +1,4 @@
-"""The portable plan contract, exercised through validate_plan."""
+"""The portable plan contract, exercised through the plan check."""
 
 import json
 import subprocess
@@ -9,8 +9,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from paicer.validation import validate_plan
-from tests.plans import m, plan, step, workout
+from tests.plans import check, m, plan, step, workout, written
 
 SCHEMA = Path(__file__).parents[1] / "src/paicer/data/plan-v1.schema.json"
 SQUAT = {"exercise": "barbell_back_squat", "sets": 3, "reps": 8}
@@ -18,7 +17,7 @@ WORKOUTS = "$.phases[0].weeks[0].workouts"
 
 
 def errors(*workouts, **fields):
-    return validate_plan(plan(*workouts, **fields))
+    return check(plan(*workouts, **fields))
 
 
 def codes(found):
@@ -205,14 +204,14 @@ def test_unquoted_date_says_to_quote_it():
 def test_missing_version_on_a_new_plan_is_not_called_old():
     data = plan(workout(steps=[step()]))
     del data["schema_version"]
-    (error,) = validate_plan(data)
+    (error,) = check(data)
     assert error["code"] == "missing_field" and "schema_version: 1" in error["message"]
 
 
 def test_draft_missing_version_and_plan_id_is_not_called_old():
     data = plan(workout(steps=[step()]))
     del data["schema_version"], data["plan"]["id"]
-    assert sorted((e["code"], e["path"]) for e in validate_plan(data)) == [
+    assert sorted((e["code"], e["path"]) for e in check(data)) == [
         ("missing_field", "$"),
         ("missing_field", "$.plan"),
     ]
@@ -223,7 +222,7 @@ def test_old_plan_without_garmin_steps_is_still_recognized():
     del old["id"]
     data = plan(old)
     del data["schema_version"], data["plan"]["id"]
-    assert codes(validate_plan(data)) == ["old_format"]
+    assert codes(check(data)) == ["old_format"]
 
 
 def test_garmin_exercise_name_suggests_the_id():
@@ -267,7 +266,7 @@ def test_numbering_continues_across_phases():
 
     data["phases"][0]["weeks"] = [renumber(n) for n in (1, 2, 4)]
     data["phases"].append(dict(data["phases"][0], phase=3, weeks=[renumber(5)]))
-    assert [(e["code"], e["path"]) for e in validate_plan(data)] == [
+    assert [(e["code"], e["path"]) for e in check(data)] == [
         ("invalid_week", "$.phases[0].weeks[2].week"),
         ("invalid_phase", "$.phases[1].phase"),
     ]
@@ -276,23 +275,23 @@ def test_numbering_continues_across_phases():
 def test_shared_sessions_live_under_x_keys():
     data = plan()
     data["x-swim-sessions"] = [[step()]]
-    assert validate_plan(data) == []
+    assert check(data) == []
     data["swim_sessions"] = []
-    (error,) = validate_plan(data)
+    (error,) = check(data)
     assert "swim_sessions" in error["message"] and "x-" in error["message"]
 
 
 def test_old_format_points_to_the_migration_script():
     data = plan(workout(garmin={"steps": []}))
     del data["schema_version"], data["plan"]["id"]
-    (error,) = validate_plan(data)
+    (error,) = check(data)
     assert error["code"] == "old_format"
     assert "migrate_plan.py" in error["message"]
 
 
 @pytest.mark.parametrize("data", [None, [], "x", {}, {"plan": []}])
 def test_not_a_plan(data):
-    assert validate_plan(data)
+    assert check(data)
 
 
 def test_recursive_alias_and_odd_keys_are_reported():
@@ -301,15 +300,15 @@ def test_recursive_alias_and_odd_keys_are_reported():
     assert codes(errors(workout(steps=[loop]))) == ["recursive_alias"]
     data = plan()
     data[1] = "x"
-    assert codes(validate_plan(data)) == ["invalid_key"]
+    assert codes(check(data)) == ["invalid_key"]
 
 
 def test_plans_are_utf8_whatever_the_system_default(tmp_path):
     path = tmp_path / "plan.yaml"
-    path.write_bytes('name: "Tempo – café 🏃"\n'.encode())
+    path.write_bytes(written(plan(name="Tempo – café 🏃")).encode())
     code = (
-        "import sys; from paicer.plan_utils import load_plan; "
-        "assert load_plan(sys.argv[1])['name'] == 'Tempo \\u2013 caf\\xe9 \\U0001f3c3'"
+        "import sys; from paicer.validation import load_checked_plan as load; "
+        "assert load(sys.argv[1])[0]['plan']['name'] == 'Tempo \\u2013 caf\\xe9 \\U0001f3c3'"
     )
     subprocess.run(
         [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning"]

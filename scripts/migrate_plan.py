@@ -21,11 +21,10 @@ from pathlib import Path
 
 import yaml
 
+from paicer import _core
 from paicer.config import read_config
-from paicer.exercises import catalog
 from paicer.integrations.garmin_exercises import paicer_exercise
-from paicer.units import KILOGRAMS, METERS, SECONDS
-from paicer.validation import validate_plan
+from paicer.validation import check_text
 
 STEP_TYPES = {
     1: "warmup",
@@ -54,16 +53,16 @@ UNIT_NOTE = re.compile(
 CUE = re.compile(r"(\d+) reps?(?: @ RPE (\d+(?:\.\d+)?)(?:[-–](\d+(?:\.\d+)?))?)?")
 
 
+MILE = _core.convert(1, "mi", "m")
+
 # Text safe to write without quotes. A note such as "Yes" is not.
 PLAIN = {
     *STEP_TYPES.values(),
-    *METERS,
-    *SECONDS,
-    *KILOGRAMS,
+    *("m", "km", "mi", "yd", "s", "min", "h", "kg", "lb"),
     *("hr_zone", "pace", "power", "speed", "cadence"),
     *("sec_per_km", "sec_per_mi", "W", "m_per_s", "rpm"),
     *("run", "bike", "swim", "track"),
-    *catalog(),
+    *_core.search(""),  # every exercise id
 }
 
 
@@ -101,8 +100,8 @@ def distance(meters, units):
     """Recover the distance the athlete meant, such as 1609 -> 1 mi."""
     if units == "imperial" and meters % 500:
         for grid in (1, 0.25, 0.1):
-            miles = round(meters / METERS["mi"] / grid) * grid
-            if miles and abs(miles * METERS["mi"] - meters) <= 2:
+            miles = round(meters / MILE / grid) * grid
+            if miles and abs(miles * MILE - meters) <= 2:
                 return measure(miles, "mi")
     return measure(meters / 1000, "km") if meters >= 1000 else measure(meters, "m")
 
@@ -114,7 +113,7 @@ def pace(first, second, units):
     size of the number tells them apart.
     """
     per_km = [1000 / v if v < 20 else v for v in (first, second)]
-    factor = METERS["mi"] / 1000 if units == "imperial" else 1
+    factor = MILE / 1000 if units == "imperial" else 1
     values = []
     for value in sorted(v * factor for v in per_km):
         nearest = round(value / 5) * 5
@@ -605,7 +604,7 @@ def main():
     try:
         old = args.plan.read_text(encoding="utf-8-sig")
         text, notes = migrate(old, args.units, args.load_unit)
-        errors = validate_plan(yaml.safe_load(text))
+        errors = check_text(text)
         if errors:
             lines = [f"{e['path']}: {e['message']}" for e in errors]
             raise MigrationError("\n".join(["Fix these in the original:", *lines]))

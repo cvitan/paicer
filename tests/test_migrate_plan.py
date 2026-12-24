@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from paicer.validation import validate_plan
+from tests.plans import check
 
 SCRIPT = Path(__file__).parents[1] / "scripts/migrate_plan.py"
 module = runpy.run_path(str(SCRIPT))
@@ -140,7 +140,7 @@ def workouts(data):
 
 
 def test_result_is_valid(result):
-    assert validate_plan(result[2]) == []
+    assert check(result[2]) == []
 
 
 def test_plan_header(result):
@@ -281,7 +281,7 @@ def test_command_never_overwrites(tmp_path):
     done = run(source, "--units", "imperial")
     assert done.returncode == 0, done.stderr
     output = tmp_path / "plan.v1.yaml"
-    assert validate_plan(yaml.safe_load(output.read_text(encoding="utf-8"))) == []
+    assert check(yaml.safe_load(output.read_text(encoding="utf-8"))) == []
     assert source.read_text(encoding="utf-8") == OLD
     assert str(output) in done.stdout
     output.write_text("mine", encoding="utf-8")
@@ -327,7 +327,7 @@ BODY"""
 def small(body, sport="run", units="metric"):
     text, notes = convert(SMALL.replace("SPORT", sport).replace("BODY", body), units)
     data = yaml.safe_load(text)
-    assert validate_plan(data) == []
+    assert check(data) == []
     return workouts(data)[0], notes
 
 
@@ -469,7 +469,7 @@ def test_alias_layouts(layout):
     body = f"            {layout}\n            optional: false\n"
     text = shared + SMALL.replace("SPORT", "run").replace("BODY", body)
     data = yaml.safe_load(convert(text, "metric")[0])
-    assert validate_plan(data) == []
+    assert check(data) == []
     (session,) = workouts(data)
     assert session["steps"][0]["duration"] == {"value": 1, "unit": "min"}
     assert session["optional"] is False
@@ -480,7 +480,7 @@ def test_plan_id_stays_text(name):
     text = SMALL.replace("name: Small", f'name: "{name}"')
     text = text.replace("SPORT", "run").replace("BODY", garmin(RUN))
     data = yaml.safe_load(convert(text, "metric")[0])
-    assert validate_plan(data) == [] and data["plan"]["id"] == name.lower()
+    assert check(data) == [] and data["plan"]["id"] == name.lower()
 
 
 @pytest.mark.parametrize(

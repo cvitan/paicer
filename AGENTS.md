@@ -7,8 +7,8 @@ Training plan tool: YAML plan → Garmin workouts + Markdown/HTML documents.
 [docs/architecture.md](docs/architecture.md) explains how Paicer works and why. Read it before a structural change, and update it whenever the structure changes. Keep it about the present, without history. Do not commit separate design or plan files.
 
 ```
-src/paicer/      — The CLI: checks, documents, Garmin sync, review
-core/            — The same plan rules in Rust, for the CLI and future apps
+core/            — Every plan rule, in Rust, for the CLI and future apps
+src/paicer/      — The CLI: commands, documents, Garmin sync, review
 bindings/python/ — Makes the core importable as paicer._core
 plugins/paicer/  — Shared Codex and Claude Code plugin, including both skills
 guides/          — Canonical coaching references
@@ -18,7 +18,7 @@ evals/           — Trials of the skills with a real assistant
 docs/            — Architecture, CLI, Garmin API and release documentation
 ```
 
-The CLI does not use the Rust core yet. Until it does, change a plan rule in both Python and Rust, then run `uv run python scripts/save_cases.py` and commit the updated cases.
+Plan rules belong in `core/`, never in Python. After changing one, run `uv run python scripts/save_cases.py` and commit the updated cases.
 
 ## Commands
 
@@ -33,7 +33,7 @@ paicer sync p2 --plan <path>       # Sync phase 2
 paicer exercises --search bench    # Look up strength exercise ids
 uv run pytest                      # Run Python tests
 cargo test                         # Run Rust tests
-uv run python scripts/compare_core.py  # Compare Python and Rust on damaged plans
+uv run python scripts/save_cases.py  # Save the core's answers after changing a rule
 ```
 
 Working on Paicer needs [Rust](https://rustup.rs) with `rustfmt` and `clippy`. `uv sync` builds the core.

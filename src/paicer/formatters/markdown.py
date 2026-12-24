@@ -1,15 +1,6 @@
 """Markdown formatter."""
 
 from typing import Dict
-from ..plan_utils import (
-    calculate_workout_date,
-    calculate_week_dates,
-    calculate_phase_dates,
-    extract_step_lines,
-    format_display_date,
-    race_marker,
-    SPORT_LABELS,
-)
 from .base import DocumentFormatter
 
 
@@ -19,42 +10,30 @@ class MarkdownFormatter(DocumentFormatter):
     def format_workout(
         self,
         workout: Dict,
-        start_date: str,
-        week_num: int,
         training_days: list[int],
         show_day_label: bool = True,
     ) -> str:
         """Format a single workout as markdown."""
-        day_num = workout.get("day")
+        day_num, computed = workout["day"], workout["computed"]
         name = workout["name"]
         desc = workout["description"]
 
         is_optional = workout.get("optional", False)
 
-        # Skip non-optional workouts beyond training_days range
-        if day_num and day_num > len(training_days) and not is_optional:
-            return ""
-
         # Build day prefix (weekday + date, plus optional tag if applicable)
         prefix = "Optional: " if is_optional else ""
-        if day_num and show_day_label:
-            if day_num <= len(training_days):
-                workout_date = calculate_workout_date(
-                    start_date, week_num, day_num, training_days
-                )
-                display_date = format_display_date(workout_date)
+        if show_day_label:
+            # An optional workout can sit in a slot the week lacks
+            if computed["date"]:
+                display_date = computed["date_text"]
                 weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
                 day_name = weekday_names[training_days[day_num - 1] - 1]
                 if is_optional:
                     prefix = f"{day_name} ({display_date}) — Optional: "
                 else:
                     prefix = f"{day_name} ({display_date}): "
-            elif is_optional:
-                prefix = "Optional: "
 
-        sport_label = SPORT_LABELS.get(workout.get("type", ""), "")
-        sport_prefix = f"{sport_label} - " if sport_label else ""
-        line = f"**{prefix}{sport_prefix}{name}**  \n{desc}\n"
+        line = f"**{prefix}{computed['sport']} - {name}**  \n{desc}\n"
 
         # Render race strategy prominently for race workouts
         strategy = workout.get("race_strategy")
@@ -63,7 +42,7 @@ class MarkdownFormatter(DocumentFormatter):
             one_liner = strategy.get("one_liner")
             if one_liner:
                 line += f"> **The rule:** {one_liner}\n"
-            unit, value = race_marker(strategy["cap_release"])
+            unit, value = strategy["computed"]["cap_release"].split()
             line += f"> HR cap **{strategy['hr_cap']}** until {unit} **{value}**, then lift and push.\n"
             target_time = strategy.get("target_time")
             target_pace = strategy.get("target_pace")
@@ -80,7 +59,7 @@ class MarkdownFormatter(DocumentFormatter):
                     line += f"> {n_line}\n"
 
         # Render per-step breakdown (swim cue cards, strength exercises)
-        steps = extract_step_lines(workout)
+        steps = computed["lines"]
         if steps:
             line += "\n"
             line += _step_list(steps)
@@ -117,7 +96,7 @@ class MarkdownFormatter(DocumentFormatter):
         # Phases
         for phase in phases:
             phase_training_days = phase.get("training_days", global_training_days)
-            phase_dates = calculate_phase_dates(start_date, phase["weeks"])
+            phase_dates = phase["computed"]["dates"]
             md.append("---")
             md.append("")
             md.append(f"# Phase {phase['phase']}: {phase['name']}")
@@ -129,7 +108,7 @@ class MarkdownFormatter(DocumentFormatter):
             # Weeks
             for week in phase["weeks"]:
                 week_num = week["week"]
-                week_dates = calculate_week_dates(start_date, week_num)
+                week_dates = week["computed"]["dates"]
                 md.append(f"## Week {week_num}: {week_dates}")
                 md.append("")
                 md.append(week["description"])
@@ -139,15 +118,15 @@ class MarkdownFormatter(DocumentFormatter):
 
                 prev_day = None
                 for workout in week["workouts"]:
-                    day_num = workout.get("day")
-                    same_day = day_num is not None and day_num == prev_day
-                    formatted = self.format_workout(
-                        workout, start_date, week_num, phase_training_days,
-                        show_day_label=not same_day,
+                    day_num = workout["day"]
+                    md.append(
+                        self.format_workout(
+                            workout,
+                            phase_training_days,
+                            show_day_label=day_num != prev_day,
+                        )
                     )
-                    if formatted:
-                        md.append(formatted)
-                        md.append("")
+                    md.append("")
                     prev_day = day_num
 
         return "\n".join(md)
@@ -157,7 +136,7 @@ class MarkdownFormatter(DocumentFormatter):
 def _step_list(steps, indent=""):
     lines = []
     for item in steps:
-        if isinstance(item, tuple):
+        if isinstance(item, list):
             reps, nested = item
             lines.append(f"{indent}- {reps}x:\n")
             lines.append(_step_list(nested, indent + "  "))

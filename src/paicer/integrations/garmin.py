@@ -5,16 +5,8 @@ from tempfile import TemporaryDirectory
 from garminconnect import Garmin as GarminAPI, GarminConnectAuthenticationError
 from .base import WorkoutIntegration
 from .garmin_exercises import garmin_exercise
+from .. import _core
 from ..config import _config_path, get_swim_tracking
-from ..plan_utils import exercise_cue, format_rpe
-from ..units import (
-    KILOGRAMS,
-    speed_from_pace,
-    to_kilograms,
-    to_meters,
-    to_meters_per_second,
-    to_seconds,
-)
 
 
 SPORT_TYPES = {
@@ -96,6 +88,10 @@ TARGET_TYPES = {
 }
 
 
+def _convert(measure, unit):
+    return _core.convert(measure["value"], measure["unit"], unit)
+
+
 class GarminIntegration(WorkoutIntegration):
     """Garmin Connect workout integration."""
 
@@ -175,9 +171,9 @@ class GarminIntegration(WorkoutIntegration):
         if reps:
             condition, value = "reps", reps
         elif duration:
-            condition, value = "time", round(to_seconds(duration), 2)
+            condition, value = "time", round(_convert(duration, "s"), 2)
         elif distance:
-            condition, value = "distance", round(to_meters(distance), 3)
+            condition, value = "distance", round(_convert(distance, "m"), 3)
         else:
             condition, value = "lap.button", None
         step = {
@@ -208,7 +204,7 @@ class GarminIntegration(WorkoutIntegration):
         if "description" in step:
             result["description"] = step["description"]
         elif "rpe" in step:
-            result["description"] = format_rpe(step["rpe"])
+            result["description"] = step["computed"]["effort"]
         if sport == "swim":
             # Garmin pool workouts carry no intensity target.
             result["targetType"] = None
@@ -227,10 +223,8 @@ class GarminIntegration(WorkoutIntegration):
         low, high = target["min"], target["max"]
         # Garmin stores pace as metres per second with the faster bound
         # first, which is the smaller number of seconds in the plan.
-        if kind == "pace":
-            low, high = (speed_from_pace(v, target["unit"]) for v in (low, high))
-        elif kind == "speed":
-            low, high = (to_meters_per_second(v, target["unit"]) for v in (low, high))
+        if kind in ("pace", "speed"):
+            low, high = (_core.convert(v, target["unit"], "m_per_s") for v in (low, high))
         return {
             **result,
             "targetValueOne": round(low, 4),
@@ -266,7 +260,7 @@ class GarminIntegration(WorkoutIntegration):
             work.update(
                 category=category,
                 exerciseName=name,
-                description=exercise_cue(exercise),
+                description=exercise["computed"]["text"],
                 weightUnit=WEIGHT_UNIT,
                 weightValue=self._weight(exercise.get("load")),
             )
@@ -295,7 +289,7 @@ class GarminIntegration(WorkoutIntegration):
         """
         if load is None or load["unit"] == self.weight_unit:
             return load and load["value"]
-        return round(to_kilograms(load) / KILOGRAMS[self.weight_unit], 1)
+        return round(_convert(load, self.weight_unit), 1)
 
     def login(self, email, password, prompt_mfa):
         """Authenticate afresh. Replace the cached session only after success."""

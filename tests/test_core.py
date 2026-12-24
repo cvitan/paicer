@@ -5,9 +5,12 @@ from pathlib import Path
 import runpy
 import threading
 
+import random
+
 import pytest
 
-from paicer import _core, exercises
+from paicer import _core
+from tests.damage import damage
 
 ROOT = Path(__file__).parents[1]
 CASES = ROOT / "core/tests/cases"
@@ -21,15 +24,7 @@ def cases(name):
 
 @pytest.mark.parametrize("case", cases("checks.json"))
 def test_checks_match(case):
-    errors = json.loads(_core.check(case["yaml"]))
-    if case["rust_refuses"]:
-        assert [error["code"] for error in errors] == ["invalid_yaml"]
-        return
-    for error in errors:
-        if error["code"] == "invalid_yaml":
-            assert "(line " in error["message"]
-            error["message"] = ""
-    assert errors == case["errors"]
+    assert json.loads(_core.check(case["yaml"])) == case["errors"]
 
 
 @pytest.mark.parametrize("case", cases("opened.json"))
@@ -72,15 +67,21 @@ def test_the_deepest_plan_fits_a_small_thread():
     assert json.loads(results[0])["errors"] == []
 
 
-def test_exercise_lookups_match_python():
-    for term in ["bench press", "SQUAT", "nothing like this"]:
-        assert _core.search(term) == exercises.search(term)
-    assert dict(_core.categories()) == exercises.categories()
-    assert _core.in_category("Squat") == exercises.exercises_in("Squat")
-    assert _core.suggest("air_squats", list(exercises.catalog())) == "air_squat"
-    assert _core.suggest("zzzz", list(exercises.catalog())) is None
+def test_damaged_plans_give_problems_not_bugs():
+    rng = random.Random(1)
+    plans = [case.values[0]["yaml"] for case in cases("opened.json")]
+    plans = [text for text in plans if len(text) < 12_000]
+    for _ in range(10_000):
+        text = damage(rng, rng.choice(plans))
+        opened = json.loads(_core.open(text))
+        assert opened["errors"] == json.loads(_core.check(text))
+        assert bool(opened["errors"]) == (opened["plan"] is None)
+        assert "internal_error" not in {e["code"] for e in opened["errors"]}, text
 
 
-def test_units_convert():
-    assert _core.convert(1, "mi", "m") == 1609.344
-    assert _core.convert(1, "kg", "m") is None
+def test_exercise_lookups():
+    assert len(_core.search("")) == sum(count for _, count in _core.categories()) == 1846
+    assert "leg_press" in _core.search("SQUAT") and not _core.search("nothing like this")
+    assert "air_squat" in _core.in_category("Squat")
+    assert _core.suggest("air_squats", _core.search("")) == "air_squat"
+    assert _core.suggest("zzzz", _core.search("")) is None
