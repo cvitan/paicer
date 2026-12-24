@@ -15941,6 +15941,101 @@
   }
  },
  {
+  "name": "alias as a key",
+  "yaml": "x-k: &k name\nschema_version: 1\nplan:\n  id: test\n  *k : Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "computed": {
+   "$.phases[0]": {
+    "dates": "Jan 5 – Jan 11"
+   },
+   "$.phases[0].weeks[0]": {
+    "start": "2026-01-05",
+    "end": "2026-01-11",
+    "dates": "Jan 5 – 11"
+   },
+   "$.phases[0].weeks[0].workouts[0]": {
+    "date": "2026-01-05",
+    "date_text": "Jan 5",
+    "lines": [
+     "20 m"
+    ],
+    "exercise_names": [],
+    "sport": "Swim",
+    "garmin_sync": true
+   }
+  },
+  "show": {
+   "w1": {
+    "plan": "Test",
+    "units": "metric",
+    "phase": 1,
+    "phase_name": "Base",
+    "week": 1,
+    "description": "Build",
+    "training_days": [
+     1,
+     3,
+     6
+    ],
+    "workouts": [
+     {
+      "id": "easy",
+      "day": 1,
+      "type": "swim",
+      "name": "Easy",
+      "description": "Session",
+      "steps": [
+       {
+        "type": "work",
+        "distance": {
+         "value": 20,
+         "unit": "m"
+        }
+       }
+      ],
+      "date": "2026-01-05",
+      "optional": false,
+      "garmin_sync": true
+     }
+    ]
+   },
+   "w1d1": {
+    "plan": "Test",
+    "units": "metric",
+    "phase": 1,
+    "phase_name": "Base",
+    "week": 1,
+    "description": "Build",
+    "training_days": [
+     1,
+     3,
+     6
+    ],
+    "workouts": [
+     {
+      "id": "easy",
+      "day": 1,
+      "type": "swim",
+      "name": "Easy",
+      "description": "Session",
+      "steps": [
+       {
+        "type": "work",
+        "distance": {
+         "value": 20,
+         "unit": "m"
+        }
+       }
+      ],
+      "date": "2026-01-05",
+      "optional": false,
+      "garmin_sync": true
+     }
+    ]
+   },
+   "w2": null
+  }
+ },
+ {
   "name": "comment touching a bracket",
   "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]#days\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
   "computed": {

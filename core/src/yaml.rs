@@ -282,6 +282,7 @@ fn syntax(chars: &[char], texts: &[Text]) -> Result<()> {
                 if c == '&' && !anchors.insert(&chars[start..at]) {
                     return bad("Another anchor already has this name", start);
                 }
+                key = (c == '*').then_some(start);
             }
             '!' => {
                 at += chars[at..].iter().take_while(|c| !" \t\n,[]{}".contains(**c)).count();
@@ -783,6 +784,15 @@ mod tests {
         let rows: String =
             (0..400).map(|n| format!("- {{value: {n}, unit: m}}#row {n}\n")).collect();
         assert_eq!(load(&rows).unwrap().list().len(), 400);
+    }
+
+    #[test]
+    fn an_alias_can_be_a_key() {
+        for yaml in ["*k : 1\nb: 2", "a: 1\n*k : 2", "a: x\n*k : y\nb: z", "{a: 1, *k : 2}"] {
+            let yaml = format!("- &k name\n- {}", yaml.replace('\n', "\n  "));
+            assert!(load(&yaml).unwrap().list()[1].get("name").is_some(), "{yaml}");
+        }
+        assert_eq!(refused("- &k name\n- {*k\n  : 1}").code, "invalid_yaml");
     }
 
     #[test]

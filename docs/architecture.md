@@ -79,6 +79,7 @@ The core refuses a few things PyYAML accepts, and names the line:
 - hidden characters: a Unicode line separator, or a byte order mark in the middle of a file
 - plans nested more than 100 levels deep, or that aliases expand past a million values
 - whole numbers over 38 digits
+- an alias used as a key without a space before the colon: `*name: 1`. `*name : 1` works
 - emoji written as pairs of codes, such as `"\ud83c\udfc3"`, which PyYAML reads but cannot save again
 
 It also returns the problem `internal_error` for a bug of its own, so it cannot end the program that uses it, and stops suggesting names after 200 different unknown exercises in one plan, to stay fast.

@@ -336,6 +336,12 @@
   "rust_refuses": false
  },
  {
+  "name": "alias as a key",
+  "yaml": "x-k: &k name\nschema_version: 1\nplan:\n  id: test\n  *k : Test\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
+  "errors": [],
+  "rust_refuses": false
+ },
+ {
   "name": "empty key",
   "yaml": "schema_version: 1\nplan:\n  id: test\n  name: Test\n  : 1\n  start_date: \"2026-01-05\"\n  training_days: [1, 3, 6]\n  units: metric\n  overview: Overview\nphases:\n  - phase: 1\n    name: Base\n    description: Base\n    weeks:\n      - week: 1\n        description: Build\n        workouts:\n          - id: easy\n            day: 1\n            type: swim\n            name: Easy\n            description: Session\n            steps:\n              - type: work\n                distance: {value: 20, unit: m}\n",
   "errors": [
