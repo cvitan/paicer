@@ -48,3 +48,8 @@ Thumbs.db
 /bindings/swift/Sources/
 /bindings/swift/.build/
 /bindings/swift/.swiftpm/
+
+# The iPhone app's builds and personal signing details
+/ios/Local.xcconfig
+/ios/build/
+xcuserdata/

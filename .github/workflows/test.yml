@@ -65,14 +65,14 @@ jobs:
 
   swift:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings/swift
-      - name: Build for iPhone and run the saved cases in a simulator
-        run: python3 scripts/build_swift.py --test
+      - name: Build for iPhone, then test the package and the app in a simulator
+        run: python3 scripts/build_swift.py --test --app
 
   # The check that protects main. It always runs, because GitHub counts a
   # skipped check as passed.

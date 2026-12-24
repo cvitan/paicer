@@ -1,0 +1,442 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000020 /* PaicerCore in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000051 /* PaicerCore */; };
+		A00000000000000000000021 /* CasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000031 /* CasesTests.swift */; };
+		A00000000000000000000022 /* checks.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000032 /* checks.json */; };
+		A00000000000000000000023 /* opened.json in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000033 /* opened.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000060 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000010;
+			remoteInfo = Paicer;
+		};
+		A00000000000000000000061 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000010;
+			remoteInfo = Paicer;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A0000000000000000000000A /* Paicer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Paicer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0000000000000000000000B /* PaicerTests.xctest */ = {isa = PBXFileReference; explicitFileType = "wrapper.cfbundle"; includeInIndex = 0; path = PaicerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0000000000000000000000C /* PaicerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = "wrapper.cfbundle"; includeInIndex = 0; path = PaicerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000030 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		A00000000000000000000034 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A00000000000000000000031 /* CasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CasesTests.swift; path = ../bindings/swift/Tests/PaicerCoreTests/CasesTests.swift; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000032 /* checks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = checks.json; path = ../core/tests/cases/checks.json; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000033 /* opened.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = opened.json; path = ../core/tests/cases/opened.json; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A00000000000000000000004 /* Paicer */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Paicer; sourceTree = "<group>"; };
+		A00000000000000000000005 /* PaicerTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = PaicerTests; sourceTree = "<group>"; };
+		A00000000000000000000006 /* PaicerUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = PaicerUITests; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00000000000000000000014 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000020 /* PaicerCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000030 /* Config.xcconfig */,
+				A00000000000000000000034 /* Info.plist */,
+				A00000000000000000000004 /* Paicer */,
+				A00000000000000000000005 /* PaicerTests */,
+				A00000000000000000000006 /* PaicerUITests */,
+				A00000000000000000000007 /* Shared with the core */,
+				A00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A0000000000000000000000A /* Paicer.app */,
+				A0000000000000000000000B /* PaicerTests.xctest */,
+				A0000000000000000000000C /* PaicerUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000007 /* Shared with the core */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000031 /* CasesTests.swift */,
+				A00000000000000000000032 /* checks.json */,
+				A00000000000000000000033 /* opened.json */,
+			);
+			name = "Shared with the core";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000010 /* Paicer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000041;
+			buildPhases = (
+				A00000000000000000000017 /* Sources */,
+				A00000000000000000000014 /* Frameworks */,
+				A0000000000000000000001A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000004 /* Paicer */,
+			);
+			name = Paicer;
+			packageProductDependencies = (
+				A00000000000000000000051 /* PaicerCore */,
+			);
+			productName = Paicer;
+			productReference = A0000000000000000000000A /* Paicer.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000011 /* PaicerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000042;
+			buildPhases = (
+				A00000000000000000000018 /* Sources */,
+				A00000000000000000000015 /* Frameworks */,
+				A0000000000000000000001B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000062,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000005 /* PaicerTests */,
+			);
+			name = PaicerTests;
+			packageProductDependencies = (
+			);
+			productName = PaicerTests;
+			productReference = A0000000000000000000000B /* PaicerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A00000000000000000000012 /* PaicerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000043;
+			buildPhases = (
+				A00000000000000000000019 /* Sources */,
+				A00000000000000000000016 /* Frameworks */,
+				A0000000000000000000001C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000063,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000006 /* PaicerUITests */,
+			);
+			name = PaicerUITests;
+			packageProductDependencies = (
+			);
+			productName = PaicerUITests;
+			productReference = A0000000000000000000000C /* PaicerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					A00000000000000000000011 = {
+						TestTargetID = A00000000000000000000010;
+					};
+					A00000000000000000000012 = {
+						TestTargetID = A00000000000000000000010;
+					};
+				};
+			};
+			buildConfigurationList = A00000000000000000000040;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000002;
+			packageReferences = (
+				A00000000000000000000050 /* XCLocalSwiftPackageReference "../bindings/swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000010 /* Paicer */,
+				A00000000000000000000011 /* PaicerTests */,
+				A00000000000000000000012 /* PaicerUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A0000000000000000000001A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0000000000000000000001B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000022 /* checks.json in Resources */,
+				A00000000000000000000023 /* opened.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0000000000000000000001C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000017 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000018 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000021 /* CasesTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000019 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000062 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000010 /* Paicer */;
+			targetProxy = A00000000000000000000060;
+		};
+		A00000000000000000000063 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000010 /* Paicer */;
+			targetProxy = A00000000000000000000061;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000044 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000030 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A00000000000000000000045 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000030 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A00000000000000000000046 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Debug;
+		};
+		A00000000000000000000047 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Release;
+		};
+		A00000000000000000000048 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).tests";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Paicer.app/Paicer";
+			};
+			name = Debug;
+		};
+		A00000000000000000000049 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).tests";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Paicer.app/Paicer";
+			};
+			name = Release;
+		};
+		A0000000000000000000004A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).uitests";
+				TEST_TARGET_NAME = Paicer;
+			};
+			name = Debug;
+		};
+		A0000000000000000000004B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(inherited).uitests";
+				TEST_TARGET_NAME = Paicer;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000040 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000044 /* Debug */,
+				A00000000000000000000045 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000041 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000046 /* Debug */,
+				A00000000000000000000047 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000042 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000048 /* Debug */,
+				A00000000000000000000049 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000043 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0000000000000000000004A /* Debug */,
+				A0000000000000000000004B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A00000000000000000000050 /* XCLocalSwiftPackageReference "../bindings/swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../bindings/swift;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A00000000000000000000051 /* PaicerCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PaicerCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A00000000000000000000001 /* Project object */;
+}
