@@ -15,6 +15,12 @@ enum Skill {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }()
 
+    /// How to write a plan with less text. Only the app understands it.
+    static let short: String? = {
+        let file = Bundle.main.url(forResource: "Short", withExtension: "md")
+        return file.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }()
+
     /// One of the files next to the skill, and nothing else.
     static func guide(_ name: String) -> String? {
         let name = name.hasPrefix("references/") ? String(name.dropFirst(11)) : name
@@ -119,11 +125,11 @@ enum Tool: String, CaseIterable {
         case .writeDraft:
             return plainText(
                 "Replace the draft with the complete plan and check it. "
-                    + "The input is the plan's YAML and nothing else.")
+                    + "The input is the plan in the short form and nothing else.")
         case .addToDraft:
             return plainText(
                 "Add to the end of the draft and check it. "
-                    + "The input is the YAML that follows, with the right indentation, and nothing else.")
+                    + "The input is what follows, in the same form and with the right indentation, and nothing else.")
         case .editDraft:
             return function(
                 "Replace text that occurs exactly once in the draft, and check it",

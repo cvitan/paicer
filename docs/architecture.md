@@ -69,6 +69,7 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 | `open` | The problems, or the plan with a `computed` object wherever a date or text has to be worked out |
 | `show` | What `paicer plan show --json` prints |
 | `drafted` | Which weeks of a half-written plan are finished, and its text up to there |
+| `expand` | A draft in the short form as an ordinary plan, with its finished weeks and problems |
 | `search`, `categories`, `in_category`, `suggest` | Exercise ids and the closest match |
 | `convert` | A distance, time, weight, speed or pace in another unit |
 
@@ -98,9 +99,17 @@ The core refuses a few things PyYAML accepts, and names the line:
 
 It also returns the problem `internal_error` for a bug of its own, so it cannot end the program that uses it, and stops suggesting names after 200 different unknown exercises in one plan, to stay fast.
 
+**The short form** is how Coach in the iPhone app writes a plan, because ChatGPT needs most of the time for the text itself. `core/src/recipe.rs` turns it into an ordinary plan. It is not part of the plan format: no file holds it, and the plan check refuses it.
+
+- A draft starts with `recipe: 1`. A week can define `templates`: a workout with `params`, and `$km` where a value goes. In that week and later ones, `[easy, 8]` stands for the whole workout. Everything else is written as in any plan, so a one-off workout stays readable and one week never depends on arithmetic from another.
+- Values are put in after the YAML is read, once. A value can't add fields or name another parameter.
+- A workout from a template gets an id such as `w3-easy`, and a second one of the same name in a week gets `(2)`. Ids and names someone wrote never change.
+- The result is written as new YAML and goes through the same check as every plan. Problems name the place in the plan, which has the same phases, weeks and workouts as the draft.
+- An ordinary plan passes through `expand` unchanged.
+
 **Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
-**From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `draftedPlan`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
+**From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
 
 ## The iPhone app
 
@@ -136,8 +145,8 @@ The app reads the plan again whenever it comes to the front, because the file ca
 `Coach` runs the conversation. It sends the plugin's own create-plan skill, bundled from `plugins/paicer/`, with `Coach/App.md` in front. That text says which tool replaces which command. So changing the skill changes the app too.
 
 1. Coach asks questions, then shows an outline as a card.
-2. Only a tap on **Build this plan** starts building. The app enforces this: before the tap, the tools that write are not offered, and calls to them are refused. Typing anything, even "yes", closes them again. The tap also hands Coach the guides and the example plan it needs for writing, because each file it asks for itself is another request.
-3. While Coach writes, the core says which weeks are finished, and the app shows and saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
+2. Only a tap on **Build this plan** starts building. The app enforces this: before the tap, the tools that write are not offered, and calls to them are refused. Typing anything, even "yes", closes them again. The tap also hands Coach the guides it needs for writing and `Coach/Short.md`, which explains the short form, because each file it asks for itself is another request.
+3. Coach writes the short form. The app keeps that text for corrections and for going on, and shows and saves only the plan the core makes from it. After three failed checks in a row it asks for an ordinary plan instead, which always works too, also in older conversations. While Coach writes, the core says which weeks are finished, and the app shows and saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
 4. The core checks each draft. Only a plan without problems can be finished, and `PlanStore` keeps the plan it replaces.
 
 Coach's tools read the skill's guides, look up exercises and change the draft. None of them reaches the network, other files or Garmin. Coach stops after 40 requests for one message, or 5 checks in a row that don't get better.

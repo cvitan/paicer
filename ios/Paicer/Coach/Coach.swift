@@ -20,6 +20,8 @@ final class Coach {
 
     private static let mostRequests = 40
     private static let mostFailedChecks = 5
+    /// After so many, a draft in the short form is written out instead.
+    private static let mostFailedShortChecks = 3
 
     private var conversation: Conversation
     /// The answer that is arriving, which only counts once it is complete.
@@ -138,7 +140,7 @@ final class Coach {
                 conversation.items.append(
                     .text(
                         "Writing was interrupted. This part is saved. Continue with add_to_draft "
-                            + "from the next week, without repeating anything.\n\n\(conversation.draft)",
+                            + "from the next week, in the same form and without repeating anything.\n\n\(conversation.draft)",
                         from: "developer"))
             } else if conversation.items.last?.object["role"] as? String == "assistant" {
                 conversation.items.append(
@@ -328,28 +330,25 @@ final class Coach {
     /// What Coach needs for writing, so that it doesn't ask for each file. It
     /// stays in the conversation, so nothing is sent twice.
     private func guides(for outline: Outline) -> String {
-        var names = ["plan-authoring.md"], missing = ""
-        if let units = outline.units {
-            names.append("reference-\(units).yaml")
-        } else {
-            missing += " Read the reference plan with the agreed units, which is not here yet."
-        }
+        var names = ["plan-authoring.md"], about = ""
+        if let units = outline.units { about += " Units: \(units)." }
         if let hasStrength = outline.hasStrength {
             if hasStrength { names.append("strength-coaching.md") }
         } else {
-            missing += " If there is strength and you haven't yet, read strength-coaching.md."
+            about += " If there is strength and you haven't yet, read strength-coaching.md."
         }
         let known = conversation.items.compactMap { item -> String? in
             let object = item.object
             return object["output"] as? String ?? object["content"] as? String
         }
-        let files = names.compactMap { name -> String? in
-            guard let text = Skill.guide(name), !known.contains(where: { $0.contains(text) })
-            else { return nil }
+        let isNew = { (text: String) in !known.contains { $0.contains(text) } }
+        var files = names.compactMap { name -> String? in
+            guard let text = Skill.guide(name), isNew(text) else { return nil }
             return "<file name=\"\(name)\">\n\(text)\n</file>"
         }
-        guard !files.isEmpty else { return missing }
-        return missing + "\n\nThe files you need for writing:\n\n" + files.joined(separator: "\n\n")
+        if let short = Skill.short, isNew(short) { files.append(short) }
+        guard !files.isEmpty else { return about }
+        return about + "\n\nThe files you need for writing:\n\n" + files.joined(separator: "\n\n")
     }
 
     private var instructions: String {
@@ -405,18 +404,15 @@ final class Coach {
     /// Keeps the draft and returns the core's problems.
     private func check(_ draft: String) async -> String? {
         activity = .checking
-        let (finished, problems) = await times.phone {
-            await Task.detached {
-                (Finished(draft, complete: true), checkPlan(yaml: draft))
-            }.value
+        let finished = await times.phone {
+            await Task.detached { Finished(draft, complete: true) }.value
         }
         guard !Task.isCancelled else { return nil }
         conversation.draft = draft
         conversation.isCutOff = false
         conversation.isWhole = true
         show(finished)
-        let list = (try? JSONSerialization.jsonObject(with: Data(problems.utf8)) as? [Any]) ?? []
-        let count = problems == "[]" ? 0 : max(list.count, 1)
+        let count = finished.problems.count
         times.checked(failed: count > 0)
         if count == 0 {
             lastProblems = .max
@@ -426,19 +422,25 @@ final class Coach {
         // Fixing one problem after another is fine. Getting nowhere is not.
         failedChecks = count < lastProblems ? 1 : failedChecks + 1
         lastProblems = count
-        return Self.answer(list)
+        let writesOut = failedChecks >= Self.mostFailedShortChecks && draft.hasPrefix("recipe:")
+        return Self.answer(finished.problems, writesOut: writesOut)
     }
 
     /// The first problems, and how many more there are.
-    private static func answer(_ problems: [Any]) -> String {
-        var shown: [Any] = [], size = 0
+    private static func answer(_ problems: [Problem], writesOut: Bool) -> String {
+        var shown: [[String: String]] = [], size = 0
         for problem in problems {
-            size += (try? JSONSerialization.data(withJSONObject: problem))?.count ?? 0
+            size += problem.path.utf8.count + problem.message.utf8.count + 50
             guard size < 12_000 else { break }
-            shown.append(problem)
+            shown.append(["code": problem.code, "path": problem.path, "message": problem.message])
         }
         var answer: [String: Any] = ["valid": false, "errors": shown]
         if shown.count < problems.count { answer["more"] = problems.count - shown.count }
+        if writesOut {
+            answer["next"] =
+                "The short form doesn't work here. Replace the draft with write_draft, as an ordinary "
+                + "plan that starts with schema_version: 1 and has no templates."
+        }
         return Item(answer).json
     }
 
@@ -446,13 +448,13 @@ final class Coach {
         activity = .checking
         let draft = conversation.draft
         let result = await times.phone {
-            await Task.detached { Result { try Plan.read(draft) } }.value
+            await Task.detached { Finished.candidate(draft) }.value
         }
         guard !Task.isCancelled else { return nil }
         times.checked(failed: (try? result.get()) == nil)
         switch result {
-        case .success(let plan):
-            do { try plans.use(Candidate(yaml: draft, plan: plan)) } catch {
+        case .success(let candidate):
+            do { try plans.use(candidate) } catch {
                 // The call stays open, so trying again needs no other request.
                 end(.notSaved)
                 return nil
@@ -523,22 +525,42 @@ private struct Writing {
 
 /// The finished weeks of a draft, as the core sees them.
 private struct Finished {
+    /// What Coach wrote.
     let text: String
     let weeks: [DraftWeek]
     /// Nothing while a mistake keeps the plan from opening.
     let plan: Plan?
+    /// Of a complete draft.
+    let problems: [Problem]
+    /// The ordinary plan the text stands for. Only this is shown and saved.
+    private let yaml: String
 
     init(_ draft: String, complete: Bool) {
-        struct Answer: Decodable { let text: String; let weeks: [DraftWeek] }
-        let json = draftedPlan(yaml: draft, complete: complete)
+        struct Answer: Decodable {
+            let text, yaml: String
+            let weeks: [DraftWeek]
+            let errors: [Problem]
+        }
+        let json = expandDraft(text: draft, complete: complete)
         let answer = try? JSONDecoder().decode(Answer.self, from: Data(json.utf8))
         text = answer?.text ?? ""
+        yaml = answer?.yaml ?? ""
         weeks = answer?.weeks ?? []
-        plan = weeks.isEmpty ? nil : try? Plan.read(text)
+        problems = answer?.errors
+            ?? [Problem(code: "internal_error", path: "$", message: "This draft can't be read.")]
+        plan = weeks.isEmpty ? nil : try? Plan.read(yaml)
     }
 
     /// Away from the main thread, because a long plan takes a moment.
     static func of(_ draft: String) async -> Finished {
         await Task.detached { Finished(draft, complete: false) }.value
+    }
+
+    /// The whole draft as a plan to save. One with problems is none, even if
+    /// its first weeks can be shown.
+    static func candidate(_ draft: String) -> Result<Candidate, Error> {
+        let whole = Finished(draft, complete: true)
+        guard whole.problems.isEmpty else { return .failure(PlanProblems(problems: whole.problems)) }
+        return Result { Candidate(yaml: whole.yaml, plan: try Plan.read(whole.yaml)) }
     }
 }
