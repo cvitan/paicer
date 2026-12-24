@@ -32,6 +32,7 @@ final class Coach {
     private(set) var isDone = false
     /// The saved conversation could not be read, so nothing here may replace it.
     let isLockedOut: Bool
+    let times = BuildTimes()
 
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var writing: Writing?
@@ -90,6 +91,7 @@ final class Coach {
     func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard activity == .waiting, !isDone, !text.isEmpty else { return }
+        times.forget()
         // Even "yes" needs the tap.
         conversation.mayBuild = false
         conversation.messages.append(Message(id: UUID(), isCoach: false, text: text))
@@ -105,6 +107,7 @@ final class Coach {
     /// Only the button calls this.
     func build() {
         guard activity == .waiting, !isDone, let outline else { return }
+        times.tapped()
         conversation.mayBuild = true
         // What an earlier outline led to doesn't count any more.
         conversation.draft = ""
@@ -115,7 +118,7 @@ final class Coach {
         let accepted =
             "The athlete tapped Build this plan. They accepted exactly this outline: "
             + "\(outline.title). \(outline.when). \(outline.days.joined(separator: "; ")). "
-            + "\(outline.progression). The draft is empty."
+            + "\(outline.progression). The draft is empty." + guides(for: outline)
         if let card = openOutline {
             conversation.items.append(card.answer(accepted))
         } else {
@@ -128,6 +131,7 @@ final class Coach {
     /// Goes on after a problem, or after the app was closed.
     func carryOn() {
         guard activity == .waiting, !isDone, openOutline == nil else { return }
+        times.goesOn()
         if conversation.mayBuild {
             if conversation.isCutOff {
                 conversation.isCutOff = false
@@ -149,6 +153,7 @@ final class Coach {
     /// Back to the conversation. Building then needs another tap.
     func changeOutline() {
         guard activity == .waiting, isBuilding, !isDone else { return }
+        times.forget()
         conversation.mayBuild = false
         refuseOpenCalls()
         conversation.items.append(
@@ -189,6 +194,7 @@ final class Coach {
 
     func startOver() {
         stop()
+        times.forget()
         conversations.discard()
         conversation = Conversation()
         weeks = []
@@ -212,6 +218,7 @@ final class Coach {
         arriving = ""
         self.problem = problem
         activity = .waiting
+        times.ended()
         save()
     }
 
@@ -239,7 +246,7 @@ final class Coach {
                     continue
                 }
                 if let writing {
-                    let finished = await Finished.of(writing.text)
+                    let finished = await times.phone { await Finished.of(writing.text) }
                     guard !Task.isCancelled else { return }
                     keepFinishedWeeks(finished)
                 }
@@ -256,22 +263,28 @@ final class Coach {
             instructions: instructions, items: conversation.items,
             tools: Tool.list(mayBuild: mayBuild))
         let draft = conversation.draft
+        times.asks()
         for try await event in answers.ask(question) {
             guard !Task.isCancelled else { return }
             switch event {
+            case .retrying:
+                times.retries()
             case .text(let piece):
+                times.receives(draft: false)
                 activity = .thinking
                 arriving += piece
             case .toolText(let name, let piece):
                 guard mayBuild else { continue }
+                times.receives(draft: true)
                 activity = .writing
                 let start = Tool(rawValue: name) == .addToDraft ? draft : ""
                 if writing == nil { writing = Writing(after: start) }
                 guard writing?.add(piece) == true, let text = writing?.text else { continue }
-                let finished = await Finished.of(text)
+                let finished = await times.phone { await Finished.of(text) }
                 guard !Task.isCancelled else { return }
                 keepFinishedWeeks(finished)
-            case .finished(let items):
+            case .finished(let items, let tokens):
+                times.answered(items.lazy.compactMap(ToolCall.init).first?.tool, tokens: tokens)
                 // Asking again would only use up the athlete's plan.
                 guard !items.isEmpty else { throw ChatGPTProblem.interrupted }
                 if !arriving.isEmpty {
@@ -312,6 +325,33 @@ final class Coach {
     private static let refused =
         "Refused. Show the outline and wait for the athlete to tap Build this plan."
 
+    /// What Coach needs for writing, so that it doesn't ask for each file. It
+    /// stays in the conversation, so nothing is sent twice.
+    private func guides(for outline: Outline) -> String {
+        var names = ["plan-authoring.md"], missing = ""
+        if let units = outline.units {
+            names.append("reference-\(units).yaml")
+        } else {
+            missing += " Read the reference plan with the agreed units, which is not here yet."
+        }
+        if let hasStrength = outline.hasStrength {
+            if hasStrength { names.append("strength-coaching.md") }
+        } else {
+            missing += " If there is strength and you haven't yet, read strength-coaching.md."
+        }
+        let known = conversation.items.compactMap { item -> String? in
+            let object = item.object
+            return object["output"] as? String ?? object["content"] as? String
+        }
+        let files = names.compactMap { name -> String? in
+            guard let text = Skill.guide(name), !known.contains(where: { $0.contains(text) })
+            else { return nil }
+            return "<file name=\"\(name)\">\n\(text)\n</file>"
+        }
+        guard !files.isEmpty else { return missing }
+        return missing + "\n\nThe files you need for writing:\n\n" + files.joined(separator: "\n\n")
+    }
+
     private var instructions: String {
         let app = Bundle.main.url(forResource: "App", withExtension: "md")
         let units = Locale.current.measurementSystem == .us ? "imperial" : "metric"
@@ -336,8 +376,7 @@ final class Coach {
                 ?? "There is no such guide. The skill names the ones there are."
         case .searchExercises:
             activity = .searching
-            let ids = searchExercises(term: call["term"]).prefix(100)
-            return ids.isEmpty ? "No exercise matches. Try a shorter word." : ids.joined(separator: "\n")
+            return ExerciseSearch.answer(call.terms)
         case .showOutline:
             if conversation.mayBuild { return "The outline is accepted already. Continue building." }
             guard let outline = call.outline else {
@@ -366,9 +405,11 @@ final class Coach {
     /// Keeps the draft and returns the core's problems.
     private func check(_ draft: String) async -> String? {
         activity = .checking
-        let (finished, problems) = await Task.detached {
-            (Finished(draft, complete: true), checkPlan(yaml: draft))
-        }.value
+        let (finished, problems) = await times.phone {
+            await Task.detached {
+                (Finished(draft, complete: true), checkPlan(yaml: draft))
+            }.value
+        }
         guard !Task.isCancelled else { return nil }
         conversation.draft = draft
         conversation.isCutOff = false
@@ -376,6 +417,7 @@ final class Coach {
         show(finished)
         let list = (try? JSONSerialization.jsonObject(with: Data(problems.utf8)) as? [Any]) ?? []
         let count = problems == "[]" ? 0 : max(list.count, 1)
+        times.checked(failed: count > 0)
         if count == 0 {
             lastProblems = .max
             failedChecks = 0
@@ -403,8 +445,11 @@ final class Coach {
     private func finish() async -> String? {
         activity = .checking
         let draft = conversation.draft
-        let result = await Task.detached { Result { try Plan.read(draft) } }.value
+        let result = await times.phone {
+            await Task.detached { Result { try Plan.read(draft) } }.value
+        }
         guard !Task.isCancelled else { return nil }
+        times.checked(failed: (try? result.get()) == nil)
         switch result {
         case .success(let plan):
             do { try plans.use(Candidate(yaml: draft, plan: plan)) } catch {
@@ -412,6 +457,7 @@ final class Coach {
                 end(.notSaved)
                 return nil
             }
+            times.isValid()
             // Complete, so that Coach can go on from it later.
             for call in openCalls { conversation.items.append(call.answer("Saved.")) }
             isDone = true
@@ -438,7 +484,10 @@ final class Coach {
 
     private func show(_ finished: Finished) {
         weeks = finished.weeks
-        if let plan = finished.plan { preview = plan }
+        if let plan = finished.plan {
+            preview = plan
+            times.showsWeek()
+        }
     }
 
     private func save() {

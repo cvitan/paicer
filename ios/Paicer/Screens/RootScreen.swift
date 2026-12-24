@@ -55,6 +55,7 @@ struct RootScreen: View {
                 showCurrentWeek()
                 showsSettings = false
                 creating.close()
+                creating.coach.times.opens()
             }
         }
         .onChange(of: phase) { if phase == .active { comeBack() } }

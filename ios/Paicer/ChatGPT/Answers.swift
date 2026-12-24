@@ -16,8 +16,10 @@ enum AnswerEvent: Equatable {
     case text(String)
     /// A piece of what goes into a tool that takes plain text.
     case toolText(name: String, String)
+    /// OpenAI did not answer, so the same question goes out again.
+    case retrying
     /// Comes last, and only when the answer is complete.
-    case finished([Item])
+    case finished([Item], outputTokens: Int?)
 }
 
 @MainActor
@@ -73,9 +75,11 @@ final class OpenAI: Answering {
             } catch Refused.access {
                 guard mayRenew else { throw ChatGPTProblem.notConnected }
                 mayRenew = false
+                stream.yield(.retrying)
                 access = try await connection.renew(after: access)
             } catch Refused.busyBeforeAnswering {
                 guard !pauses.isEmpty else { throw ChatGPTProblem.busy }
+                stream.yield(.retrying)
                 try await pause(pauses.removeFirst())
                 access = try await connection.access()
             }
@@ -240,7 +244,8 @@ struct AnswerReader {
             let json = try JSONSerialization.data(withJSONObject: item, options: .sortedKeys)
             items.append(Item(json: String(decoding: json, as: UTF8.self)))
         case "response.completed":
-            return .finished(items)
+            let usage = (event["response"] as? [String: Any])?["usage"] as? [String: Any]
+            return .finished(items, outputTokens: usage?["output_tokens"] as? Int)
         case "response.incomplete":
             throw ChatGPTProblem.interrupted
         case "response.failed", "error":

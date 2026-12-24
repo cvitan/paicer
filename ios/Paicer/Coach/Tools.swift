@@ -1,4 +1,5 @@
 import Foundation
+import PaicerCore
 
 /// The create-plan skill, shared with the plugin.
 enum Skill {
@@ -21,6 +22,42 @@ enum Skill {
             let file = folder?.appending(path: "references/\(name)")
         else { return nil }
         return try? String(contentsOf: file, encoding: .utf8)
+    }
+}
+
+/// Looks up several exercises at once, so that each doesn't take a request.
+enum ExerciseSearch {
+    private static let mostTerms = 30
+
+    static func answer(_ terms: [String]) -> String {
+        var seen = Set<String>()
+        let terms = terms.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert(id($0)).inserted }
+        guard !terms.isEmpty else { return "Nothing to look up. Send a part of each exercise's name." }
+        var groups = terms.prefix(mostTerms).map { group($0, most: terms.count == 1 ? 100 : 30) }
+        if terms.count > mostTerms {
+            groups.append("Not looked up: " + terms.dropFirst(mostTerms).joined(separator: ", "))
+        }
+        return groups.joined(separator: "\n\n")
+    }
+
+    /// The way ids are written, which is also how the core searches.
+    private static func id(_ term: String) -> String {
+        term.lowercased().replacingOccurrences(of: " ", with: "_")
+    }
+
+    private static func group(_ term: String, most: Int) -> String {
+        var ids = searchExercises(term: term), lines = ["# \(term)"]
+        guard !ids.isEmpty else { return lines[0] + "\nNo exercise matches. Try a shorter word." }
+        // Would otherwise be cut off when many others contain it.
+        let exact = id(term)
+        if let index = ids.firstIndex(of: exact) {
+            ids.remove(at: index)
+            ids.insert(exact, at: 0)
+        }
+        lines += ids.prefix(most)
+        if ids.count > most { lines.append("And \(ids.count - most) more. A longer name finds fewer.") }
+        return lines.joined(separator: "\n")
     }
 }
 
@@ -59,7 +96,10 @@ enum Tool: String, CaseIterable {
             return function(
                 "Read one of the skill's reference files, such as plan-authoring.md", ["name": text])
         case .searchExercises:
-            return function("Find exact exercise ids by a part of their name", ["term": text])
+            return function(
+                "Find exact exercise ids by a part of their name. "
+                    + "terms: every exercise you need, all in one call.",
+                ["terms": ["type": "array", "items": text] as [String: Any]])
         case .showOutline:
             return function(
                 "Show the proposed plan as a card with the button Build this plan. "
@@ -67,8 +107,12 @@ enum Tool: String, CaseIterable {
                     + "when: length and dates, such as 9 weeks · Dec 28 – Feb 28. "
                     + "days: a line for each training day: its short name and at most eight words, "
                     + "such as Mon: full-body strength. "
-                    + "progression: one short sentence, such as 15 km a week, building to 24 km.",
+                    + "progression: one short sentence, such as 15 km a week, building to 24 km. "
+                    + "units and hasStrength are not on the card: the units you agreed on, "
+                    + "and whether the plan has any strength sessions.",
                 [
+                    "units": ["type": "string", "enum": ["metric", "imperial"]] as [String: Any],
+                    "hasStrength": ["type": "boolean"],
                     "title": text, "when": text, "progression": text,
                     "days": ["type": "array", "items": text] as [String: Any],
                 ])
@@ -128,10 +172,14 @@ struct ToolCall {
 
     subscript(_ name: String) -> String { fields[name] as? String ?? "" }
 
+    /// Older conversations looked up one at a time.
+    var terms: [String] { fields["terms"] as? [String] ?? [self["term"]] }
+
     var outline: Outline? {
         let new = Outline(
             title: self["title"], when: self["when"], days: fields["days"] as? [String] ?? [],
-            progression: self["progression"])
+            progression: self["progression"], units: fields["units"] as? String,
+            hasStrength: fields["hasStrength"] as? Bool)
         return new.title.isEmpty || new.days.isEmpty ? nil : new
     }
 
