@@ -205,12 +205,21 @@ pub fn step_label(step: &V) -> String {
     }
 }
 
+/// Whether a text names an effort, such as "@ RPE 7". "Sharpen" holds the same letters.
+fn gives_effort(text: &str) -> bool {
+    let text = text.to_lowercase();
+    text.match_indices("rpe").any(|(start, word)| {
+        let after = text[start + word.len()..].trim_start_matches([' ', ':', '~']);
+        !text[..start].ends_with(char::is_alphanumeric)
+            && after.starts_with(|c: char| c.is_ascii_digit())
+    })
+}
+
 /// What the label leaves out, such as `2 km · heart rate zone 2`. May be empty.
 pub fn step_text(step: &V) -> String {
     let note = (!is_work(step)).then(|| describe(step));
     let aim = step.get("target").map(|aim| target(aim));
-    let says_effort =
-        step.get("description").is_some_and(|text| text.str().to_lowercase().contains("rpe"));
+    let says_effort = step.get("description").is_some_and(|text| gives_effort(text.str()));
     let effort = step.get("rpe").filter(|_| !says_effort).map(|rpe| effort(rpe));
     let parts: Vec<String> =
         missing_size(step).into_iter().chain(note).chain(aim).chain(effort).collect();
@@ -224,9 +233,12 @@ fn first_work(parent: &V) -> Option<&V> {
     })
 }
 
-/// A line of Markdown without the start of a heading or list item.
+/// A line of Markdown without the start of a quote, heading or list item.
 fn without_marker(line: &str) -> &str {
-    let Some((marker, text)) = line.split_once(' ') else { return line };
+    let Some((marker, text)) = line.split_once(char::is_whitespace) else { return line };
+    if marker == ">" {
+        return without_marker(text.trim_start());
+    }
     let number = marker.strip_suffix(['.', ')']).unwrap_or_default();
     let is_marker = matches!(marker, "-" | "*" | "+")
         || (marker.len() <= 6 && marker.chars().all(|c| c == '#'))
@@ -242,7 +254,11 @@ fn without_marker(line: &str) -> &str {
 pub fn summary(workout: &V) -> String {
     let first_line = || {
         let text = workout.get("description").map_or("", |text| text.str());
-        let is_rule = |line: &str| line.len() >= 3 && line.chars().all(|c| "-*_".contains(c));
+        let is_rule = |line: &str| {
+            let marks = line.chars().filter(|c| !c.is_whitespace());
+            line.starts_with("```")
+                || (marks.clone().count() >= 3 && marks.clone().all(|c| "-*_".contains(c)))
+        };
         let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
         without_marker(lines.find(|line| !is_rule(line)).unwrap_or_default()).to_string()
     };
@@ -468,6 +484,9 @@ mod tests {
             ("{type: warmup, distance: {value: 1000, unit: m}, description: 1 kilometre easy}", "Warm-up", "1 kilometre easy"),
             ("{type: warmup, duration: {value: 5, unit: min}, description: a 5-minute walk}", "Warm-up", "A 5-minute walk"),
             ("{type: warmup, duration: {value: 5, unit: min}, description: 5 km/h walk}", "Warm-up", "5 min · 5 km/h walk"),
+            ("{type: work, duration: {value: 1, unit: min}, rpe: 8, description: Sharpening strides}", "Sharpening strides", "1 min · RPE 8"),
+            ("{type: work, duration: {value: 1, unit: min}, rpe: 8, description: Know your RPE}", "Know your RPE", "1 min · RPE 8"),
+            ("{type: work, duration: {value: 1, unit: min}, rpe: 8, description: '1 min @RPE: 8'}", "1 min @RPE: 8", ""),
             ("{type: rest, manual: true, description: until ready}", "Rest", "Until ready"),
             (
                 "{type: work, duration: {value: 3, unit: min}, target: {type: cadence, min: 85, max: 95, unit: rpm}, description: Spin}",
@@ -524,6 +543,13 @@ mod tests {
             ("{type: run, description: \"1. Easy first\"}".into(), "Easy first"),
             ("{type: run, description: \"---\\n\\n**Key:** easy\"}".into(), "**Key:** easy"),
             ("{type: run, description: \"5.5 km easy\"}".into(), "5.5 km easy"),
+            ("{type: run, description: \"* * *\\nEasy run\"}".into(), "Easy run"),
+            ("{type: run, description: \"- - -\\nEasy run\"}".into(), "Easy run"),
+            ("{type: run, description: \"-\\tEasy 30\"}".into(), "Easy 30"),
+            ("{type: run, description: \"> Key session: tempo\"}".into(), "Key session: tempo"),
+            ("{type: run, description: \"> - Easy\"}".into(), "Easy"),
+            ("{type: run, description: \"```\\ncode\\n```\"}".into(), "code"),
+            ("{type: run, description: \">160 bpm at the end\"}".into(), ">160 bpm at the end"),
             ("{type: run, description: \"#1 goal: finish\"}".into(), "#1 goal: finish"),
             ("{type: run, description: \"- \"}".into(), "-"),
             ("{type: strength, description: Free lifting}".into(), "Free lifting"),
