@@ -112,6 +112,7 @@ final class ViewerTests: XCTestCase {
         app.launch()
         let openFile = app.buttons["Open a plan file"]
         // A slow Mac may still be opening the app.
+        XCTAssertTrue(openFile.waitForExistence(timeout: 30), "no button")
         let canBeTapped = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: openFile)
         let result = XCTWaiter().wait(for: [canBeTapped], timeout: 30)
         XCTAssertEqual(
