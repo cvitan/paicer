@@ -40,7 +40,8 @@ jobs:
           elif [ "$GITHUB_EVENT_NAME" = pull_request ] &&
             git diff --quiet --no-renames "$BASE" HEAD -- \
               .github/workflows/test.yml Cargo.lock Cargo.toml bindings/swift core \
-              examples ios scripts/build_swift.py src/paicer/data
+              examples ios plugins/paicer/skills scripts/build_swift.py \
+              src/paicer/data
           then docs_only=false app=false
           else docs_only=false app=true
           fi

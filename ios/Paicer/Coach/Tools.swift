@@ -1,0 +1,163 @@
+import Foundation
+
+/// The create-plan skill, shared with the plugin.
+enum Skill {
+    private static let folder = Bundle.main.url(forResource: "create-plan", withExtension: nil)
+
+    /// Without the lines at the top, which are for coding assistants.
+    static let text: String? = {
+        guard let file = folder?.appending(path: "SKILL.md"),
+            let text = try? String(contentsOf: file, encoding: .utf8)
+        else { return nil }
+        let parts = text.components(separatedBy: "\n---\n")
+        return (parts.count > 1 ? parts.dropFirst().joined(separator: "\n---\n") : text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }()
+
+    /// One of the files next to the skill, and nothing else.
+    static func guide(_ name: String) -> String? {
+        let name = name.hasPrefix("references/") ? String(name.dropFirst(11)) : name
+        guard name.wholeMatch(of: /[a-z-]+\.(md|yaml)/) != nil,
+            let file = folder?.appending(path: "references/\(name)")
+        else { return nil }
+        return try? String(contentsOf: file, encoding: .utf8)
+    }
+}
+
+/// What Coach may use. None of them reaches the network, other files or Garmin.
+enum Tool: String, CaseIterable {
+    case readGuide = "read_guide"
+    case searchExercises = "search_exercises"
+    case showOutline = "show_outline"
+    case writeDraft = "write_draft"
+    case addToDraft = "add_to_draft"
+    case editDraft = "edit_draft"
+    case finishPlan = "finish_plan"
+
+    /// Only offered, and only carried out, after the tap.
+    var writes: Bool {
+        switch self {
+        case .readGuide, .searchExercises, .showOutline: false
+        case .writeDraft, .addToDraft, .editDraft, .finishPlan: true
+        }
+    }
+
+    /// OpenAI accepts tools only inside a namespace here.
+    static func list(mayBuild: Bool) -> String {
+        let tools = allCases.filter { mayBuild || !$0.writes }.map(\.description)
+        let space: [String: Any] = [
+            "type": "namespace", "name": "paicer", "description": "Paicer's training plan tools",
+            "tools": tools,
+        ]
+        return Item([space]).json
+    }
+
+    private var description: [String: Any] {
+        let text = ["type": "string"]
+        switch self {
+        case .readGuide:
+            return function(
+                "Read one of the skill's reference files, such as plan-authoring.md", ["name": text])
+        case .searchExercises:
+            return function("Find exact exercise ids by a part of their name", ["term": text])
+        case .showOutline:
+            return function(
+                "Show the proposed plan as a card with the button Build this plan. "
+                    + "title: the goal, such as 10K under 60 minutes. "
+                    + "when: length and dates, such as 9 weeks · Dec 28 – Feb 28. "
+                    + "days: one short line for each training day, such as Mon: full-body strength. "
+                    + "progression: one line, such as 15 km a week, building to 24 km.",
+                [
+                    "title": text, "when": text, "progression": text,
+                    "days": ["type": "array", "items": text] as [String: Any],
+                ])
+        case .writeDraft:
+            return plainText(
+                "Replace the draft with the complete plan and check it. "
+                    + "The input is the plan's YAML and nothing else.")
+        case .addToDraft:
+            return plainText(
+                "Add to the end of the draft and check it. "
+                    + "The input is the YAML that follows, with the right indentation, and nothing else.")
+        case .editDraft:
+            return function(
+                "Replace text that occurs exactly once in the draft, and check it",
+                ["old": text, "new": text])
+        case .finishPlan:
+            return function("Save the checked draft as the athlete's plan and open it", [:])
+        }
+    }
+
+    private func function(_ about: String, _ fields: [String: Any]) -> [String: Any] {
+        [
+            "type": "function", "name": rawValue, "description": about, "strict": true,
+            "parameters": [
+                "type": "object", "properties": fields, "required": fields.keys.sorted(),
+                "additionalProperties": false,
+            ] as [String: Any],
+        ]
+    }
+
+    private func plainText(_ about: String) -> [String: Any] {
+        ["type": "custom", "name": rawValue, "description": about]
+    }
+}
+
+/// A tool Coach wants to use.
+struct ToolCall {
+    let id: String
+    let tool: Tool?
+    /// The input of a tool that takes plain text.
+    let text: String
+    private let fields: [String: Any]
+    private let isPlainText: Bool
+
+    /// Nothing if the item is something else.
+    init?(_ item: Item) {
+        let object = item.object
+        let kind = object["type"] as? String
+        guard kind == "function_call" || kind == "custom_tool_call" else { return nil }
+        id = object["call_id"] as? String ?? ""
+        tool = Tool(rawValue: object["name"] as? String ?? "")
+        text = object["input"] as? String ?? ""
+        isPlainText = kind == "custom_tool_call"
+        let arguments = Data((object["arguments"] as? String ?? "").utf8)
+        fields = (try? JSONSerialization.jsonObject(with: arguments) as? [String: Any]) ?? [:]
+    }
+
+    subscript(_ name: String) -> String { fields[name] as? String ?? "" }
+
+    var outline: Outline? {
+        let new = Outline(
+            title: self["title"], when: self["when"], days: fields["days"] as? [String] ?? [],
+            progression: self["progression"])
+        return new.title.isEmpty || new.days.isEmpty ? nil : new
+    }
+
+    func answer(_ text: String) -> Item {
+        let kind = isPlainText ? "custom_tool_call_output" : "function_call_output"
+        return Item(["type": kind, "call_id": id, "output": text])
+    }
+}
+
+extension Item {
+    init(_ object: Any) {
+        let data = try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys)
+        self.init(json: String(decoding: data ?? Data(), as: UTF8.self))
+    }
+
+    /// Something the athlete wrote, or something the app tells Coach.
+    static func text(_ text: String, from role: String) -> Item {
+        Item(["type": "message", "role": role, "content": text])
+    }
+
+    var object: [String: Any] {
+        (try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]) ?? [:]
+    }
+
+    /// The tool call this answers.
+    var answers: String? {
+        (object["type"] as? String)?.hasSuffix("_output") == true
+            ? object["call_id"] as? String : nil
+    }
+}

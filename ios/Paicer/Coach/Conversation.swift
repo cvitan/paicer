@@ -1,0 +1,59 @@
+import Foundation
+
+struct Message: Codable, Equatable, Identifiable {
+    let id: UUID
+    let isCoach: Bool
+    var text: String
+}
+
+/// What Coach proposes to build.
+struct Outline: Codable, Equatable {
+    let title, when: String
+    let days: [String]
+    let progression: String
+}
+
+/// Everything needed to go on later, also after the app was closed.
+struct Conversation: Codable, Equatable {
+    /// What OpenAI gets each time, because it keeps nothing.
+    var items: [Item] = []
+    var messages: [Message] = []
+    var outline: Outline?
+    /// Only a tap on Build this plan sets this. Typing takes it back.
+    var mayBuild = false
+    var draft = ""
+    /// The draft ends after its last finished week, and Coach doesn't know that yet.
+    var isCutOff = false
+}
+
+/// Keeps the conversation private: outside the folder the Files app shows, and
+/// out of backups.
+struct ConversationStore {
+    private let folder: URL
+    private var creating: URL { folder.appending(path: "Creating.json") }
+    /// The one that led to the last plan made here.
+    private var last: URL { folder.appending(path: "Conversation.json") }
+
+    init(folder: URL) { self.folder = folder }
+
+    func unfinished() -> Conversation? {
+        guard let data = try? Data(contentsOf: creating) else { return nil }
+        return try? JSONDecoder().decode(Conversation.self, from: data)
+    }
+
+    func save(_ conversation: Conversation) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // The folder, because every save makes a new file.
+        var folder = folder, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        try JSONEncoder().encode(conversation).write(to: creating, options: .atomic)
+    }
+
+    func finish() throws {
+        try Data(contentsOf: creating).write(to: last, options: .atomic)
+        discard()
+    }
+
+    func discard() { try? FileManager.default.removeItem(at: creating) }
+}

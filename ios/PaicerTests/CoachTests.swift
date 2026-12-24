@@ -1,0 +1,529 @@
+import XCTest
+
+@testable import Paicer
+
+/// Plays the other side of a conversation.
+@MainActor
+final class Script: Answering {
+    enum Reply {
+        case items([[String: Any]])
+        /// Stops after so many characters of its text.
+        case cutOff([String: Any], after: Int)
+        case fails(ChatGPTProblem)
+
+        static func says(_ text: String) -> Reply { .items([MadeUpAnswer.message(text)]) }
+        static func calls(_ call: [String: Any]) -> Reply { .items([call]) }
+    }
+
+    var replies: [Reply]
+    private(set) var questions: [Question] = []
+    /// Comes when there are no more replies.
+    var last: Reply?
+
+    init(_ replies: Reply...) { self.replies = replies }
+
+    func ask(_ question: Question) -> AsyncThrowingStream<AnswerEvent, Error> {
+        questions.append(question)
+        let reply = replies.isEmpty ? last ?? .fails(.other("no_reply")) : replies.removeFirst()
+        return AsyncThrowingStream { stream in
+            do {
+                let text: String
+                switch reply {
+                case .items(let items): text = MadeUpAnswer.stream(items)
+                case .cutOff(let item, let count): text = MadeUpAnswer.stream([item], until: count)
+                case .fails(let problem): throw problem
+                }
+                var lines = EventLines(), reader = AnswerReader()
+                for byte in text.utf8 {
+                    guard let event = lines.add(byte), let found = try reader.read(event) else {
+                        continue
+                    }
+                    stream.yield(found)
+                    if case .finished = found { return stream.finish() }
+                }
+                throw ChatGPTProblem.interrupted
+            } catch { stream.finish(throwing: error) }
+        }
+    }
+
+    /// The items of a question, as objects.
+    func items(_ index: Int) throws -> [[String: Any]] {
+        try questions[index].items.map {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data($0.json.utf8)) as? [String: Any])
+        }
+    }
+    /// What the app answered to the last tool, or wrote itself, before a question.
+    func lastItem(_ index: Int) throws -> String {
+        let item = try XCTUnwrap(try items(index).last)
+        return item["output"] as? String ?? item["content"] as? String ?? ""
+    }
+    func tools(_ index: Int) throws -> [String] {
+        let list = try JSONSerialization.jsonObject(with: Data(questions[index].tools.utf8))
+        let space = try XCTUnwrap((list as? [[String: Any]])?.first)
+        XCTAssertEqual(space["type"] as? String, "namespace")
+        return try XCTUnwrap(space["tools"] as? [[String: Any]]).map { $0["name"] as? String ?? "" }
+    }
+}
+
+@MainActor
+final class CoachTests: XCTestCase {
+    private var root: URL!
+    private var plans: PlanStore!
+    private var yaml = ""
+
+    override func setUp() async throws {
+        root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let documents = root.appending(path: "Documents")
+        try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+        plans = PlanStore(
+            documents: documents, support: root.appending(path: "Support"), today: { "2026-12-24" })
+        yaml = try savedPlan("example first-5k")
+    }
+
+    override func tearDown() async throws { try FileManager.default.removeItem(at: root) }
+
+    private var store: ConversationStore {
+        ConversationStore(folder: root.appending(path: "Support/Coach"))
+    }
+
+    private func coach(_ script: Script) -> Coach {
+        Coach(answers: script, conversations: store, plans: plans, today: { "2026-12-24" })
+    }
+
+    private func wait(_ coach: Coach, line: UInt = #line) async {
+        for _ in 0..<2000 {
+            if coach.activity == .waiting { return }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        XCTFail("still \(coach.activity)", line: line)
+    }
+
+    private func send(_ text: String, to coach: Coach) async {
+        coach.send(text)
+        await wait(coach)
+    }
+
+    private func build(_ coach: Coach) async {
+        coach.build()
+        await wait(coach)
+    }
+
+    private let outline = Outline(
+        title: "First 5K", when: "8 weeks", days: ["Tue: run", "Sun: longer run"],
+        progression: "From 1 to 12 minutes")
+    private var showOutline: [String: Any] {
+        MadeUpAnswer.call(
+            "show_outline",
+            [
+                "title": "First 5K", "when": "8 weeks", "days": ["Tue: run", "Sun: longer run"],
+                "progression": "From 1 to 12 minutes",
+            ], id: "outline")
+    }
+
+    /// Characters up to and including `end`.
+    private func until(_ end: String) -> Int {
+        yaml.distance(from: yaml.startIndex, to: yaml.range(of: end)!.upperBound)
+    }
+
+    // MARK: - Asking and agreeing
+
+    func testAPlanFromTheFirstQuestionToTheEnd() async throws {
+        let old = yaml.replacingOccurrences(of: "First 5K", with: "Old one")
+        let url = root.appending(path: "old.yaml")
+        try Data(old.utf8).write(to: url)
+        try plans.use(plans.candidate(at: url))
+
+        let script = Script(
+            .says("When?"),
+            .calls(MadeUpAnswer.call("read_guide", ["name": "references/plan-authoring.md"], id: "a")),
+            .calls(MadeUpAnswer.call("search_exercises", ["term": "goblet"], id: "b")),
+            .items([MadeUpAnswer.message("Here it is."), showOutline]),
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "c")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "d")))
+        let coach = coach(script)
+        XCTAssertEqual(coach.messages, [])
+        XCTAssertEqual(store.unfinished(), nil)
+
+        await send("A first 5K", to: coach)
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K", "When?"])
+        XCTAssertEqual(coach.messages.map(\.isCoach), [false, true])
+        XCTAssertNil(coach.outline)
+
+        await send("In spring", to: coach)
+        XCTAssertEqual(coach.outline, outline)
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertEqual(coach.weeks, [])
+        XCTAssertEqual(script.questions.count, 4)
+        XCTAssertTrue(try script.lastItem(2).contains("# Plan Authoring"))
+        XCTAssertTrue(try script.lastItem(3).contains("goblet_squat"))
+
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertNil(coach.problem)
+        XCTAssertEqual(coach.weeks.map(\.week), Array(1...8))
+        XCTAssertEqual(coach.weeks[0].workouts, 3)
+        XCTAssertEqual(coach.preview?.weeks.count, 8)
+        XCTAssertEqual(script.questions.count, 6, "nothing is asked after the plan is saved")
+        XCTAssertTrue(try script.lastItem(4).contains("tapped Build this plan"))
+        XCTAssertTrue(try script.lastItem(5).contains(#""valid":true"#))
+
+        XCTAssertEqual(plans.plan?.name, "First 5K")
+        let folder = root.appending(path: "Documents")
+        XCTAssertEqual(
+            try String(contentsOf: folder.appending(path: "Plan.yaml"), encoding: .utf8), yaml)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(
+                atPath: folder.appending(path: "Old plans").path), ["Old one 2026-12-24.yaml"])
+        XCTAssertNil(store.unfinished())
+    }
+
+    func testTheInstructionsHoldTheSkillAndNoCommands() async throws {
+        let script = Script(.says("Hi"))
+        await send("Hello", to: coach(script))
+        let text = script.questions[0].instructions
+        XCTAssertTrue(text.contains("You are Coach"))
+        XCTAssertTrue(text.contains("# Create or edit a Paicer plan"))
+        XCTAssertTrue(text.contains("# Working with plans"))
+        XCTAssertTrue(text.contains("2026-12-24"))
+        XCTAssertFalse(text.contains("compatibility:"))
+    }
+
+    func testNothingIsWrittenBeforeTheTap() async throws {
+        let script = Script(
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
+            .calls(MadeUpAnswer.writing("add_to_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("edit_draft", ["old": "a", "new": "b"], id: "c")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "d")),
+            .says("Sorry."))
+        let coach = coach(script)
+        await send("Just write it", to: coach)
+        for index in 1...4 { XCTAssertTrue(try script.lastItem(index).hasPrefix("Refused.")) }
+        XCTAssertEqual(
+            try script.tools(0), ["read_guide", "search_exercises", "show_outline"])
+        XCTAssertEqual(coach.weeks, [])
+        XCTAssertNil(coach.preview)
+        XCTAssertEqual(store.unfinished()?.draft, "")
+        XCTAssertFalse(coach.isDone)
+        XCTAssertNil(plans.plan)
+        XCTAssertFalse(coach.isBuilding)
+    }
+
+    func testATypedYesBuildsNothing() async throws {
+        let script = Script(.calls(showOutline), .says("Please tap the button."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await send("yes, build it", to: coach)
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertEqual(coach.outline, outline, "the card is still there")
+        XCTAssertFalse(try script.tools(1).contains("write_draft"))
+        XCTAssertTrue(try script.lastItem(1).hasPrefix("Not accepted. The athlete wrote: yes, build it"))
+
+        // The card can still be tapped, and says what was accepted.
+        script.replies = [.says("Writing…")]
+        await build(coach)
+        XCTAssertTrue(coach.isBuilding)
+        XCTAssertTrue(try script.tools(2).contains("write_draft"))
+        XCTAssertTrue(try script.lastItem(2).contains("Sun: longer run"))
+    }
+
+    func testTypingAfterTheTapNeedsANewTap() async throws {
+        let script = Script(
+            .calls(showOutline), .fails(.busy), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
+            .says("All right."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertTrue(coach.isBuilding)
+        await send("Wait, three days a week", to: coach)
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertFalse(try script.tools(2).contains("write_draft"))
+        XCTAssertTrue(try script.lastItem(3).hasPrefix("Refused."))
+        XCTAssertEqual(coach.weeks, [])
+    }
+
+    func testWithoutACardThereIsNothingToBuild() async throws {
+        let script = Script(.says("When?"))
+        let coach = coach(script)
+        coach.build()
+        XCTAssertEqual(coach.activity, .waiting)
+        await send("A first 5K", to: coach)
+        coach.build()
+        XCTAssertEqual(coach.activity, .waiting)
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertEqual(script.questions.count, 1)
+    }
+
+    func testEmptyTextIsNotSent() {
+        let script = Script()
+        let coach = coach(script)
+        coach.send("  \n")
+        XCTAssertEqual(coach.activity, .waiting)
+        XCTAssertEqual(coach.messages, [])
+    }
+
+    func testAnOddOutlineIsRefused() async throws {
+        let script = Script(
+            .calls(MadeUpAnswer.call("show_outline", ["title": "Only this"])), .says("Sorry."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        XCTAssertNil(coach.outline)
+        XCTAssertTrue(try script.lastItem(1).hasPrefix("Not shown."))
+    }
+
+    // MARK: - Stopping and going on
+
+    func testAnInterruptedPlanContinuesAfterARestart() async throws {
+        let script = Script(
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w5-thu")))
+        let first = coach(script)
+        await send("A first 5K", to: first)
+        await build(first)
+        XCTAssertEqual(first.problem, .chatGPT(.interrupted))
+        XCTAssertEqual(first.weeks.map(\.week), [1, 2, 3, 4])
+        XCTAssertEqual(first.preview?.weeks.count, 4)
+
+        let start = try XCTUnwrap(store.unfinished()).draft
+        XCTAssertTrue(yaml.hasPrefix(start))
+        let rest = String(yaml.dropFirst(start.count))
+        XCTAssertTrue(rest.hasPrefix("      - week: 5"))
+        let more = Script(
+            .calls(MadeUpAnswer.writing("add_to_draft", rest, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+        let second = coach(more)
+        XCTAssertEqual(second.weeks.map(\.week), [1, 2, 3, 4])
+        XCTAssertEqual(second.messages, first.messages)
+        XCTAssertTrue(second.isBuilding)
+        XCTAssertEqual(second.activity, .waiting, "building never goes on by itself")
+        XCTAssertEqual(more.questions.count, 0)
+
+        second.carryOn()
+        await wait(second)
+        let told = try more.lastItem(0)
+        XCTAssertTrue(told.contains("Continue with add_to_draft"))
+        XCTAssertTrue(told.contains(start))
+        XCTAssertEqual(try more.items(0).last?["role"] as? String, "developer")
+        XCTAssertTrue(second.isDone)
+        XCTAssertEqual(plans.plan, try Plan.read(yaml))
+    }
+
+    func testFinishedWeeksAreSavedWhileWriting() async throws {
+        // The app is closed in the middle: nothing after the last finished week counts.
+        let script = Script(
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w3-tue")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        coach.build()
+        for _ in 0..<2000 where coach.weeks.count < 2 {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertGreaterThanOrEqual(store.unfinished()?.draft.count ?? 0, 4000)
+        coach.stop()
+        XCTAssertEqual(coach.activity, .waiting)
+        XCTAssertEqual(coach.weeks.map(\.week), [1, 2])
+        XCTAssertTrue(coach.isBuilding)
+    }
+
+    func testAnotherTapStartsANewDraft() async throws {
+        let script = Script(
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w5-thu")),
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "b"), after: until("id: w3-tue")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertEqual(coach.weeks.count, 4)
+        await send("Rather two days a week", to: coach)
+        await build(coach)
+        XCTAssertTrue(try script.lastItem(3).contains("The draft is empty"))
+        XCTAssertEqual(coach.weeks.map(\.week), [1, 2], "the weeks of the new draft")
+    }
+
+    func testAnInterruptionBeforeTheFirstWeekAsksAgain() async throws {
+        let script = Script(
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: 200),
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertEqual(coach.weeks, [])
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertEqual(script.questions[2].items, script.questions[1].items)
+        XCTAssertTrue(coach.isDone)
+    }
+
+    func testARewriteThatIsCutOffLosesNoWeeks() async throws {
+        let script = Script(
+            .calls(showOutline),
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "b"), after: until("id: w3-tue")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertEqual(coach.problem, .chatGPT(.interrupted))
+        XCTAssertEqual(coach.weeks.count, 8)
+        XCTAssertEqual(store.unfinished()?.draft, yaml)
+    }
+
+    func testAnExpiredSignInKeepsTheConversation() async throws {
+        let script = Script(.says("When?"), .fails(.notConnected), .says("Great."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await send("In spring", to: coach)
+        XCTAssertEqual(coach.problem, .chatGPT(.notConnected))
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K", "When?", "In spring"])
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertNil(coach.problem)
+        XCTAssertEqual(script.questions[2].items, script.questions[1].items)
+        XCTAssertEqual(coach.messages.last?.text, "Great.")
+    }
+
+    func testHalfAnAnswerIsNotShownTwice() async throws {
+        let script = Script(
+            .cutOff(MadeUpAnswer.message("When is your race?"), after: 8), .says("When is your race?"))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        XCTAssertEqual(coach.problem, .chatGPT(.interrupted))
+        XCTAssertEqual(coach.messages.count, 1)
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K", "When is your race?"])
+    }
+
+    func testBuildingThatStopsByItselfCanContinue() async throws {
+        let script = Script(
+            .calls(showOutline), .says("I will write it now."),
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")), .says("It is ready."),
+            .calls(MadeUpAnswer.call("finish_plan", id: "b")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertTrue(coach.isBuilding)
+        XCTAssertNil(coach.problem)
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertTrue(try script.lastItem(2).hasPrefix("Continue building"))
+        XCTAssertFalse(coach.isDone)
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertTrue(coach.isDone)
+    }
+
+    // MARK: - Checking
+
+    func testAnInvalidDraftCannotBeFinished() async throws {
+        let wrong = yaml.replacingOccurrences(of: "day: 1", with: "day: 9")
+        let script = Script(
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", wrong, id: "a")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "b")),
+            .calls(MadeUpAnswer.call("edit_draft", ["old": "day: 9", "new": "day: 1"], id: "c")),
+            .calls(MadeUpAnswer.call("edit_draft", ["old": "id: w1-thu", "new": "id: w1-mid"], id: "d")),
+            .says("Hm."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertTrue(try script.lastItem(2).contains(#""valid":false"#))
+        XCTAssertTrue(try script.lastItem(2).contains("$.phases[0].weeks[0]"))
+        XCTAssertTrue(try script.lastItem(3).hasPrefix("Not saved."))
+        XCTAssertTrue(try script.lastItem(4).hasPrefix("Not changed. The old text occurs 8 times."))
+        XCTAssertTrue(try script.lastItem(5).contains("valid"))
+        XCTAssertTrue(try XCTUnwrap(store.unfinished()).draft.contains("w1-mid"))
+        XCTAssertFalse(coach.isDone)
+        XCTAssertNil(plans.plan)
+        XCTAssertEqual(coach.weeks.count, 8, "mistakes do not hide weeks")
+    }
+
+    func testFiveFailedChecksStopCoach() async throws {
+        let wrong = yaml.replacingOccurrences(of: "day: 1", with: "day: 9")
+        let script = Script(.calls(showOutline))
+        script.last = .calls(MadeUpAnswer.writing("write_draft", wrong, id: "a"))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertEqual(coach.problem, .stuck)
+        XCTAssertEqual(script.questions.count, 6)
+        XCTAssertEqual(store.unfinished()?.draft, wrong)
+        script.replies = [
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")),
+        ]
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertTrue(coach.isDone)
+    }
+
+    func testFixingOneProblemAtATimeIsFine() async throws {
+        var drafts = [yaml.replacingOccurrences(of: "day: 1", with: "day: 9")]
+        for _ in 1...7 {
+            let last = drafts.last!
+            drafts.append(last.replacingCharacters(in: last.range(of: "day: 9")!, with: "day: 1"))
+        }
+        let script = Script(.calls(showOutline))
+        script.replies += drafts.map { .calls(MadeUpAnswer.writing("write_draft", $0, id: "a")) }
+        script.replies += [
+            .calls(MadeUpAnswer.writing("write_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")),
+        ]
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+    }
+
+    func testFortyRequestsStopCoach() async throws {
+        let script = Script()
+        script.last = .calls(MadeUpAnswer.call("search_exercises", ["term": "squat"]))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        XCTAssertEqual(coach.problem, .stuck)
+        XCTAssertEqual(script.questions.count, 40)
+    }
+
+    func testAPlanThatCannotBeSavedIsKept() async throws {
+        let script = Script(
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "b")))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        let folder = root.appending(path: "Documents")
+        try FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+        await build(coach)
+        XCTAssertEqual(coach.problem, .notSaved)
+        XCTAssertFalse(coach.isDone)
+        XCTAssertEqual(store.unfinished()?.draft, yaml)
+
+        try FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(script.questions.count, 3, "saving again needs no ChatGPT")
+    }
+
+    // MARK: - Starting over
+
+    func testStartingOverForgetsOnlyThisConversation() async throws {
+        let kept = root.appending(path: "Support/Coach/Conversation.json")
+        try FileManager.default.createDirectory(
+            at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("earlier".utf8).write(to: kept)
+        let script = Script(.calls(showOutline), .fails(.busy))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        coach.startOver()
+        XCTAssertEqual(coach.messages, [])
+        XCTAssertNil(coach.outline)
+        XCTAssertNil(coach.problem)
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertNil(store.unfinished())
+        XCTAssertEqual(try Data(contentsOf: kept), Data("earlier".utf8))
+    }
+}
