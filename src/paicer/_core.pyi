@@ -12,6 +12,9 @@ def show(yaml: str, week: int, day: int | None = None) -> str:
 def drafted(yaml: str, complete: bool) -> str:
     """Return JSON: {"text": the plan up to its last finished week, "weeks": [{"week", "workouts"}]}."""
 
+def expand(text: str, complete: bool) -> str:
+    """Return JSON: a draft in Coach's short form as a plan, {"text", "yaml", "weeks", "errors"}."""
+
 def search(term: str) -> list[str]:
     """Return exercise ids whose id or category contains the term."""
 

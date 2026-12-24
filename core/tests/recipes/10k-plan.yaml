@@ -1,0 +1,184 @@
+schema_version: 1
+plan:
+  id: sub60-feb-2027
+  name: "Sub-60 10K and dumbbell strength"
+  units: metric
+  start_date: "2026-12-28"
+  training_days: [1, 3, 5, 7]
+  overview: |
+    Running comes first. Easy means full sentences, around 6:45/km or slower. Jog all warmups, recoveries and cooldowns easily. Aim for even Wednesday reps, not sprints.
+    Before each lift do 5 minutes of mobility and light practice reps. Keep 3–4 good reps in reserve. Use lighter leg weights on Mondays, skipping leg work if still sore. Friday strength is the second session, ideally several hours after running; skip it if tired.
+    Only add prescribed reps if the previous session felt controlled. Use dumbbells up to 20 kg each. Rest Tuesday, Thursday and Saturday.
+x-lifts:
+  - &six
+    - &sq {exercise: goblet_squat, sets: 2, reps: 6, rpe: 6, rest: &rest {value: 90, unit: s}}
+    - &dl {exercise: dumbbell_deadlift, sets: 2, reps: 6, rpe: 6, rest: *rest}
+    - &bp {exercise: dumbbell_bench_press, sets: 2, reps: 6, rpe: 7, rest: *rest}
+    - &row {exercise: dumbbell_row, sets: 2, reps: 6, rpe: 7, rest: *rest}
+  - &seven
+    - {<<: *sq, reps: 7}
+    - {<<: *dl, reps: 7}
+    - {<<: *bp, reps: 7}
+    - {<<: *row, reps: 7}
+  - &eight
+    - {<<: *sq, reps: 8}
+    - {<<: *dl, reps: 8}
+    - {<<: *bp, reps: 8}
+    - {<<: *row, reps: 8}
+  - &light
+    - {<<: *sq, sets: 1}
+    - {<<: *dl, sets: 1}
+    - {<<: *bp, sets: 1, rpe: 6}
+    - {<<: *row, sets: 1, rpe: 6}
+phases:
+  - phase: 1
+    name: Base
+    description: "Build comfortable distance and repeatable strength work."
+    weeks:
+      - week: 1
+        description: "15 km. Start with your usual volume."
+        workouts:
+          - &mon
+            id: w1-mon
+            day: 1
+            type: strength
+            name: Full body 2x6
+            description: "Warm up 5 min with mobility and light reps. Go light on legs and keep your rows controlled."
+            exercises: *six
+          - &wed
+            id: w1-wed
+            day: 2
+            type: run
+            name: "4 km with 4 x 300 m"
+            description: "Run 300 m near 6:00/km then jog 200 m each time. Finish feeling you could do one more."
+            steps:
+              - &wu {type: warmup, distance: {value: 1, unit: km}, rpe: 3}
+              - repeat: 4
+                steps:
+                  - &short {type: work, distance: {value: 300, unit: m}, target: &pace {type: pace, min: 348, max: 368, unit: sec_per_km}, rpe: 7}
+                  - &jog {type: recovery, distance: {value: 200, unit: m}, rpe: 3}
+              - &cd {type: cooldown, distance: {value: 1, unit: km}, rpe: 3}
+          - &fri
+            id: w1-fri
+            day: 3
+            type: run
+            name: Easy 4 km
+            description: "Run conversationally around 6:45/km or slower."
+            steps: [ &four {type: work, distance: {value: 4, unit: km}, target: &easy {type: hr_zone, zone: 2}} ]
+          - &second
+            <<: *mon
+            id: w1-lift
+            name: Friday full body 2x6
+            day: 3
+            optional: true
+            description: "After the run, ideally several hours later. Warm up with 5 min mobility and light reps. Leave at least 3 reps in reserve."
+          - &sun
+            id: w1-sun
+            day: 4
+            type: run
+            name: Long 7 km
+            description: "Start slowly and keep a conversational effort throughout."
+            steps: [ &sevenkm {type: work, distance: {value: 7, unit: km}, target: *easy} ]
+      - week: 2
+        description: "16.5 km. Add one rep per set at the same weight if ready."
+        workouts:
+          - {<<: *mon, id: w2-mon, name: Full body 2x7, exercises: *seven}
+          - <<: *wed
+            id: w2-wed
+            name: "4.5 km with 5 x 300 m"
+            steps: [*wu, {repeat: 5, steps: [*short, *jog]}, *cd]
+          - {<<: *fri, id: w2-fri}
+          - {<<: *second, id: w2-lift, name: Friday full body 2x7, exercises: *seven}
+          - &long8 {<<: *sun, id: w2-sun, name: Long 8 km, steps: [{<<: *sevenkm, distance: {value: 8, unit: km}}]}
+      - week: 3
+        description: "18 km. Build time at race effort, keeping lifting weights steady."
+        workouts:
+          - {<<: *mon, id: w3-mon, name: Full body 2x8, exercises: *eight}
+          - <<: *wed
+            id: w3-wed
+            name: "5 km with 3 x 800 m"
+            description: "Aim for 5:58–6:05/km on each 800 m, with 200 m easy after each."
+            steps: [*wu, {repeat: 3, steps: [ &eightm {<<: *short, distance: {value: 800, unit: m}}, *jog]}, *cd]
+          - &five {<<: *fri, id: w3-fri, name: Easy 5 km, steps: [{<<: *four, distance: {value: 5, unit: km}}]}
+          - {<<: *second, id: w3-lift, name: Friday full body 2x8, exercises: *eight}
+          - {<<: *long8, id: w3-sun}
+      - week: 4
+        description: "15 km recovery week. Reduce strength volume by half."
+        workouts:
+          - &reduced {<<: *mon, id: w4-mon, name: Light full body 1x6, exercises: *light}
+          - {<<: *wed, id: w4-wed}
+          - {<<: *fri, id: w4-fri}
+          - {<<: *second, id: w4-lift, name: Friday light full body 1x6, exercises: *light}
+          - {<<: *sun, id: w4-sun}
+  - phase: 2
+    name: Race-specific build
+    description: "Extend race-pace intervals while holding strength steady."
+    weeks:
+      - week: 5
+        description: "19 km. If week 3 felt easy, increase upper-body weights by the smallest increment at 6 reps. Otherwise hold."
+        workouts:
+          - {<<: *mon, id: w5-mon}
+          - <<: *wed
+            id: w5-wed
+            name: "6 km with 4 x 800 m"
+            description: "Settle near 5:58/km. Jog 200 m after each rep."
+            steps: [*wu, {repeat: 4, steps: [*eightm, *jog]}, *cd]
+          - {<<: *fri, id: w5-fri}
+          - {<<: *second, id: w5-lift}
+          - {<<: *sun, id: w5-sun, name: Long 9 km, steps: [{<<: *sevenkm, distance: {value: 9, unit: km}}]}
+      - week: 6
+        description: "21 km. Maintain loads. Finish your first training 10 km at easy effort."
+        workouts:
+          - {<<: *mon, id: w6-mon}
+          - <<: *wed
+            id: w6-wed
+            name: "6 km with 3 x 1 km"
+            description: "Run each kilometre near 5:58. Jog 200 m after each."
+            steps: [ &longwu {<<: *wu, distance: {value: 1.4, unit: km}}, {repeat: 3, steps: [ &km {<<: *short, distance: {value: 1, unit: km}}, *jog]}, *cd]
+          - {<<: *five, id: w6-fri}
+          - {<<: *second, id: w6-lift}
+          - &ten {<<: *sun, id: w6-sun, name: Long 10 km, steps: [{<<: *sevenkm, distance: {value: 10, unit: km}}]}
+  - phase: 3
+    name: Peak
+    description: "One light lift. Practise race rhythm on longer reps."
+    weeks:
+      - week: 7
+        description: "22 km. Judge readiness by how evenly you can run the second 2 km."
+        workouts:
+          - {<<: *reduced, id: w7-mon}
+          - <<: *wed
+            id: w7-wed
+            name: "7 km with 2 x 2 km"
+            description: "Aim for 11:56 per 2 km. Jog 300 m after each. Ease off if the first feels like a race."
+            steps: [*longwu, {repeat: 2, steps: [{<<: *short, distance: {value: 2, unit: km}}, {<<: *jog, distance: {value: 300, unit: m}}]}, *cd]
+          - {<<: *five, id: w7-fri}
+          - {<<: *ten, id: w7-sun}
+  - phase: 4
+    name: Taper
+    description: "Reduce distance and keep brief reminders of race pace."
+    weeks:
+      - week: 8
+        description: "16 km. Use lighter weights than usual."
+        workouts:
+          - {<<: *reduced, id: w8-mon}
+          - <<: *wed
+            id: w8-wed
+            name: "5 km with 2 x 1 km"
+            description: "Two relaxed kilometres at 5:58/km with 300 m easy after each."
+            steps: [*longwu, {repeat: 2, steps: [*km, {<<: *jog, distance: {value: 300, unit: m}}]}, *cd]
+          - {<<: *fri, id: w8-fri}
+          - {<<: *sun, id: w8-sun}
+      - week: 9
+        description: "Rest Monday. Just 5.5 km before the race. No lifting."
+        workouts:
+          - <<: *wed
+            id: w9-wed
+            name: "3.5 km with 3 x 300 m"
+            description: "Practise 5:58/km, jogging 200 m after each. Finish fresh."
+            steps: [*wu, {repeat: 3, steps: [*short, *jog]}, *cd]
+          - {<<: *fri, id: w9-fri, name: Easy 2 km, steps: [{<<: *four, distance: {value: 2, unit: km}}]}
+          - id: w9-race
+            day: 4
+            type: race
+            name: "10K race — sub-60"
+            description: "Warm up with 8–10 min easy jogging. Start at 6:00 for km 1, then settle near 5:58/km. Check 5 km around 29:52. From 8 km, build if you feel strong. Use course markers."

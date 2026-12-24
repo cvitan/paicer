@@ -8,17 +8,28 @@ use serde_json::{json, Value};
 /// may stop anywhere, and mistakes the plan check would find do not matter. A
 /// week is finished when something follows it, or when the text is `complete`.
 pub fn drafted(text: &str, complete: bool) -> Value {
-    let read = |end: usize| yaml::load(&text[..end]).map(|data| weeks(&data)).unwrap_or_default();
+    let read = |text: &str| yaml::load(text).map(|data| weeks(&data)).unwrap_or_default();
+    let (end, weeks) = finished(text, complete, read);
+    json!({"text": &text[..end], "weeks": weeks})
+}
+
+/// Where the last finished week ends, and the weeks up to there. `read` returns
+/// the weeks of a text, or none if it cannot be read.
+pub fn finished(
+    text: &str,
+    complete: bool,
+    read: impl Fn(&str) -> Vec<Value>,
+) -> (usize, Vec<Value>) {
+    let read = |end: usize| read(&text[..end]);
     let mut ends = finished_ends(text);
     ends.extend(complete.then_some(text.len()));
-    let mut found = ends.last().map(|end| (*end, read(*end))).unwrap_or_default();
-    if found.1.is_empty() {
-        // A mistake in the YAML hides the weeks after it, not the ones before.
-        let readable = ends.partition_point(|end| !read(*end).is_empty());
-        found =
-            readable.checked_sub(1).map(|last| (ends[last], read(ends[last]))).unwrap_or_default();
+    let found = ends.last().map(|end| (*end, read(*end))).unwrap_or_default();
+    if !found.1.is_empty() {
+        return found;
     }
-    json!({"text": &text[..found.0], "weeks": found.1})
+    // A mistake in the YAML hides the weeks after it, not the ones before.
+    let readable = ends.partition_point(|end| !read(*end).is_empty());
+    readable.checked_sub(1).map(|last| (ends[last], read(ends[last]))).unwrap_or_default()
 }
 
 /// Where the text can end after each finished week.
@@ -52,7 +63,7 @@ fn starts(line: &str, key: &str) -> bool {
     !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-fn weeks(data: &V) -> Vec<Value> {
+pub fn weeks(data: &V) -> Vec<Value> {
     let weeks = rows(data, "phases").into_iter().flat_map(|phase| rows(phase, "weeks"));
     let numbered = weeks.filter_map(|week| match week.get("week").map(|number| &**number) {
         Some(V::Int(number)) => Some((u32::try_from(*number).ok()?, week)),

@@ -8,6 +8,7 @@ import threading
 import random
 
 import pytest
+import yaml
 
 from paicer import _core
 from tests.damage import damage
@@ -55,12 +56,14 @@ def test_core_never_raises_on_odd_text():
     for text in ["", "\0", "\ud7ff", "&a [*a]", "[" * 5000, "a: " + "9" * 5000]:
         assert json.loads(_core.check(text))
         assert json.loads(_core.drafted(text, True)) == {"text": "", "weeks": []}
+        assert json.loads(_core.expand(text, True))["errors"] == json.loads(_core.check(text))
 
 
-def test_the_deepest_plan_fits_a_small_thread():
+@pytest.mark.parametrize("first_line", ["schema_version", "recipe"])
+def test_the_deepest_plan_fits_a_small_thread(first_line):
     repeats = "{repeat: 2, steps: [" * 44 + "{type: work, manual: true}" + "]}" * 44
     plan = (
-        "schema_version: 1\n"
+        f"{first_line}: 1\n"
         'plan: {id: a, name: A, start_date: "2026-01-05", training_days: [1], units: metric, overview: O}\n'
         "phases: [{phase: 1, name: A, description: A, weeks: [{week: 1, description: A, workouts: "
         f"[{{id: a, day: 1, type: swim, name: A, description: A, steps: [{repeats}]}}]}}]}}]\n"
@@ -68,7 +71,8 @@ def test_the_deepest_plan_fits_a_small_thread():
     results = []
     threading.stack_size(256 * 1024)
     try:
-        thread = threading.Thread(target=lambda: results.append(_core.open(plan)))
+        read = lambda: _core.open(json.loads(_core.expand(plan, True))["yaml"])  # noqa: E731
+        thread = threading.Thread(target=lambda: results.append(read()))
         thread.start()
         thread.join()
     finally:
@@ -86,6 +90,22 @@ def test_damaged_plans_give_problems_not_bugs():
         assert opened["errors"] == json.loads(_core.check(text))
         assert bool(opened["errors"]) == (opened["plan"] is None)
         assert "internal_error" not in {e["code"] for e in opened["errors"]}, text
+
+
+def test_damaged_drafts_give_problems_not_bugs():
+    rng = random.Random(2)
+    draft = (ROOT / "core/tests/recipes/10k.yaml").read_text(encoding="utf-8")
+    whole = 0
+    for _ in range(3_000):
+        text = damage(rng, draft)
+        answer = json.loads(_core.expand(text, True))
+        assert "internal_error" not in {e["code"] for e in answer["errors"]}, text
+        assert text.startswith(answer["text"])
+        if not answer["errors"]:
+            whole += 1
+            assert json.loads(_core.check(answer["yaml"])) == []
+            assert "recipe" not in yaml.safe_load(answer["yaml"])
+    assert whole
 
 
 def test_exercise_lookups():

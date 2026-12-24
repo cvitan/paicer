@@ -7,6 +7,7 @@ mod dates;
 mod draft;
 mod exercises;
 mod open;
+mod recipe;
 mod schema;
 mod text;
 mod value;
@@ -47,10 +48,14 @@ fn listed(problems: Vec<Problem>) -> Value {
 /// Every problem in a plan, as a JSON list of {code, path, message}.
 /// An empty list means the plan is valid.
 pub fn check(yaml: &str) -> String {
+    listed(problems(yaml)).to_string()
+}
+
+fn problems(yaml: &str) -> Vec<Problem> {
     let plan = safely(|| {
         checks::valid_plan(yaml).and_then(|data| open::fits(&data).map_err(|problem| vec![problem]))
     });
-    listed(plan.err().unwrap_or_default()).to_string()
+    plan.err().unwrap_or_default()
 }
 
 /// The problems, or the whole plan with `computed` values added:
@@ -79,6 +84,28 @@ pub fn show(yaml: &str, week: u64, day: Option<u64>) -> String {
 pub fn drafted(yaml: &str, complete: bool) -> String {
     let found = safely(|| Ok(draft::drafted(yaml, complete)));
     found.unwrap_or_else(|_| json!({"text": "", "weeks": []})).to_string()
+}
+
+/// A draft as Coach writes it in the iPhone app, in the short form or as an
+/// ordinary plan: `{"text": "...", "yaml": "...", "weeks": [...], "errors": [...]}`.
+/// `text` and `weeks` are what `drafted` returns, and `yaml` is `text` as an
+/// ordinary plan. Only a `complete` draft is checked, and it is a plan only
+/// without errors: with them, `yaml` may hold just its first weeks.
+pub fn expand(text: &str, complete: bool) -> String {
+    let answer = safely(|| {
+        let (text_end, weeks) = draft::finished(text, complete, recipe::finished);
+        let kept = &text[..text_end];
+        let yaml = recipe::expand(kept).map(|(yaml, _)| yaml).unwrap_or_default();
+        let errors = match recipe::expand(text) {
+            _ if !complete => vec![],
+            Ok((yaml, _)) => problems(&yaml),
+            Err(errors) => errors,
+        };
+        Ok(json!({"text": kept, "yaml": yaml, "weeks": weeks, "errors": listed(errors)}))
+    });
+    answer
+        .unwrap_or_else(|bug| json!({"text": "", "yaml": "", "weeks": [], "errors": listed(bug)}))
+        .to_string()
 }
 
 fn answer(name: &str, result: Result<Option<value::V>, Vec<Problem>>) -> String {
