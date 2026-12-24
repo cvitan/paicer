@@ -96,6 +96,7 @@ final class CreateTests: XCTestCase {
         see("Which days")
         write("Any")
         see("Build this plan")
+        waitUntilTheKeyboardIsGone()
         write("yes, build it")
         see("Please tap")
         XCTAssertFalse(app.navigationBars["Building your plan"].exists)
@@ -118,7 +119,7 @@ final class CreateTests: XCTestCase {
         XCTAssertTrue(app.buttons["Continue building"].exists)
 
         tap("Change the outline")
-        see("Want to change anything first?")
+        see("Build this plan")
         XCTAssertTrue(app.buttons["Build this plan"].isEnabled)
         XCTAssertFalse(app.buttons["Continue building"].exists)
     }

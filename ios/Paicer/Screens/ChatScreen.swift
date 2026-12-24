@@ -3,7 +3,7 @@ import SwiftUI
 /// The questions, until the outline is right.
 struct ChatScreen: View {
     let coach: Coach
-    @State private var text = ""
+    @State private var draft = MessageDraft()
     @FocusState private var isTyping: Bool
     /// The keyboard is closing to show the outline.
     @State private var makesRoom = false
@@ -41,8 +41,9 @@ struct ChatScreen: View {
             .onChange(of: coach.messages) { place.scrollTo(Self.end) }
             .onChange(of: coach.activity) { withAnimation { place.scrollTo(Self.end) } }
             .onChange(of: coach.outline) {
-                guard coach.outline != nil, isTyping else { return }
+                guard coach.outline != nil, isTyping || draft.keepsKeyboard else { return }
                 // The keyboard would cover half of the card.
+                draft.keepsKeyboard = false
                 isTyping = false
                 makesRoom = true
             }
@@ -66,33 +67,31 @@ struct ChatScreen: View {
 
     private var composer: some View {
         VStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField(
-                    "Message", text: $text,
-                    prompt: Text(coach.outline == nil ? "Message" : "Or say what to change"),
-                    axis: .vertical
+            HStack(alignment: .bottom, spacing: 0) {
+                MessageField(
+                    draft: $draft,
+                    prompt: coach.outline == nil ? "Message" : "Or say what to change",
+                    isTyping: $isTyping
                 )
-                .lineLimit(1...(size.isAccessibilitySize ? 2 : 5))
-                .focused($isTyping)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(minHeight: 44)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.outline) }
-                .accessibilityLabel("Message")
+                .padding(.leading, 14)
+                .padding(.vertical, 11)
                 if coach.activity == .waiting {
+                    let isEmpty = draft.text.allSatisfy(\.isWhitespace)
                     Button {
-                        coach.send(text)
-                        text = ""
+                        coach.send(draft.text)
+                        draft.clear(whileTyping: isTyping)
                     } label: {
                         icon("arrow.up.circle.fill", "Send")
                     }
-                    .disabled(text.allSatisfy(\.isWhitespace))
-                    .opacity(text.allSatisfy(\.isWhitespace) ? 0.4 : 1)
+                    .disabled(isEmpty)
+                    .opacity(isEmpty ? 0.4 : 1)
                 } else {
                     Button { coach.stop() } label: { icon("stop.circle.fill", "Stop") }
                 }
             }
+            .frame(minHeight: 44)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.outline) }
             // Room is short while typing with large text.
             if !(isTyping && size.isAccessibilitySize) {
                 HStack(spacing: 4) {
@@ -113,11 +112,50 @@ struct ChatScreen: View {
 
     private func icon(_ name: String, _ label: String) -> some View {
         Image(systemName: name)
-            .font(.system(size: 32))
+            .font(.system(size: 28))
             .foregroundStyle(Color.accent)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .accessibilityLabel(label)
+    }
+}
+
+/// What the athlete is writing.
+struct MessageDraft {
+    var text = ""
+    private(set) var sent = 0
+    var keepsKeyboard = false
+
+    mutating func clear(whileTyping: Bool) {
+        text = ""
+        sent += 1
+        keepsKeyboard = whileTyping
+    }
+}
+
+/// Where the athlete types or dictates. Every message gets a new field: with the microphone still
+/// on, the old one would get its whole text back after it was sent.
+struct MessageField: View {
+    @Binding var draft: MessageDraft
+    let prompt: String
+    @FocusState.Binding var isTyping: Bool
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        TextField("Message", text: textOfThisField, prompt: Text(prompt), axis: .vertical)
+            .lineLimit(1...(size.isAccessibilitySize ? 2 : 5))
+            .focused($isTyping)
+            .accessibilityLabel("Message")
+            .id(draft.sent)
+            .onChange(of: draft.sent) {
+                // Once the new field is there.
+                Task { if draft.keepsKeyboard { isTyping = true } }
+            }
+    }
+
+    private var textOfThisField: Binding<String> {
+        let mine = draft.sent
+        return Binding { draft.text } set: { if mine == draft.sent { draft.text = $0 } }
     }
 }
 
@@ -170,15 +208,16 @@ private struct OutlineCard: View {
             days
             Rectangle().fill(Color.divider).frame(height: 1)
             Text(outline.progression).foregroundStyle(Color.muted)
-            Text("Want to change anything first?")
-            if creating.replacesAPlan {
-                Text("Your current plan moves to Old plans.")
-                    .font(.subheadline).foregroundStyle(Color.muted)
-            }
             Button("Build this plan", action: build)
                 .buttonStyle(MainButton())
                 .disabled(!canBuild)
                 .opacity(canBuild ? 1 : 0.4)
+            if creating.replacesAPlan {
+                Text("Your current plan moves to Old plans.")
+                    .font(.footnote).foregroundStyle(Color.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .card(outlined: true, in: .data)
     }
