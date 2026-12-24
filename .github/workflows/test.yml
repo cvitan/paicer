@@ -35,13 +35,8 @@ jobs:
             ':(exclude)docs/' ':(exclude)site/' ':(exclude)README.md' \
             ':(exclude)CHANGELOG.md'
           then docs_only=true app=false
-          # Everything the iPhone app is built from. After a merge its tests run
-          # for any code, to be safe.
-          elif [ "$GITHUB_EVENT_NAME" = pull_request ] &&
-            git diff --quiet --no-renames "$BASE" HEAD -- \
-              .github/workflows/test.yml Cargo.lock Cargo.toml bindings/swift core \
-              examples ios plugins/paicer/skills scripts/build_swift.py \
-              src/paicer/data
+          # Macs are slow here and often not free, so they only run after a merge.
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]
           then docs_only=false app=false
           else docs_only=false app=true
           fi
@@ -73,9 +68,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Intel Macs, because GitHub often has no Apple chip Mac free. Releases
-        # are built and tested on both.
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        # Macs only after a merge. Intel ones, because GitHub often has no Apple
+        # chip Mac free. Releases are built and tested on both.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "macos-15-intel", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -113,9 +108,7 @@ jobs:
           workspaces: bindings/swift
       - name: Build for iPhone, then test the app in a simulator
         # The app's tests include those of the package, so there is no --test.
-        # Tapping through the app takes over ten minutes here, so it waits until
-        # a pull request is merged.
-        run: python3 scripts/build_swift.py --app ${{ github.event_name == 'push' && '--taps' || '' }}
+        run: python3 scripts/build_swift.py --app --taps
 
   # The check that protects main. It always runs, because GitHub counts a
   # skipped check as passed.
