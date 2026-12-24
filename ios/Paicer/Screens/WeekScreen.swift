@@ -7,6 +7,8 @@ struct WeekScreen: View {
     /// Shown large above the week. An example has its name in the bar instead.
     let title: String?
     @Binding var week: Int
+    var store: PlanStore?
+    let checkIn: (Int) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,6 +20,21 @@ struct WeekScreen: View {
                     .padding(.horizontal, 16)
                     .accessibilityAddTraits(.isHeader)
             }
+            if let store {
+                let workouts = plan.weeks[week].workouts
+                let done = workouts.filter { store.history.ticks[$0.id] != nil }.count
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(done) of \(workouts.count) workouts complete")
+                        .font(.subheadline).foregroundStyle(Color.muted)
+                    HStack(spacing: 4) {
+                        ForEach(workouts.indices, id: \.self) { index in
+                            Capsule().fill(index < done ? Color.brand : Color.divider)
+                        }
+                    }
+                    .frame(height: 5)
+                }
+                .padding(.horizontal, 16).padding(.top, 6)
+            }
             WeekBar(title: weekTitle, week: $week, count: plan.weeks.count)
                 .padding([.horizontal, .top], 16)
             // Pages, so that swiping sideways changes the week.
@@ -25,7 +42,8 @@ struct WeekScreen: View {
                 LazyHStack(spacing: 0) {
                     ForEach(plan.weeks.indices, id: \.self) { index in
                         WeekPage(
-                            week: plan.weeks[index], dated: dated, today: today,
+                            week: plan.weeks[index], dated: dated, today: today, store: store,
+                            checkIn: checkIn, current: index == plan.currentWeek(on: today),
                             hasEnded: dated && index == plan.weeks.count - 1
                                 && plan.weeks[index].end < today
                         )
@@ -89,19 +107,57 @@ struct WeekPage: View {
     let week: Week
     let dated: Bool
     let today: String
+    var store: PlanStore?
+    let checkIn: (Int) -> Void
+    let current: Bool
+    @Environment(Creating.self) private var creating
+    @State private var failed = false
     /// This was the last week of the plan, and it is over.
     var hasEnded = false
 
     var body: some View {
         Page {
-            ForEach(week.inDayOrder) { workout in
-                NavigationLink {
-                    WorkoutScreen(workout: workout, dated: dated)
-                } label: {
-                    WorkoutRow(
-                        workout: workout, dated: dated, isToday: dated && workout.date == today)
+            if let store, creating.review.canBegin, let number = store.invitation(on: today), current || number == week.number {
+                HStack(spacing: 4) {
+                    Button { checkIn(number) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "bubble.left").font(.title2)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("How did week \(number) go?").font(.headline)
+                                Text("Check in with Coach").font(.subheadline)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    Button {
+                        do { try store.dismiss(number) } catch { failed = true }
+                    } label: {
+                        Image(systemName: "xmark").font(.title3.weight(.semibold))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Dismiss check-in")
                 }
                 .buttonStyle(.plain)
+                .foregroundStyle(Color.data)
+                .card(Color.data.opacity(0.11))
+                .alert("Couldn't dismiss check-in", isPresented: $failed) { Button("OK") {} }
+            }
+            ForEach(week.inDayOrder) { workout in
+                let isToday = dated && workout.date == today
+                HStack(spacing: 4) {
+                    NavigationLink {
+                        WorkoutScreen(workout: workout, dated: dated, store: store)
+                    } label: {
+                        WorkoutRow(workout: workout, dated: dated, isToday: isToday)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if let store { Tick(store: store, workout: workout) }
+                }
+                .card(outlined: isToday)
             }
             MarkdownView(week.description)
                 .font(.subheadline)
@@ -132,7 +188,6 @@ private struct WorkoutRow: View {
             TitleAndDetail(title: workout.name, detail: detail, detailLines: 3)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .card(outlined: isToday)
     }
 
     private var day: String { isToday ? "Today" : Day.label(workout.date, dated: dated) }

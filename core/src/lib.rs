@@ -3,6 +3,7 @@
 //! Everything takes text and returns results. Nothing here reads files, the
 //! network or settings.
 mod checks;
+mod compare;
 mod dates;
 mod draft;
 mod exercises;
@@ -116,6 +117,16 @@ fn answer(name: &str, result: Result<Option<value::V>, Vec<Problem>>) -> String 
     let mut out = format!("{{\"errors\":{},\"{name}\":", listed(errors));
     open::json(value.as_ref().unwrap_or(&value::V::Null), &mut out);
     out + "}"
+}
+
+/// Validate both plans and return the differences or history violations.
+pub fn compare(current: &str, proposed: &str, today: &str, ticks: &[String]) -> String {
+    let result = safely(|| compare::changes(current, proposed, today, ticks));
+    match result {
+        Ok(changes) => json!({"changes":changes,"errors":[]}),
+        Err(errors) => json!({"changes":[],"errors":listed(errors)}),
+    }
+    .to_string()
 }
 
 #[cfg(test)]

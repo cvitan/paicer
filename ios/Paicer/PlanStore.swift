@@ -23,10 +23,79 @@ final class PlanStore {
 
     var plan: Plan? { if case .plan(let plan) = state { plan } else { nil } }
 
+    struct Undo: Codable {
+        let previous, saved: Data
+    }
+
+    struct History: Codable {
+        var undo: Undo?
+        let planID: String
+        var instance = UUID()
+        var dismissed: Int?
+        var messages: [Message]?
+        var ticks: [String: Date] = [:]
+    }
+
+    private(set) var historyUnavailable = false
+    private(set) var history = History(planID: "")
+    private var historyFolder: URL { support.appending(path: "Coach") }
+    private var historyFile: URL { historyFolder.appending(path: "Training.json") }
+    private(set) var yaml = ""
+
+    func invitation(on day: String) -> Int? {
+        let latest = plan?.weeks.last { week in
+            guard week.start <= day else { return false }
+            let required = week.workouts.filter { !$0.optional }
+            return week.end <= day || (!required.isEmpty && required.allSatisfy { history.ticks[$0.id] != nil })
+        }
+        guard let latest, latest.number > (history.dismissed ?? 0) else { return nil }
+        return latest.number
+    }
+
+    func dismiss(_ week: Int) throws {
+        var next = history
+        next.dismissed = max(week, next.dismissed ?? 0)
+        try record(next)
+    }
+
+    func remember(_ message: Message) throws {
+        var next = history
+        next.messages = Array(((next.messages ?? []) + [message]).suffix(40))
+        try record(next)
+    }
+
+    private func record(_ next: History) throws {
+        guard !historyUnavailable || next.instance != history.instance else {
+            throw FileProblem(errorDescription: "Your training history is unavailable.")
+        }
+        var folder = historyFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        try JSONEncoder().encode(next).write(to: historyFile, options: .atomic)
+        history = next
+        historyUnavailable = false
+    }
+
+    func toggle(_ id: String, at time: Date = Date()) throws {
+        guard plan?.weeks.contains(where: { $0.workouts.contains { $0.id == id } }) == true
+        else { return }
+        var next = history
+        next.ticks[id] = next.ticks[id] == nil ? time : nil
+        try record(next)
+    }
+
     private let current, old, support, lastGood: URL
     private let today: () -> String
+    private let settings: UserDefaults
+    // Private storage can be temporarily unwritable when a new plan starts.
+    // Never reuse its predecessor's ticks on the next launch, even for the same ID.
+    private static let needsFreshHistory = "needsFreshTrainingHistory"
 
-    init(documents: URL, support: URL, today: @escaping () -> String) {
+    init(documents: URL, support: URL, settings: UserDefaults = .standard,
+        today: @escaping () -> String) {
+        self.settings = settings
         current = documents.appendingPathComponent("Plan.yaml")
         old = documents.appendingPathComponent("Old plans")
         self.support = support
@@ -45,6 +114,8 @@ final class PlanStore {
         }
         do {
             let found = try Self.read(current)
+            loadHistory(for: found.plan.id)
+            yaml = found.yaml
             state = .plan(found.plan)
             keepAsLastGood(found.yaml)
         } catch let error as PlanProblems {
@@ -53,6 +124,26 @@ final class PlanStore {
             let problem = Problem(
                 code: "unreadable_file", path: "$", message: error.localizedDescription)
             state = .broken([problem], canRestore: canRestore)
+        }
+    }
+
+    /// Keep the plan readable if private storage is unavailable. Don't overwrite
+    /// unreadable ticks or allow a proposal to change a possibly completed session.
+    private func loadHistory(for id: String) {
+        do {
+            if !settings.bool(forKey: Self.needsFreshHistory), exists(historyFile) {
+                let saved = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
+                if saved.planID == id {
+                    history = saved
+                    historyUnavailable = false
+                    return
+                }
+            }
+            try record(History(planID: id))
+            settings.removeObject(forKey: Self.needsFreshHistory)
+        } catch {
+            if history.planID != id { history = History(planID: id) }
+            historyUnavailable = true
         }
     }
 
@@ -78,6 +169,15 @@ final class PlanStore {
             try keep(lastGood, name: good.plan.name)
         }
         try replaceCurrent(with: candidate)
+        let fresh = History(planID: candidate.plan.id)
+        do {
+            try record(fresh)
+            settings.removeObject(forKey: Self.needsFreshHistory)
+        } catch {
+            settings.set(true, forKey: Self.needsFreshHistory)
+            history = fresh
+            historyUnavailable = true
+        }
     }
 
     /// Bring back the last version that was fine, after keeping the broken one.
@@ -85,6 +185,66 @@ final class PlanStore {
         let good = try Self.read(lastGood)
         try keepCurrent()
         try replaceCurrent(with: good)
+        loadHistory(for: good.plan.id)
+    }
+
+    var shareFile: URL { current }
+
+    var baseline: Baseline {
+        Baseline(instance: history.instance, bytes: Data(yaml.utf8), ticks: history.ticks, today: today())
+    }
+
+    static let stale = FileProblem(
+        errorDescription: "Your plan, checkmarks or day changed. Ask Coach for a new preview.")
+
+    func isCurrent(_ base: Baseline) -> Bool {
+        !historyUnavailable && plan != nil && baseline == base && (try? Data(contentsOf: current)) == base.bytes
+    }
+
+    var canUndo: Bool { !historyUnavailable && history.undo?.saved == Data(yaml.utf8) }
+
+    func undo() throws {
+        guard let undo = history.undo, canUndo else { throw Self.stale }
+        // A session may have been ticked or moved into the past since saving.
+        let change = Replacement(old: yaml, new: String(decoding: undo.previous, as: UTF8.self))
+        try apply(Preview(base: baseline, replacements: [change]), undoing: true)
+    }
+
+    func save(_ preview: Preview) throws {
+        try apply(preview, undoing: false)
+    }
+
+    private func apply(_ preview: Preview, undoing: Bool) throws {
+        var coordinationError: NSError?
+        var result: Result<Void, Error> = .failure(Self.stale)
+        NSFileCoordinator().coordinate(writingItemAt: current, options: .forReplacing,
+            error: &coordinationError) { url in
+            result = Result {
+                guard url.standardizedFileURL.resolvingSymlinksInPath()
+                        == current.standardizedFileURL.resolvingSymlinksInPath(),
+                    isCurrent(preview.base)
+                else { throw Self.stale }
+                try keepCurrent()
+                let previous = history
+                var next = history
+                next.undo = undoing ? nil : Undo(previous: preview.base.bytes,
+                    saved: Data(preview.candidate.yaml.utf8))
+                let notice = undoing ? "Last change undone." : "Change saved."
+                next.messages = Array(((next.messages ?? []) + [
+                    Message(id: UUID(), isCoach: true, text: notice)
+                ]).suffix(40))
+                try record(next)
+                do {
+                    guard isCurrent(preview.base) else { throw Self.stale }
+                    try replaceCurrent(with: preview.candidate)
+                } catch {
+                    try record(previous)
+                    throw error
+                }
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        try result.get()
     }
 
     // MARK: - Files
@@ -96,6 +256,7 @@ final class PlanStore {
     private func replaceCurrent(with candidate: Candidate) throws {
         try Data(candidate.yaml.utf8).write(to: current, options: .atomic)
         keepAsLastGood(candidate.yaml)
+        yaml = candidate.yaml
         state = .plan(candidate.plan)
     }
 
@@ -138,7 +299,10 @@ final class PlanStore {
             throw FileProblem(errorDescription: "That file is too large to be a plan.")
         }
         guard let data = try? Data(contentsOf: url) else { throw cannotOpen }
-        guard let yaml = String(data: data, encoding: .utf8) else {
+        // Foundation strips a leading UTF-8 marker. Preserve it for exact previews
+        // and reject malformed input that the Swift decoder would repair.
+        let yaml = String(decoding: data, as: UTF8.self)
+        guard data.elementsEqual(yaml.utf8) else {
             throw FileProblem(errorDescription: "That file isn't text.")
         }
         guard yaml.contains(where: { !$0.isWhitespace }) else {

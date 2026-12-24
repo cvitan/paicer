@@ -48,6 +48,23 @@ final class ViewerTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Example plans"].waitForExistence(timeout: 20))
     }
 
+    func testCheckInStaysAvailableAfterDismissalAndExamplesHaveNoTicks() {
+        open("First 5K")
+        see("Week 1 of 8")
+        XCTAssertFalse(app.buttons["tick-w1-tue"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Coach"].exists)
+        app.terminate()
+        app.launchArguments = ["-plan", "first-5k", "-today", "2027-01-11", "-connected", "yes"]
+        app.launch()
+        see("How did week 1 go?")
+        app.buttons["Dismiss check-in"].tap()
+        XCTAssertFalse(app.buttons[containing: "How did week 1 go?"].exists)
+        app.tabBars.buttons["Coach"].tap()
+        app.buttons[containing: "Weekly check-in"].tap()
+        app.buttons[containing: "Week 1 · Jan 4"].tap()
+        see("How hard did week 1 feel overall?")
+    }
+
     func testWeeksStopAtBothEnds() {
         open("Half marathon + triathlon")
         see("Week 1 of 21")

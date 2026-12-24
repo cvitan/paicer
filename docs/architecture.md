@@ -67,6 +67,7 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 |---|---|
 | `check` | Every problem in a plan |
 | `open` | The problems, or the plan with a `computed` object wherever a date or text has to be worked out |
+| `compare` | Changes grouped by week, or problems with the plans or training history |
 | `show` | What `paicer plan show --json` prints |
 | `drafted` | Which weeks of a half-written plan are finished, and its text up to there |
 | `expand` | A draft in the short form as an ordinary plan, with its finished weeks and problems |
@@ -109,21 +110,22 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 **Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
-**From Swift**, the same functions are `checkPlan`, `openPlan`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
+**From Swift**, the same functions are `checkPlan`, `openPlan`, `comparePlans`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
 
 ## The iPhone app
 
-`ios/` is a SwiftUI app for iOS 17 and later. It shows the example plans from `examples/` or a plan file made by the CLI, and creates a plan in a chat that uses the athlete's own ChatGPT plan. It has no server and uses no other libraries.
+`ios/` is a SwiftUI app for iOS 17 and later. It shows the example plans from `examples/` or a plan file made by the CLI, and lets athletes create and adjust a plan using their own ChatGPT account. It has no server and uses no other libraries.
 
-It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` returns, so every check, date and step text comes from the core. The app decides only which week is current, from dates the core worked out, and how things look.
+It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` returns, so every check, date and step text comes from the core. The app uses those dates to choose the current week and show check-in invitations.
 
 | Screen | Shows |
 |---|---|
 | Example plans | The examples, with weekdays instead of dates, **Create your plan** and **Open a plan file**. The first screen until there is a plan |
-| Week and Plan | Two tabs for one plan. Your own plan opens on the current week and marks today |
-| Workout | Steps, legs or exercises, the race strategy and the description |
+| Week and Plan | Your own plan opens on the current week, marks today and shows completion. Examples have no ticks or Coach tab |
+| Workout | Steps, legs or exercises, the race strategy, the description and the same checkmark as on Week |
+| Coach | A conversation about the active plan, weekly check-ins and proposed changes |
 | Create your plan | Connecting ChatGPT, with a link to the computer version for people who can't, the chat, the outline and blocks that fall into place while the plan is built |
-| Settings | Starting a new plan, example plans, opening another file, ChatGPT, privacy, and a link to the website's steps for a Garmin watch, because only a computer can send workouts |
+| Settings | Starting a new plan, example plans, opening or sharing a file, undoing the last change, ChatGPT, privacy, and a link to the website's steps for a Garmin watch, because only a computer can send workouts |
 | Your plan | What is wrong when the plan file no longer works, with a way out |
 
 The look follows the [visual guide](brand/README.md), light or dark like the phone. `Theme.swift` holds its colors.
@@ -136,9 +138,20 @@ The look follows the [visual guide](brand/README.md), light or dark like the pho
 | Plans it replaced | `Old plans/` next to it |
 | Last version without problems | Private app storage |
 | Conversation and draft, and the conversation behind the last plan made here | `Coach/` in private app storage, left out of backups |
+| Active plan instance, ticks, dismissed check-in, recent messages and undo | Private `Coach/Training.json`, excluded from backups |
 | ChatGPT sign-in | Keychain, on this phone only |
 
 The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Nothing replaces a plan before a copy of it is kept.
+
+### Following a plan
+
+Opening or creating a plan starts a fresh instance even when its public ID repeats. Each tick records a workout ID and the time on the phone. Double sessions are independent, and the YAML stays unchanged. If private history cannot be read, the plan stays visible while checkmarks and Coach pause until a retry succeeds. If a new plan opens while storage is unavailable, a flag in app settings tells the next launch to start fresh even for a repeated ID. Restoring the last good version reloads its history. Week counts all sessions. A check-in appears on Sunday or when all required workouts are ticked. The latest invitation follows the athlete into the next week until opened, dismissed or replaced. Coach can start a check-in for any week.
+
+`Review` uses the same connection and composer as creation, with the plugin's bundled `review-progress` instructions for self-reports. Opening a check-in asks about effort locally. Sending a message includes the current YAML with its reviews, completed IDs, today's date and up to 40 recent messages. An unticked session has unknown status. Coach discusses what differed and next week's constraints, with no Garmin access.
+
+The only tools available here read guides, find exercise IDs and propose exact text replacements. Creation tools cannot run here. The app applies each replacement once to a private in-memory copy. Rust checks both plans, resolves YAML aliases and dates and compares sessions by week and workout ID, including changed fields that summaries omit. It checks both sides to prevent additions, moves and removals from rewriting earlier days, past weeks or ticked sessions. A review note can still describe a past week. Notes are compared in order within their own week. A tick during a conversation invalidates a proposal but leaves ordinary replies available for the same plan instance.
+
+The card comes from that comparison and includes the exact file edits. **Keep as is** discards it. Only **Save change** writes the previewed bytes. The instance, date, checkmarks and original bytes must still match. The store coordinates the write with Files, archives the current file in `Old plans` and replaces it atomically. Undo uses a private copy of the previous bytes, repeats the history checks and archives the version it replaces. Starting another plan clears undo.
 
 ### Creating a plan
 

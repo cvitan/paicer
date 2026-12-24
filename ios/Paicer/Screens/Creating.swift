@@ -13,6 +13,7 @@ enum Links {
 @MainActor @Observable
 final class Creating {
     let connection: Connection
+    let review: Review
     private(set) var isOpen = false
     /// Changes when there is another coach.
     private var plansMade = 0
@@ -30,6 +31,7 @@ final class Creating {
         connection: Connection, answers: Answering, plans: PlanStore,
         conversations: ConversationStore, settings: UserDefaults, today: @escaping () -> String
     ) {
+        review = Review(plans: plans, answers: answers, today: today)
         self.connection = connection
         self.settings = settings
         self.plans = plans
@@ -65,6 +67,7 @@ final class Creating {
 
     /// Also the way to another account. False if OpenAI could not confirm it.
     func disconnect() async -> Bool {
+        review.stop()
         coach.stop()
         coach.forgetThoughts()
         return await connection.disconnect()

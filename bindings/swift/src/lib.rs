@@ -76,3 +76,9 @@ fn suggest(value: String, options: Vec<String>) -> Option<String> {
 fn convert(value: f64, from: String, to: String) -> Option<f64> {
     paicer_core::convert(value, &from, &to)
 }
+
+/// Checked differences for an athlete's private preview.
+#[uniffi::export]
+fn compare_plans(current: String, proposed: String, today: String, ticks: Vec<String>) -> String {
+    paicer_core::compare(&current, &proposed, &today, &ticks)
+}
