@@ -218,6 +218,44 @@ final class SignInTests: XCTestCase {
         XCTAssertTrue(FakeOpenAI.requests(token).isEmpty)
     }
 
+    func testAnotherKindOfKeyDoesNotMatter() async throws {
+        FakeOpenAI.answer(
+            keys, .json(["keys": [["kid": "ec", "kty": "EC", "crv": "P-256"], Self.maker.published]]))
+        let signIn = signIn()
+        try await signIn.connect()
+        XCTAssertEqual(signIn.state, .connected)
+    }
+
+    func testALockedPhoneDoesNotLookLikeANewOne() async throws {
+        try await signIn().connect()
+        let before = store.values
+        store.isLocked = true
+        let early = signIn()
+        await assertThrows(ChatGPTProblem.other("keychain_locked")) { try await early.connect() }
+        XCTAssertEqual(store.values, before)
+        XCTAssertEqual(pages.count, 1)
+        store.isLocked = false
+        early.reload()
+        XCTAssertEqual(early.state, .connected)
+        let access = try await early.access()
+        XCTAssertEqual(access, "access-1")
+    }
+
+    func testWhatOpenAIRefusesChangesTheState() async throws {
+        let signIn = signIn()
+        try await signIn.connect()
+        signIn.refused(.planNotAllowed)
+        XCTAssertEqual(signIn.state, .planNotAllowed)
+        comesBack = ["code": "abc"]
+        try await signIn.connect()
+        XCTAssertEqual(pages[1]["prompt"], "consent")
+        signIn.refused(.notConnected)
+        XCTAssertEqual(signIn.state, .expired)
+        XCTAssertEqual(self.signIn().state, .expired)
+        signIn.refused(.usageLimit)
+        XCTAssertEqual(signIn.state, .expired)
+    }
+
     // MARK: - Renewing
 
     func testAccessIsRenewedOnceForSeveralRequests() async throws {

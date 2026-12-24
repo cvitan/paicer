@@ -36,6 +36,10 @@ protocol Connection: AnyObject {
     func renew(after refused: String) async throws -> String
     /// Forgets the sign-in. False if OpenAI could not confirm it.
     func disconnect() async -> Bool
+    /// OpenAI refused a request because of the sign-in or its permissions.
+    func refused(_ problem: ChatGPTProblem)
+    /// Reads what is saved, if that was not possible before.
+    func reload()
 }
 
 /// OpenAI's sign-in for open-source apps:
@@ -60,7 +64,9 @@ final class SignIn: Connection {
         "refresh_token_invalidated", "refresh_token_reused",
     ]
 
-    private var registration: Registration
+    /// Nothing while the saved one can't be read, which must not look like a
+    /// phone that never signed in.
+    private var saved: Registration?
     private var tokens: Tokens?
     @ObservationIgnored private var renewal: Task<String, Error>?
     @ObservationIgnored private let store: SecretStore
@@ -75,13 +81,24 @@ final class SignIn: Connection {
         self.web = Web(session: network)
         self.now = now
         self.browse = browse
-        func saved<T: Decodable>(_ name: String) -> T? {
-            store.read(name).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+        reload()
+    }
+
+    func reload() { try? load() }
+
+    private func load() throws {
+        guard saved == nil else { return }
+        func read<T: Decodable>(_ name: String) throws -> T? {
+            try store.read(name).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
         }
-        registration =
-            saved(Name.registration)
-            ?? Registration(host: "urn:uuid:\(UUID().uuidString.lowercased())")
-        tokens = saved(Name.tokens)
+        let found: Registration? = try read(Name.registration)
+        tokens = try read(Name.tokens)
+        saved = found ?? Registration(host: "urn:uuid:\(UUID().uuidString.lowercased())")
+    }
+
+    private var registration: Registration {
+        get { saved ?? Registration(host: "") }
+        set { saved = newValue }
     }
 
     var state: ConnectionState {
@@ -93,6 +110,7 @@ final class SignIn: Connection {
     // MARK: - Signing in
 
     func connect() async throws {
+        try load()
         // Saved first, so this phone never gets a second name.
         try save(registration, Name.registration)
         let known = registration.client
@@ -168,7 +186,12 @@ final class SignIn: Connection {
     }
 
     private func subject(of token: String, client: String, nonce: String) async throws -> String {
-        struct Keys: Decodable { let keys: [Identity.Key] }
+        // Another kind of key must not hide the right one.
+        struct MaybeKey: Decodable {
+            let key: Identity.Key?
+            init(from decoder: Decoder) throws { key = try? Identity.Key(from: decoder) }
+        }
+        struct Keys: Decodable { let keys: [MaybeKey] }
         // A second time, in case OpenAI just started to use another key.
         for _ in 1...2 {
             let page = try await web.get(URL(string: "\(Identity.issuer)/.well-known/jwks.json")!)
@@ -176,7 +199,7 @@ final class SignIn: Connection {
             else { throw ChatGPTProblem.busy }
             do {
                 return try Identity.subject(
-                    of: token, keys: keys.keys, client: client, nonce: nonce, now: now())
+                    of: token, keys: keys.keys.compactMap(\.key), client: client, nonce: nonce, now: now())
             } catch Identity.Problem.unknownKey { continue } catch { break }
         }
         throw ChatGPTProblem.other("invalid_id_token")
@@ -185,6 +208,7 @@ final class SignIn: Connection {
     // MARK: - Renewing
 
     func access() async throws -> String {
+        try load()
         guard let tokens, !tokens.access.isEmpty else { throw ChatGPTProblem.notConnected }
         guard tokens.mayUsePlan else { throw ChatGPTProblem.planNotAllowed }
         let left = tokens.expires.timeIntervalSince(now())
@@ -238,9 +262,23 @@ final class SignIn: Connection {
         try? save(ended, Name.tokens)
     }
 
+    func refused(_ problem: ChatGPTProblem) {
+        guard var tokens, !tokens.access.isEmpty else { return }
+        switch problem {
+        case .notConnected: end(tokens)
+        case .planNotAllowed:
+            // So that the next sign-in asks for it.
+            tokens.mayUsePlan = false
+            self.tokens = tokens
+            try? save(tokens, Name.tokens)
+        default: break
+        }
+    }
+
     // MARK: - Disconnecting
 
     func disconnect() async -> Bool {
+        guard (try? load()) != nil else { return false }
         renewal?.cancel()
         _ = await renewal?.result
         let refresh = tokens?.refresh, client = registration.client

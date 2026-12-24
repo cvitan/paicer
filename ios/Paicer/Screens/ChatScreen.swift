@@ -40,10 +40,13 @@ struct ChatScreen: View {
             .onChange(of: coach.activity) { withAnimation { place.scrollTo(Self.end) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-        .onChange(of: coach.messages.count) {
-            if let last = coach.messages.last, last.isCoach, coach.activity == .waiting {
-                AccessibilityNotification.Announcement(last.text).post()
-            }
+        .onChange(of: coach.activity) {
+            // For VoiceOver, once the answer is complete.
+            guard coach.activity == .waiting, coach.problem == nil else { return }
+            let said = coach.messages.last.flatMap { $0.isCoach ? $0.text : nil }
+            let card = coach.outline == nil ? nil : "An outline is ready: Build this plan."
+            let news = [said, card].compactMap { $0 }.joined(separator: " ")
+            AccessibilityNotification.Announcement(news).post()
         }
     }
 

@@ -25,10 +25,17 @@ struct CreateScreen: View {
             .navigationTitle(coach.isBuilding ? "Building your plan" : "Create your plan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if coach.hasStarted {
+                if coach.hasStarted || creating.connection.state != .none {
                     ToolbarItem(placement: .topBarLeading) {
                         Menu {
-                            Button("Start over", role: .destructive) { asksToStartOver = true }
+                            if creating.connection.state != .none {
+                                Button("Use another ChatGPT account") {
+                                    Task { _ = await creating.disconnect() }
+                                }
+                            }
+                            if coach.hasStarted {
+                                Button("Start over", role: .destructive) { asksToStartOver = true }
+                            }
                         } label: {
                             Label("More", systemImage: "ellipsis")
                         }
@@ -42,10 +49,6 @@ struct CreateScreen: View {
                     }
                 }
             }
-            .onChange(of: keepsScreenOn, initial: true) {
-                UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
-            }
-            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
             .alert("Stop building?", isPresented: $asksToStop) {
                 Button("Stop", role: .destructive) {
                     coach.stop()
@@ -62,6 +65,11 @@ struct CreateScreen: View {
                 Text("Your conversation will be deleted.")
             }
         }
+        // Out here, because a week that is opened covers everything inside.
+        .onChange(of: keepsScreenOn, initial: true) {
+            UIApplication.shared.isIdleTimerDisabled = keepsScreenOn
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }
 
@@ -104,7 +112,9 @@ struct TroubleCard: View {
 
     @ViewBuilder private var buttons: some View {
         switch coach.problem {
-        case .chatGPT(.notEligible): EmptyView()
+        case .chatGPT(.notEligible):
+            Button("Use another ChatGPT account") { Task { _ = await creating.disconnect() } }
+                .buttonStyle(MainButton())
         case .chatGPT(.notConnected): connect("Connect again")
         case .chatGPT(.planNotAllowed): connect("Allow use of my plan")
         case .chatGPT(.usageLimit):
@@ -114,30 +124,19 @@ struct TroubleCard: View {
             Button(coach.isBuilding ? "Continue building" : "Try again") { coach.carryOn() }
                 .buttonStyle(MainButton())
         }
+        if coach.isBuilding {
+            Button("Change the outline") { coach.changeOutline() }.buttonStyle(OutlinedButton())
+        }
     }
 
     private func connect(_ title: String) -> some View {
         ContinueWithChatGPT(title: title, isBusy: isConnecting) {
             isConnecting = true
             Task {
-                connecting = await creating.connection.tryToConnect()
+                connecting = await creating.connect()
                 isConnecting = false
                 if creating.connection.state == .connected, connecting == nil { coach.carryOn() }
             }
-        }
-    }
-}
-
-extension Connection {
-    /// Nothing when it worked, or when the athlete closed the page.
-    func tryToConnect() async -> ChatGPTProblem? {
-        do {
-            try await connect()
-            return nil
-        } catch is CancellationError {
-            return nil
-        } catch {
-            return error as? ChatGPTProblem ?? .other("unknown")
         }
     }
 }

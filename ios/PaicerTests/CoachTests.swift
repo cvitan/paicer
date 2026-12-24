@@ -10,6 +10,8 @@ final class Script: Answering {
         /// Stops after so many characters of its text.
         case cutOff([String: Any], after: Int)
         case fails(ChatGPTProblem)
+        /// Goes silent after so many characters, until it is stopped.
+        case waits([String: Any], after: Int)
 
         static func says(_ text: String) -> Reply { .items([MadeUpAnswer.message(text)]) }
         static func calls(_ call: [String: Any]) -> Reply { .items([call]) }
@@ -28,9 +30,13 @@ final class Script: Answering {
         return AsyncThrowingStream { stream in
             do {
                 let text: String
+                var isOpen = false
                 switch reply {
                 case .items(let items): text = MadeUpAnswer.stream(items)
                 case .cutOff(let item, let count): text = MadeUpAnswer.stream([item], until: count)
+                case .waits(let item, let count):
+                    text = MadeUpAnswer.stream([item], until: count)
+                    isOpen = true
                 case .fails(let problem): throw problem
                 }
                 var lines = EventLines(), reader = AnswerReader()
@@ -41,7 +47,7 @@ final class Script: Answering {
                     stream.yield(found)
                     if case .finished = found { return stream.finish() }
                 }
-                throw ChatGPTProblem.interrupted
+                if !isOpen { throw ChatGPTProblem.interrupted }
             } catch { stream.finish(throwing: error) }
         }
     }
@@ -428,6 +434,161 @@ final class CoachTests: XCTestCase {
         coach.carryOn()
         await wait(coach)
         XCTAssertTrue(coach.isDone)
+    }
+
+    /// Waits for what an answer that is still open has brought so far.
+    private func until(_ line: UInt = #line, _ isTrue: () -> Bool) async {
+        for _ in 0..<2000 where !isTrue() { try? await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(isTrue(), line: line)
+    }
+
+    func testStoppingAnOpenAnswer() async throws {
+        let script = Script(
+            .waits(MadeUpAnswer.message("When is your race?"), after: 8), .says("When?"),
+            .calls(showOutline),
+            .waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w4-thu")))
+        let coach = coach(script)
+        coach.send("A first 5K")
+        await until { coach.messages.count == 2 }
+        coach.send("Too early")
+        coach.build()
+        coach.stop()
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K"])
+        XCTAssertNil(coach.problem)
+        await send("In spring", to: coach)
+        XCTAssertEqual(coach.messages.map(\.text), ["A first 5K", "In spring", "When?"])
+
+        await send("Soon", to: coach)
+        coach.build()
+        await until { coach.weeks.count == 3 }
+        coach.stop()
+        let saved = try XCTUnwrap(store.unfinished())
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(store.unfinished(), saved)
+        XCTAssertEqual(coach.activity, .waiting)
+        XCTAssertEqual(coach.weeks.map(\.week), [1, 2, 3])
+    }
+
+    func testStartingOverWhileWritingLeavesNothing() async throws {
+        for count in ["- week: 2", "- week: 3\n", "id: w5-thu"] {
+            let script = Script(
+                .calls(showOutline),
+                .waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until(count)))
+            let coach = coach(script)
+            await send("A first 5K", to: coach)
+            coach.build()
+            await until { coach.activity == .writing }
+            coach.startOver()
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertNil(store.unfinished(), count)
+            XCTAssertEqual(coach.weeks, [], count)
+            XCTAssertFalse(coach.hasStarted)
+        }
+    }
+
+    func testChangingTheOutlineAfterTheTap() async throws {
+        let script = Script(
+            .calls(showOutline),
+            .cutOff(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w5-thu")),
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "b")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "c")))
+        let coach = coach(script)
+        coach.changeOutline()
+        XCTAssertFalse(coach.hasStarted)
+        await send("A first 5K", to: coach)
+        await build(coach)
+        coach.changeOutline()
+        XCTAssertFalse(coach.isBuilding)
+        XCTAssertNil(coach.problem)
+        XCTAssertFalse(coach.owesAnAnswer, "it is the athlete's turn")
+        XCTAssertEqual(coach.outline, outline)
+        XCTAssertEqual(script.questions.count, 2)
+        await send("Two days a week", to: coach)
+        XCTAssertFalse(try script.tools(2).contains("write_draft"))
+        await build(coach)
+        XCTAssertTrue(coach.isDone)
+    }
+
+    /// OpenAI wants exactly one answer for each call.
+    private func assertEveryCallIsAnswered(_ items: [[String: Any]], line: UInt = #line) {
+        let calls = items.filter { ($0["type"] as? String)?.hasSuffix("_call") == true }
+        let answers = items.filter { ($0["type"] as? String)?.hasSuffix("_output") == true }
+        XCTAssertEqual(
+            calls.map { $0["call_id"] as? String }, answers.map { $0["call_id"] as? String }, line: line)
+    }
+
+    func testAnotherTapAfterAFailedSaveAnswersEveryCall() async throws {
+        let script = Script(
+            .calls(showOutline), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
+            .calls(MadeUpAnswer.call("finish_plan", id: "b")), .says("All right."))
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        let folder = root.appending(path: "Documents")
+        try FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+        await build(coach)
+        XCTAssertEqual(coach.problem, .notSaved)
+        coach.changeOutline()
+        await build(coach)
+        assertEveryCallIsAnswered(try script.items(3))
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    func testConnectingAgainRemovesTheProblem() async throws {
+        for problem in [ChatGPTProblem.notConnected, .planNotAllowed, .notEligible] {
+            let script = Script(.fails(problem), .says("When?"))
+            let coach = coach(script)
+            await send("A first 5K", to: coach)
+            coach.connected()
+            XCTAssertNil(coach.problem)
+            XCTAssertTrue(coach.owesAnAnswer)
+            XCTAssertEqual(script.questions.count, 1, "nothing goes on by itself")
+            coach.startOver()
+        }
+        let coach = coach(Script(.fails(.busy)))
+        await send("A first 5K", to: coach)
+        coach.connected()
+        XCTAssertEqual(coach.problem, .chatGPT(.busy))
+    }
+
+    func testThoughtsOfAnotherAccountAreLeftOut() async throws {
+        let thought: [String: Any] = ["type": "reasoning", "id": "rs_1", "encrypted_content": "secret"]
+        let answer = Script.Reply.items([MadeUpAnswer.message("When?"), thought])
+        func isClean(_ items: [[String: Any]]) -> Bool {
+            items.allSatisfy { $0["type"] as? String != "reasoning" && $0["id"] == nil }
+        }
+        // After switching accounts.
+        let script = Script(answer, .says("Great."))
+        let one = coach(script)
+        await send("A first 5K", to: one)
+        XCTAssertFalse(isClean(try XCTUnwrap(store.unfinished()).items.map(\.object)))
+        one.forgetThoughts()
+        await send("In spring", to: one)
+        XCTAssertTrue(isClean(try script.items(1)))
+        XCTAssertEqual(try script.items(1).count, 3)
+        one.startOver()
+
+        // When OpenAI refuses them. Asked again once.
+        let other = Script(
+            answer, .fails(.other("invalid_encrypted_content")), .says("Great."),
+            .fails(.other("invalid_encrypted_content")), .fails(.other("invalid_encrypted_content")))
+        let two = coach(other)
+        await send("A first 5K", to: two)
+        await send("In spring", to: two)
+        XCTAssertTrue(isClean(try other.items(2)))
+        XCTAssertEqual(two.messages.last?.text, "Great.")
+        await send("More", to: two)
+        XCTAssertEqual(two.problem, .chatGPT(.other("invalid_encrypted_content")))
+        XCTAssertEqual(other.questions.count, 5)
+    }
+
+    func testAnEmptyAnswerIsNotAskedForAgainAndAgain() async throws {
+        let script = Script(.calls(MadeUpAnswer.call("search_exercises", ["term": "squat"])))
+        script.last = .items([])
+        let coach = coach(script)
+        await send("A first 5K", to: coach)
+        XCTAssertEqual(coach.problem, .chatGPT(.interrupted))
+        XCTAssertEqual(script.questions.count, 2)
     }
 
     // MARK: - Checking

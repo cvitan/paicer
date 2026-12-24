@@ -94,6 +94,23 @@ final class CreateTests: XCTestCase {
         tap("Continue your plan")
         see("Week 5")
         XCTAssertTrue(app.buttons["Continue building"].exists)
+
+        tap("Change the outline")
+        see("Want to change anything first?")
+        XCTAssertTrue(app.buttons["Build this plan"].isEnabled)
+        XCTAssertFalse(app.buttons["Continue building"].exists)
+    }
+
+    func testAnotherAccountCanBeUsedFromTheChat() {
+        start("first-5k", "-connected", "yes")
+        tap("Create your plan")
+        write("My first 5K")
+        see("Which days")
+        tap("More")
+        tap("Use another ChatGPT account")
+        see("Paicer uses your own ChatGPT plan to coach you.")
+        tap("Continue with ChatGPT")
+        see("My first 5K")
     }
 
     func testAConversationGoesOnLater() {

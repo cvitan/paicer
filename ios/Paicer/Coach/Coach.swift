@@ -71,7 +71,8 @@ final class Coach {
     var owesAnAnswer: Bool {
         guard activity == .waiting, problem == nil, hasStarted, !isBuilding, openOutline == nil
         else { return false }
-        return conversation.items.last?.object["role"] as? String != "assistant"
+        let last = conversation.items.last?.object["role"] as? String
+        return last != "assistant" && last != "developer"
     }
 
     // MARK: - What the athlete does
@@ -107,6 +108,7 @@ final class Coach {
         if let card = openOutline {
             conversation.items.append(card.answer(accepted))
         } else {
+            refuseOpenCalls()
             conversation.items.append(.text(accepted, from: "developer"))
         }
         start()
@@ -131,6 +133,39 @@ final class Coach {
             }
         }
         start()
+    }
+
+    /// Back to the conversation. Building then needs another tap.
+    func changeOutline() {
+        guard activity == .waiting, isBuilding, !isDone else { return }
+        conversation.mayBuild = false
+        refuseOpenCalls()
+        conversation.items.append(
+            .text(
+                "The athlete stopped building and wants to change the outline. They write next.",
+                from: "developer"))
+        problem = nil
+        save()
+    }
+
+    /// The athlete connected ChatGPT, so what was missing before is not any more.
+    func connected() {
+        switch problem {
+        case .chatGPT(.notConnected), .chatGPT(.planNotAllowed), .chatGPT(.notEligible): problem = nil
+        default: break
+        }
+    }
+
+    /// Leaves out what only the account that wrote it can read.
+    func forgetThoughts() {
+        conversation.items = conversation.items.compactMap { item in
+            var object = item.object
+            if object["type"] as? String == "reasoning" { return nil }
+            guard object["id"] != nil else { return item }
+            object["id"] = nil
+            return Item(object)
+        }
+        if hasStarted { save() }
     }
 
     func stop() {
@@ -171,7 +206,7 @@ final class Coach {
 
     /// Asks, carries out the tools, and asks again, until it is the athlete's turn.
     private func run() async {
-        var requests = 0
+        var requests = 0, hasForgottenThoughts = false, asksAgain = false
         while true {
             for call in openCalls {
                 guard let answer = await carryOut(call), !Task.isCancelled else { return }
@@ -180,13 +215,23 @@ final class Coach {
                 if failedChecks >= Self.mostFailedChecks { return end(.stuck) }
             }
             // Nothing new to answer: it is the athlete's turn.
-            if requests > 0, conversation.items.last?.answers == nil { return end(nil) }
+            if requests > 0, !asksAgain, conversation.items.last?.answers == nil { return end(nil) }
+            asksAgain = false
             guard requests < Self.mostRequests else { return end(.stuck) }
             requests += 1
             do { try await ask() } catch {
                 guard !Task.isCancelled else { return }
-                if let writing { keepFinishedWeeks(await Finished.of(writing.text)) }
-                guard !Task.isCancelled else { return }
+                if case ChatGPTProblem.other("invalid_encrypted_content") = error, !hasForgottenThoughts {
+                    hasForgottenThoughts = true
+                    forgetThoughts()
+                    asksAgain = true
+                    continue
+                }
+                if let writing {
+                    let finished = await Finished.of(writing.text)
+                    guard !Task.isCancelled else { return }
+                    keepFinishedWeeks(finished)
+                }
                 return end(.chatGPT(error as? ChatGPTProblem ?? .interrupted))
             }
             guard !Task.isCancelled else { return }
@@ -216,6 +261,8 @@ final class Coach {
                 guard !Task.isCancelled else { return }
                 keepFinishedWeeks(finished)
             case .finished(let items):
+                // Asking again would only use up the athlete's plan.
+                guard !items.isEmpty else { throw ChatGPTProblem.interrupted }
                 if !arriving.isEmpty {
                     let message = Message(id: UUID(), isCoach: true, text: arriving)
                     conversation.messages.append(message)

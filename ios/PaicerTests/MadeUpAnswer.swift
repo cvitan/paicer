@@ -44,12 +44,12 @@ enum MadeUpAnswer {
             out += event(["type": "response.output_item.added", "item": started, "output_index": index])
             let text =
                 item["input"] as? String ?? item["arguments"] as? String
-                ?? (item["content"] as! [[String: Any]])[0]["text"] as! String
+                ?? (item["content"] as? [[String: Any]])?.first?["text"] as? String ?? ""
             let kind = [
                 "message": "response.output_text.delta",
                 "function_call": "response.function_call_arguments.delta",
                 "custom_tool_call": "response.custom_tool_call_input.delta",
-            ][item["type"] as! String]!
+            ][item["type"] as! String] ?? ""
             for piece in pieces(String(text.prefix(until ?? text.count))) {
                 out += event(place.merging(["type": kind, "delta": piece]) { $1 })
             }

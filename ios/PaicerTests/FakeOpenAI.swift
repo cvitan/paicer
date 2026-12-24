@@ -96,7 +96,12 @@ final class FakeOpenAI: URLProtocol {
 
 final class MemoryStore: SecretStore {
     var values: [String: Data] = [:]
-    func read(_ name: String) -> Data? { values[name] }
+    /// As on a phone that was not unlocked yet.
+    var isLocked = false
+    func read(_ name: String) throws -> Data? {
+        if isLocked { throw ChatGPTProblem.other("keychain_locked") }
+        return values[name]
+    }
     func write(_ data: Data, _ name: String) throws { values[name] = data }
     func delete(_ name: String) { values[name] = nil }
 }

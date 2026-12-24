@@ -33,9 +33,14 @@ struct ConnectScreen: View {
                     isBusy = true
                     problem = nil
                     Task {
-                        problem = await creating.connection.tryToConnect()
+                        problem = await creating.connect()
                         isBusy = false
                     }
+                }
+                if creating.connection.state != .none {
+                    Button("Use another ChatGPT account") { Task { _ = await creating.disconnect() } }
+                        .buttonStyle(OutlinedButton())
+                        .disabled(isBusy)
                 }
                 Button("Privacy policy") { openURL(Links.privacy) }
                     .foregroundStyle(Color.accent)
@@ -96,9 +101,8 @@ struct ChatGPTScreen: View {
         .alert("Disconnect ChatGPT?", isPresented: $asks) {
             Button("Disconnect", role: .destructive) {
                 isBusy = true
-                creating.coach.stop()
                 Task {
-                    isUnconfirmed = !(await creating.connection.disconnect())
+                    isUnconfirmed = !(await creating.disconnect())
                     isBusy = false
                 }
             }

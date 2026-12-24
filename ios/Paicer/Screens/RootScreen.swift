@@ -67,6 +67,7 @@ struct RootScreen: View {
     private func comeBack() {
         let lastDay = today, lastPlan = store.plan?.id
         store.reload()
+        creating.connection.reload()
         today = now()
         guard let plan = store.plan else { return }
         week = weekAfterReturning(

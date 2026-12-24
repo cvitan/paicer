@@ -76,6 +76,10 @@ final class CallbackServer: @unchecked Sendable {
                         self.ready = nil
                     case .failed(let error), .waiting(let error):
                         listener.cancel()
+                        if self.ready == nil {
+                            // iOS may close it while the app is in the background.
+                            self.finish(.failure(ChatGPTProblem.other("sign_in_interrupted")))
+                        }
                         self.ready?.resume(throwing: error)
                         self.ready = nil
                     default: break

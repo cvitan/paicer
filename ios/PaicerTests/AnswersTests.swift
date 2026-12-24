@@ -20,6 +20,9 @@ final class AnswersTests: XCTestCase {
             return tokens[0]
         }
         func disconnect() async -> Bool { true }
+        func reload() {}
+        var refusals: [ChatGPTProblem] = []
+        func refused(_ problem: ChatGPTProblem) { refusals.append(problem) }
     }
 
     private let responses = "https://api.openai.com/v1/responses"
@@ -173,6 +176,7 @@ final class AnswersTests: XCTestCase {
             await assertThrows(want) { try await ask() }
             XCTAssertEqual(FakeOpenAI.requests(responses).count, before + 1, code)
         }
+        XCTAssertTrue(connection.refusals.contains(.planNotAllowed), "the sign-in has to know")
         FakeOpenAI.answer(responses, .json(["detail": "Forbidden"], status: 403))
         await assertThrows(ChatGPTProblem.other("status_403")) { try await ask() }
         XCTAssertEqual(pauses, [])
@@ -235,6 +239,7 @@ final class AnswersTests: XCTestCase {
         FakeOpenAI.answer(responses, .json([:], status: 401))
         await assertThrows(ChatGPTProblem.notConnected) { try await ask() }
         XCTAssertEqual(connection.renewals, 1)
+        XCTAssertEqual(connection.refusals, [.notConnected])
     }
 
     func testProblemsWithTheSignInAndTheModels() async throws {

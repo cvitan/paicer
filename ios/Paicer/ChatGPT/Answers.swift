@@ -54,6 +54,7 @@ final class OpenAI: Answering {
                 } catch {
                     // The next question looks for a model again, in case that was it.
                     model = nil
+                    if let problem = error as? ChatGPTProblem { connection.refused(problem) }
                     stream.finish(throwing: error)
                 }
             }
@@ -265,6 +266,8 @@ struct AnswerReader {
             state = .none
             return true
         }
+        func refused(_ problem: ChatGPTProblem) {}
+        func reload() {}
     }
 
     /// Plays answers from files, for tests and for trying the app without ChatGPT.

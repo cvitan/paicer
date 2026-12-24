@@ -7,6 +7,9 @@ final class SignInPage: NSObject, ASWebAuthenticationPresentationContextProvidin
     func open(
         _ page: @escaping (_ redirect: String) -> URL, state: String
     ) async throws -> (values: [String: String], redirect: String) {
+        // The athlete may fetch a code from another app in the meantime.
+        let extraTime = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(extraTime) }
         let server = CallbackServer(state: state)
         let port = try await server.start()
         defer { server.stop() }
