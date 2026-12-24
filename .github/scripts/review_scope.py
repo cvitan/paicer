@@ -15,6 +15,7 @@ OUT = Path(".review")
 SKIPPED = (
     "*.lock",
     "src/paicer/data/*exercises.json",
+    "core/tests/cases/**",
     "examples/*.yaml",
     "plugins/*/skills/*/references/*",
 )

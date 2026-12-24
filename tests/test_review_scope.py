@@ -31,7 +31,13 @@ def repo(tmp_path):
     (tmp_path / "old.py").write_text("removed = 1\n", encoding="utf-8")
     git("add", "."), git("commit", "-qm", "base")
     (tmp_path / "old.py").unlink()
-    for name in ("src/a b.py", "uv.lock", "examples/plan.yaml", "src/paicer/data/exercises.json"):
+    for name in (
+        "src/a b.py",
+        "uv.lock",
+        "examples/plan.yaml",
+        "src/paicer/data/exercises.json",
+        "core/tests/cases/documents/plan.md",
+    ):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("new\n", encoding="utf-8")
@@ -50,7 +56,7 @@ def test_prepare_splits_the_diff_and_leaves_out_generated_files(repo):
     assert (review / "files.txt").read_text(encoding="utf-8").splitlines() == ["old.py", "src/a b.py"]
     assert "+new" in (review / "diffs/src/a b.py.diff").read_text(encoding="utf-8")
     assert "-removed = 1" in (review / "diffs/old.py.diff").read_text(encoding="utf-8")
-    assert len((review / "skipped.txt").read_text(encoding="utf-8").splitlines()) == 3
+    assert len((review / "skipped.txt").read_text(encoding="utf-8").splitlines()) == 4
 
 
 @pytest.mark.parametrize(
