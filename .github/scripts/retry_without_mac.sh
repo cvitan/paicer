@@ -8,15 +8,16 @@ set -euo pipefail
 unanswered="The job was not acquired by Runner"
 run="repos/$REPO/actions/runs/$RUN_ID"
 
-# Fails unless a machine was missing, and nothing else went wrong.
+# Returns 0 if only machines were missing, 1 if anything else went wrong, and 2 if
+# GitHub didn't answer.
 only_waited() {
   local jobs id conclusion name reasons waited=0
   jobs=$(gh api --paginate "$run/attempts/$1/jobs" \
-    --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.conclusion) \(.name)"')
+    --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.conclusion) \(.name)"') || return 2
   while read -r id conclusion name; do
     # This job only sums up the others.
     if [ -z "$id" ] || [ "$name" = test ]; then continue; fi
-    reasons=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+    reasons=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message') || return 2
     if [ "$conclusion" != cancelled ] || [[ "$reasons" != *"$unanswered"* ]]; then
       echo "$name ended with $conclusion. Not trying again."
       return 1
@@ -45,9 +46,12 @@ while true; do
   read -r status conclusion attempt <<< "$state"
   if [ "$status" != completed ]; then sleep 60; continue; fi
   if [ "$conclusion" = success ]; then echo "Attempt $attempt passed."; exit 0; fi
-  if ! only_waited "$attempt"; then exit 0; fi
+  result=0
+  only_waited "$attempt" || result=$?
+  if [ "$result" = 2 ]; then echo "GitHub didn't answer."; sleep 60; continue; fi
+  if [ "$result" = 1 ]; then exit 0; fi
   if is_replaced; then echo "A newer run tests this on a Mac."; exit 0; fi
   echo "Starting again after attempt $attempt."
-  gh api -X POST "$run/rerun-failed-jobs" > /dev/null
+  gh api -X POST "$run/rerun-failed-jobs" > /dev/null || echo "That didn't work. Checking again."
   sleep 60
 done
