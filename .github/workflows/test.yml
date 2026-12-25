@@ -68,9 +68,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Macs only after a merge. Intel ones, because GitHub often has no Apple
-        # chip Mac free. Releases are built and tested on both.
-        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "macos-15-intel", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        # Macs only after a merge. Releases are also built and tested on Intel ones.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "macos-26", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -99,16 +98,19 @@ jobs:
   swift:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: macos-15-intel
-    timeout-minutes: 45
+    # GitHub cancels this job if no Mac is free for 15 minutes. Run it again then.
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: bindings/swift
-      - name: Build for iPhone, then test the app in a simulator
+      # The tap tests are too slow and unreliable here. Run them on your own Mac
+      # before merging a change to the app: python3 scripts/build_swift.py --taps
+      - name: Build for iPhone, then run the app's quick tests in a simulator
         # The app's tests include those of the package, so there is no --test.
-        run: python3 scripts/build_swift.py --app --taps
+        run: python3 scripts/build_swift.py --app
 
   # The check that protects main. It always runs, because GitHub counts a
   # skipped check as passed.

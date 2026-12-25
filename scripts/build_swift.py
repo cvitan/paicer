@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 
@@ -66,9 +67,10 @@ def simulator():
         ["xcrun", "simctl", "list", "devices", "available", "--json"], text=True, encoding="utf-8"
     )
     phones = [
-        ([int(part) for part in runtime.split(".iOS-")[1].split("-")], device["udid"])
+        ([int(part) for part in version[1].split("-")], device["udid"])
         for runtime, devices in json.loads(listing)["devices"].items()
-        if ".iOS-" in runtime
+        # Some runtimes are for a single phone, such as iOS-27-2-iPhone19-4.
+        if (version := re.search(r"\.iOS-(\d+(?:-\d+)*)$", runtime))
         for device in devices
         if device["name"].startswith("iPhone")
     ]
