@@ -412,6 +412,22 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(coach.messages.last?.text, "When?")
     }
 
+    func testWorkStoppedBeforeItStartsUsesNoTools() async throws {
+        // The app was closed while a tool was running.
+        let call = MadeUpAnswer.call("read_guide", ["name": "references/plan-authoring.md"], id: "a")
+        var conversation = Conversation()
+        conversation.messages = [Message(id: UUID(), isCoach: false, text: "A first 5K")]
+        conversation.items = [.text("A first 5K", from: "user"), Item(call)]
+        try store.save(conversation)
+        let script = Script(.says("When?"))
+        let coach = coach(script)
+        coach.carryOn()
+        coach.stop()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(coach.activity, .waiting)
+        XCTAssertEqual(script.questions.count, 0)
+    }
+
     func testTypingAfterTheTapNeedsANewTap() async throws {
         let script = Script(
             .calls(showOutline), .fails(.busy), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
