@@ -1,7 +1,7 @@
 name: Retry without a Mac
 
 # GitHub cancels a job if no machine is free for 15 minutes, which is common
-# for Macs. This starts such jobs again after a merge, until they get one.
+# for Macs. After a merge, this starts such jobs again until they get one.
 on:
   workflow_run:
     workflows: [Test]
@@ -13,12 +13,17 @@ permissions:
   checks: read
   contents: read
 
+# One watcher for each run.
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+
 jobs:
   retry:
     # A fork can have a branch named main too.
     if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The longest GitHub allows, enough for about 20 attempts.
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,5 +33,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          SHA: ${{ github.event.workflow_run.head_sha }}

@@ -1,33 +1,53 @@
 #!/bin/bash
-# Starts the Test workflow's Mac jobs again if GitHub had no Mac free for them.
+# Starts the Test workflow's Mac jobs again while GitHub has no Mac free for them.
 # Leaves everything else alone, so a test that fails stays visible.
-# Needs GH_TOKEN, REPO, RUN_ID, ATTEMPT and SHA. With DRY_RUN=1 it only says what it would do.
+# Needs GH_TOKEN, REPO and RUN_ID. It keeps watching the run itself, because a
+# run that GitHub's own token started again does not start another workflow.
 set -euo pipefail
 
 unanswered="The job was not acquired by Runner"
-jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
-  --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.conclusion) \(.name)"')
+run="repos/$REPO/actions/runs/$RUN_ID"
 
-waited=0
-while read -r id conclusion name; do
-  # This job only sums up the others.
-  if [ -z "$id" ] || [ "$name" = test ]; then continue; fi
-  reasons=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
-  if [ "$conclusion" = cancelled ] && [[ "$reasons" == *"$unanswered"* ]]; then
+# Fails unless a machine was missing, and nothing else went wrong.
+only_waited() {
+  local jobs id conclusion name reasons waited=0
+  jobs=$(gh api --paginate "$run/attempts/$1/jobs" \
+    --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.conclusion) \(.name)"')
+  while read -r id conclusion name; do
+    # This job only sums up the others.
+    if [ -z "$id" ] || [ "$name" = test ]; then continue; fi
+    reasons=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+    if [ "$conclusion" != cancelled ] || [[ "$reasons" != *"$unanswered"* ]]; then
+      echo "$name ended with $conclusion. Not trying again."
+      return 1
+    fi
     echo "No machine was free for $name."
-    waited=$((waited + 1))
-  else
-    echo "$name ended with $conclusion. Not trying again."
-    exit 0
-  fi
-done <<< "$jobs"
+    waited=1
+  done <<< "$jobs"
+  [ "$waited" = 1 ]
+}
 
-if [ "$waited" = 0 ]; then echo "Nothing to try again."; exit 0; fi
-if [ "$(gh api "repos/$REPO/commits/main" --jq .sha)" != "$SHA" ]; then
-  echo "main has moved on, so its newer run counts."
-  exit 0
-fi
-# GitHub's own limit.
-if [ "$ATTEMPT" -gt 50 ]; then echo "GitHub allows no more than 50 reruns."; exit 1; fi
-echo "Starting $waited job(s) again after attempt $ATTEMPT."
-if [ -z "${DRY_RUN:-}" ]; then gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"; fi
+# A later merge that changes only documentation skips the Mac jobs, so it doesn't count.
+is_replaced() {
+  local id mac
+  for id in $(gh api "repos/$REPO/actions/workflows/test.yml/runs?branch=main&event=push&per_page=30" \
+    --jq ".workflow_runs[] | select(.id > $RUN_ID) | .id"); do
+    mac=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
+      --jq '.jobs[] | select(.name == "swift" and .conclusion != "skipped") | .id')
+    if [ -n "$mac" ]; then return 0; fi
+  done
+  return 1
+}
+
+while true; do
+  # GitHub can be out of reach for a moment.
+  state=$(gh api "$run" --jq '"\(.status) \(.conclusion) \(.run_attempt)"') || state=unknown
+  read -r status conclusion attempt <<< "$state"
+  if [ "$status" != completed ]; then sleep 60; continue; fi
+  if [ "$conclusion" = success ]; then echo "Attempt $attempt passed."; exit 0; fi
+  if ! only_waited "$attempt"; then exit 0; fi
+  if is_replaced; then echo "A newer run tests this on a Mac."; exit 0; fi
+  echo "Starting again after attempt $attempt."
+  gh api -X POST "$run/rerun-failed-jobs" > /dev/null
+  sleep 60
+done
