@@ -2,8 +2,8 @@
 use crate::checks::{rows, syncs};
 use crate::dates::{phase_range, week_range, Day};
 use crate::text::{
-    cue, effort, exercise_name, exercise_names, lines, marker, sport, step_label, step_text,
-    summary, Line,
+    cue, effort, exercise_name, exercise_names, key_fact, lines, marker, sport, step_label,
+    step_text, summary, Line,
 };
 use crate::value::V;
 use crate::Problem;
@@ -129,6 +129,7 @@ fn open_workout(workout: &V, day: Option<Day>) -> V {
         ("lines", list(lines(workout).into_iter().map(line))),
         ("exercise_names", list(exercise_names(workout).into_iter().map(text))),
         ("summary", text(summary(workout))),
+        ("key_fact", key_fact(workout).map_or(V::Null, text)),
         ("sport", text(sport(workout.get("type").unwrap().str()))),
         ("garmin_sync", V::Bool(syncs(workout))),
     ]);

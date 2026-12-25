@@ -135,7 +135,6 @@ extension View {
 /// A title with a smaller line below it.
 struct TitleAndDetail: View {
     let title, detail: String
-    var detailLines: Int?
     /// Blue is for what to do in a workout. Everything else is gray.
     var isData = false
     var isOptional = false
@@ -154,7 +153,6 @@ struct TitleAndDetail: View {
             if !detail.isEmpty {
                 Text(detail).font(.subheadline).monospacedDigit()
                     .foregroundStyle(isData ? Color.data : Color.muted)
-                    .lineLimit(detailLines)
             }
         }
         .multilineTextAlignment(.leading)

@@ -85,7 +85,7 @@ An opened plan carries a `computed` object next to the fields it describes. The 
 |---|---|
 | Phase | `dates` |
 | Week | `start`, `end`, `dates` |
-| Workout | `date`, `date_text`, `lines`, `exercise_names`, `summary`, `sport`, `garmin_sync` |
+| Workout | `date`, `date_text`, `lines`, `exercise_names`, `summary`, `key_fact`, `sport`, `garmin_sync` |
 | Step, except a repeat | `label` and `text`, such as `Warm-up` and `2 km · heart rate zone 2`, and `effort` if it has an `rpe` |
 | Exercise | `name`, `text` |
 | `race_strategy` | `cap_release` |
@@ -125,7 +125,7 @@ It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` return
 |---|---|
 | Welcome | What Paicer does, with a sample week, **Create your plan**, **See example plans** and **Open a plan file**. The first screen until there is a plan |
 | Example plans | The examples, with weekdays instead of dates |
-| Week and Plan | Your own plan opens on the current week, marks today and shows completion. Examples have no ticks or Coach tab |
+| Week and Plan | Your own plan opens on the current week, marks today and shows completion. Each day is one box, with an icon for the sport and only key facts, such as a pace. Examples have no ticks or Coach tab |
 | Workout | Steps, legs or exercises, the race strategy, the description and the same checkmark as on Week |
 | Coach | A conversation about the active plan, weekly check-ins and proposed changes |
 | Create your plan | Connecting ChatGPT, with a link to the computer version for people who can't, the chat, the outline and blocks that fall into place while the plan is built |
