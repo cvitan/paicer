@@ -101,3 +101,51 @@ fn inserting_a_review_leaves_other_weeks_alone() {
     assert_eq!(result["changes"][0]["week"], 1);
     assert!(result["changes"][0]["current"].is_null());
 }
+
+fn conflicts(before: &str, after: &str, ticks: &[&str], checked_in: &[u32]) -> Vec<String> {
+    let ticks = ticks.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    let answer = paicer_core::history_conflicts(before, after, &ticks, checked_in);
+    let problems: Vec<Value> = serde_json::from_str(&answer).unwrap();
+    problems.iter().map(|p| p["path"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn edits_in_files_may_change_everything_but_recorded_training() {
+    let renamed = PLAN.replace("6 x 1 min run again", "Walked instead");
+    let nothing: [&str; 0] = [];
+    assert_eq!(conflicts(PLAN, &renamed, &[], &[]), nothing);
+    assert_eq!(conflicts(PLAN, &renamed, &["w1-tue"], &[1]), nothing);
+    assert_eq!(
+        conflicts(PLAN, &renamed, &["w1-thu"], &[]),
+        ["Week 1 · Jan 7 · 6 x 1 min run again"]
+    );
+    let moved = PLAN.replace("2027-01-04", "2027-01-11");
+    assert_eq!(conflicts(PLAN, &moved, &[], &[]), nothing);
+    assert_eq!(conflicts(PLAN, &moved, &[], &[2]), ["Week 2"]);
+    let short = PLAN.split("      - week: 3").next().unwrap();
+    assert_eq!(conflicts(PLAN, short, &[], &[2]), nothing);
+    assert_eq!(conflicts(PLAN, short, &[], &[2, 3]), ["Week 3"]);
+}
+
+#[test]
+fn an_older_copy_that_proves_nothing_is_no_conflict() {
+    let renamed = PLAN.replace("6 x 1 min run again", "Walked instead");
+    for old in ["bad".into(), PLAN.replace("id: first-5k", "id: other")] {
+        assert!(conflicts(&old, &renamed, &["w1-thu"], &[1]).is_empty());
+    }
+}
+
+#[test]
+fn outline_dates_need_a_monday_and_real_days() {
+    let dates = paicer_core::outline_dates;
+    assert_eq!(dates("2027-01-04", 8).as_deref(), Some("Jan 4 – Feb 28"));
+    for (start, weeks) in [
+        ("2027-01-05", 8),
+        ("2027-1-4", 8),
+        ("soon", 8),
+        ("2027-01-04", 0),
+        ("2027-01-04", u32::MAX),
+    ] {
+        assert_eq!(dates(start, weeks), None, "{start} {weeks}");
+    }
+}

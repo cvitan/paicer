@@ -68,6 +68,8 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 | `check` | Every problem in a plan |
 | `open` | The problems, or the plan with a `computed` object wherever a date or text has to be worked out |
 | `check_outline` | Differences from the schedule accepted for a new plan |
+| `outline_dates` | The first and last day of an outline, such as `Jan 4 – Feb 28` |
+| `history_conflicts` | Ticked workouts and weeks with a check-in that an edited file would change |
 | `compare` | Changes grouped by week, or problems with the plans or training history |
 | `show` | What `paicer plan show --json` prints |
 | `drafted` | Which weeks of a half-written plan are finished, and its text up to there |
@@ -111,7 +113,7 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 **Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
-**From Swift**, the same functions are `checkPlan`, `openPlan`, `comparePlans`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
+**From Swift**, the same functions are `checkPlan`, `openPlan`, `comparePlans`, `checkOutline`, `historyConflicts`, `outlineDates`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
 
 ## The iPhone app
 
@@ -142,7 +144,7 @@ The look follows the [visual guide](brand/README.md), light or dark like the pho
 | Active plan instance, ticks, finished check-ins, recent messages and undo | Private `Coach/Training.json`, excluded from backups |
 | ChatGPT sign-in | Keychain, on this phone only |
 
-The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Before carrying training history over to a changed file with the same ID, it compares the last good version with the new one using the same Rust history checks as Coach. A conflict keeps both versions available. The athlete can restore the last good version or open the edited file as a fresh plan. While history is unavailable, the comparison and the update of the last good copy wait. Nothing replaces a plan before a copy of it is kept.
+The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Before carrying training history over to a changed file with the same ID, the core compares the last good version with the new one. Unlike Coach, the athlete may correct earlier days there. Only ticked workouts have to stay the same, and weeks with a check-in have to keep their dates. A last good version that is missing or no longer valid blocks nothing. A conflict names the workouts and weeks, and keeps both versions available. The athlete can restore the last good version or open the edited file as a fresh plan. While history is unavailable, the comparison and the update of the last good copy wait. Nothing replaces a plan before a copy of it is kept.
 
 ### Following a plan
 

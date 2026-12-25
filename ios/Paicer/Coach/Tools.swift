@@ -227,14 +227,12 @@ struct ToolCall {
             schedule.weeks > 0, schedule.weekdays.count == new.days.count,
             Set(schedule.weekdays).count == new.days.count,
             schedule.weekdays.allSatisfy({ (1...7).contains($0) }),
-            let date = try? Date(schedule.start, strategy: .iso8601.year().month().day()),
-            Day.iso(date, in: .gmt) == schedule.start,
-            Day.label(schedule.start, dated: false) == "Mon"
+            let dates = outlineDates(start: schedule.start, weeks: schedule.weeks)
         else { return nil }
         let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         let rows = zip(schedule.weekdays, new.days).map { "\(names[Int($0) - 1]): \($1)" }
         let length = schedule.weeks == 1 ? "1 week" : "\(schedule.weeks) weeks"
-        return Outline(title: new.title, when: "\(length) · \(schedule.start) · \(schedule.units)",
+        return Outline(title: new.title, when: "\(length) · \(dates)",
             days: rows, progression: new.progression, units: schedule.units,
             hasStrength: new.hasStrength, schedule: schedule)
     }

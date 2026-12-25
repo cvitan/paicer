@@ -88,3 +88,20 @@ fn compare_plans(current: String, proposed: String, today: String, ticks: Vec<St
 fn check_outline(yaml: String, weeks: u32, start: String, days: Vec<u32>, units: String) -> String {
     paicer_core::check_outline(&yaml, weeks, &start, &days, &units)
 }
+
+/// Recorded training that a plan edited in Files would change.
+#[uniffi::export]
+fn history_conflicts(
+    current: String,
+    proposed: String,
+    ticks: Vec<String>,
+    checked_in: Vec<u32>,
+) -> String {
+    paicer_core::history_conflicts(&current, &proposed, &ticks, &checked_in)
+}
+
+/// The first and last day of an outline, or nothing if its start or length is wrong.
+#[uniffi::export]
+fn outline_dates(start: String, weeks: u32) -> Option<String> {
+    paicer_core::outline_dates(&start, weeks)
+}

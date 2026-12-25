@@ -530,6 +530,7 @@ final class PlanStoreTests: XCTestCase {
         for _ in 0..<2 {
             guard case .broken(let problems, true) = store().state else { return XCTFail() }
             XCTAssertEqual(problems.first?.code, "history_conflict")
+            XCTAssertEqual(problems.dropFirst().map(\.path), ["Week 1 · Jan 5 · 6 x 1 min run"])
             XCTAssertEqual(try text(current), moved)
         }
         let again = store()
@@ -569,6 +570,43 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(first.yaml, edited)
         XCTAssertNotNil(first.plan)
         XCTAssertEqual(store().history.ticks, first.history.ticks)
+    }
+
+    func testFilesCanCorrectEarlierDaysThatAreNotTicked() throws {
+        func later() -> PlanStore {
+            PlanStore(documents: documents, support: root.appendingPathComponent("Support"),
+                today: { "2027-01-20" })
+        }
+        let first = later()
+        try use("Spring", in: first)
+        try first.toggle("w1-tue")
+        try first.ask(about: 1)
+        try first.remember(Message(id: UUID(), isCoach: false, text: "I walked on Thursday."))
+        let edited = try yaml("Spring").replacingOccurrences(of: "6 x 1 min run again", with: "Walked")
+        try Data(edited.utf8).write(to: current)
+        let again = later()
+        XCTAssertEqual(again.yaml, edited)
+        XCTAssertNotNil(again.plan)
+        XCTAssertEqual(again.history.ticks, first.history.ticks)
+        XCTAssertEqual(again.history.messages?.count, 1)
+    }
+
+    func testAUselessLastGoodCopyDoesNotBlockAnEdit() throws {
+        let lastGood = root.appending(path: "Support/Last good plan.yaml")
+        let edited = try yaml("Spring").replacingOccurrences(of: edit.old, with: edit.new)
+        for isMissing in [true, false] {
+            let first = store()
+            try use("Spring", in: first)
+            try first.toggle("w1-thu")
+            // An older version of the app may have accepted what this one doesn't.
+            try isMissing ? FileManager.default.removeItem(at: lastGood)
+                : Data("schema_version: 1".utf8).write(to: lastGood)
+            try Data(edited.utf8).write(to: current)
+            let again = store()
+            XCTAssertNotNil(again.plan)
+            XCTAssertEqual(again.history.ticks, first.history.ticks)
+            XCTAssertEqual(try text(lastGood), edited)
+        }
     }
 
     func testAChangeFromOutsideIsReadAgain() throws {

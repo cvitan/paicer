@@ -711,7 +711,7 @@ final class CoachTests: XCTestCase {
         let script = Script(.calls(card))
         script.ahead = [.calls(MadeUpAnswer.writing("write_draft", prefix, id: "a")), .fails(.usageLimit)]
         let coach = await outline(script, asks: 2)
-        XCTAssertEqual(coach.outline?.when, "8 weeks · 2027-01-04 · metric")
+        XCTAssertEqual(coach.outline?.when, "8 weeks · Jan 4 – Feb 28")
         XCTAssertEqual(coach.outline?.days.first, "Tue: run")
         script.replies = [.calls(MadeUpAnswer.call("finish_plan", id: "b")), .fails(.busy)]
         await build(coach)
@@ -1280,6 +1280,25 @@ final class CoachTests: XCTestCase {
         // Coach only ever sees what it wrote itself.
         let told = script.questions.flatMap(\.items).map(\.json).joined()
         XCTAssertFalse(told.contains("id: w1-mon"))
+    }
+
+    func testADraftThatOnlyDiffersFromTheOutlineKeepsTheShortForm() async throws {
+        yaml = try short()
+        // The plan has nine weeks.
+        let card = MadeUpAnswer.call("show_outline", [
+            "title": "10K", "weeks": 8, "start": "2026-12-28", "weekdays": [1, 3, 5, 7],
+            "days": ["strength", "run", "run", "long run"],
+            "units": "metric", "hasStrength": true, "progression": "Build to 10K",
+        ], id: "outline")
+        let script = Script(.calls(card))
+        script.last = .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a"))
+        let coach = coach(script)
+        await send("A 10K", to: coach)
+        await build(coach)
+        XCTAssertEqual(coach.problem, .stuck)
+        let told = script.questions.flatMap(\.items).map(\.json).joined()
+        XCTAssertTrue(told.contains("Found 9"))
+        XCTAssertFalse(told.contains("The short form doesn't work here"))
     }
 
     func testAShortDraftContinuesAfterARestart() async throws {

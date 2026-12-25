@@ -555,7 +555,10 @@ final class Coach {
         // Fixing one problem after another is fine. Getting nowhere is not.
         failedChecks = count < lastProblems ? 1 : failedChecks + 1
         lastProblems = count
+        // A draft that only differs from the outline is a valid plan, so the short form works.
+        let isValidPlan = finished.problems.allSatisfy { $0.code == "outline_mismatch" }
         let writesOut = failedChecks >= Self.mostFailedShortChecks && draft.hasPrefix("recipe:")
+            && !isValidPlan
         return Self.answer(finished.problems, writesOut: writesOut)
     }
 
