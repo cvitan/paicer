@@ -68,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Macs only after a merge. Releases are also built and tested on Intel ones.
+        # Macs only after a merge, because GitHub often has none free.
         os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "macos-26", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:

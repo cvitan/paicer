@@ -7,14 +7,13 @@ Needs a Mac with Xcode and Rust.
     python3 scripts/build_swift.py --app    # then run the app's quick tests in a simulator
     python3 scripts/build_swift.py --taps   # then tap through the app in a simulator
 
-Builds for iPhone and for the simulator of the Mac it runs on.
+Builds for iPhone and for the simulator. Needs a Mac with an Apple chip.
 """
 
 import argparse
 import json
 import os
 from pathlib import Path
-import platform
 import re
 import shutil
 import subprocess
@@ -23,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "bindings/swift"
 BUILD, SOURCES = PACKAGE / "build", PACKAGE / "Sources/PaicerCore"
 PHONE = "aarch64-apple-ios"
-SIMULATOR = "aarch64-apple-ios-sim" if platform.machine() == "arm64" else "x86_64-apple-ios"
+SIMULATOR = "aarch64-apple-ios-sim"
 # The oldest iOS the package supports. Package.swift names it too.
 ENV = dict(os.environ, IPHONEOS_DEPLOYMENT_TARGET="17.0")
 
