@@ -52,7 +52,7 @@ fn number(value: &V) -> String {
 }
 
 /// `5 km`, `45s` or `1:30`
-fn measure(measure: &V) -> String {
+pub fn measure(measure: &V) -> String {
     let Some(value) = measure.get("value") else { return String::new() };
     let unit = measure.get("unit").map_or("", |unit| unit.str());
     if unit != "s" {
@@ -111,13 +111,13 @@ pub fn cue(exercise: &V) -> String {
     }
 }
 
-fn capital(text: &str) -> String {
+pub fn capital(text: &str) -> String {
     let mut letters = text.chars();
     letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
 }
 
 /// `heart rate zone 2`, `5:10–5:40 per km` or `180–200 W`
-fn target(target: &V) -> String {
+pub fn target(target: &V) -> String {
     let field = |key: &str| target.get(key).map(|value| &**value);
     if let Some(zone) = field("zone") {
         return format!("heart rate zone {}", number(zone));

@@ -8,6 +8,134 @@ fn preview(next: &str, day: &str, ticks: &[&str]) -> Value {
     serde_json::from_str(&compare(PLAN, next, day, &ticks)).unwrap()
 }
 
+/// The changes as the athlete reads them. A star marks a description.
+fn lines(answer: &Value) -> Vec<String> {
+    let mut out = vec![];
+    for change in answer["changes"].as_array().unwrap() {
+        out.push(format!(
+            "{} {}",
+            change["kind"].as_str().unwrap(),
+            change["title"].as_str().unwrap()
+        ));
+        for row in change["rows"].as_array().unwrap() {
+            let side = |key: &str| row[key].as_str().unwrap_or("none").to_string();
+            let star = if row["wording"] == true { "*" } else { "" };
+            let label = row["label"].as_str().unwrap();
+            out.push(format!("{star}{label}: {} -> {}", side("current"), side("proposed")));
+        }
+    }
+    out
+}
+
+const WEEK: &str = r#"schema_version: 1
+plan: {id: small, units: metric, name: Small, start_date: "2027-01-04", training_days: [2, 4, 6], overview: Short.}
+phases:
+  - phase: 1
+    name: Base
+    description: Short.
+    weeks:
+      - week: 1
+        description: Easy.
+        workouts:
+          - id: easy
+            day: 1
+            type: run
+            name: Easy run
+            description: Run 20 minutes, easy.
+            steps:
+              - {type: work, duration: {value: 20, unit: min}, rpe: 3, description: "Run 20 min, easy"}
+          - id: tempo
+            day: 2
+            type: run
+            name: Tempo
+            description: Three times five minutes.
+            steps:
+              - {type: warmup, distance: {value: 1.5, unit: km}}
+              - repeat: 3
+                steps:
+                  - {type: work, duration: {value: 5, unit: min}, target: {type: pace, min: 295, max: 325, unit: sec_per_km}}
+                  - {type: recovery, duration: {value: 90, unit: s}}
+              - {type: cooldown, distance: {value: 1.5, unit: km}}
+          - id: gym
+            day: 3
+            type: strength
+            name: Gym
+            description: Two lifts.
+            exercises:
+              - {exercise: barbell_back_squat, sets: 3, reps: 8, load: {value: 60, unit: kg}}
+              - {exercise: barbell_row, sets: 3, reps: 8}
+"#;
+
+fn read(edits: &[(&str, &str)]) -> Vec<String> {
+    let mut next = WEEK.to_string();
+    for (old, new) in edits {
+        assert_eq!(next.matches(old).count(), 1, "{old}");
+        next = next.replace(old, new);
+    }
+    let answer: Value = serde_json::from_str(&compare(WEEK, &next, "2027-01-04", &[])).unwrap();
+    assert_eq!(answer["errors"], serde_json::json!([]));
+    lines(&answer)
+}
+
+#[test]
+fn changes_read_like_the_app() {
+    let longer = [
+        ("Run 20 minutes", "Run 25 minutes"),
+        ("{value: 20, unit: min}, rpe: 3", "{value: 25, unit: min}, rpe: 4"),
+        ("Run 20 min,", "Run 25 min,"),
+    ];
+    assert_eq!(
+        read(&longer),
+        [
+            "changed Jan 5 · Easy run",
+            "*Description: Run 20 minutes, easy. -> Run 25 minutes, easy.",
+            "Duration: 20 min -> 25 min",
+            "Effort: RPE 3 -> RPE 4",
+            "*Description: Run 20 min, easy -> Run 25 min, easy",
+        ]
+    );
+    assert_eq!(
+        read(&[("repeat: 3", "repeat: 4"), ("min: 295, max: 325", "min: 290, max: 320")]),
+        [
+            "changed Jan 7 · Tempo",
+            "Step 2 · repeats: 3 -> 4",
+            "Step 2 · Step 1 · target: 4:55–5:25 per km -> 4:50–5:20 per km",
+        ]
+    );
+    assert_eq!(
+        read(&[("value: 60, unit: kg", "value: 65, unit: kg")]),
+        ["changed Jan 9 · Gym", "Barbell Back Squat · load: 60 kg -> 65 kg"]
+    );
+    assert_eq!(
+        read(&[("id: easy\n            day: 1", "id: easy\n            day: 2")])[..2],
+        ["changed Jan 5 · Easy run", "Date: Jan 5 -> Jan 7"]
+    );
+}
+
+#[test]
+fn a_new_workout_reads_like_the_week() {
+    let new =
+        "          - {id: walk, day: 3, type: run, name: Walk, description: Walk a little.}\n";
+    let next = format!("{WEEK}{new}");
+    let answer: Value = serde_json::from_str(&compare(WEEK, &next, "2027-01-04", &[])).unwrap();
+    assert_eq!(lines(&answer), ["added Jan 9 · Walk", ": none -> Walk a little."]);
+}
+
+#[test]
+fn nothing_is_hidden_by_rounding() {
+    let rows = read(&[("min: 295,", "min: 295.2,")]);
+    assert_eq!(rows[1..], ["Step 2 · Step 1 · target · min: 295 -> 295.2"]);
+}
+
+#[test]
+fn an_added_step_leaves_the_others_out() {
+    let warmup = "              - {type: warmup, distance: {value: 1.5, unit: km}}\n";
+    let strides =
+        format!("{warmup}              - {{type: work, duration: {{value: 20, unit: s}}}}\n");
+    assert_eq!(read(&[(warmup, &strides)])[1..], ["Step: none -> 20s"]);
+    assert_eq!(read(&[(warmup, "")])[1..], ["Step: Warm-up 1.5 km -> none"]);
+}
+
 #[test]
 fn protects_both_sides_of_a_move_and_expanded_anchors() {
     for next in [
@@ -30,8 +158,13 @@ fn today_and_future_are_editable_until_ticked() {
     for day in ["2027-01-04", "2027-01-07"] {
         let answer = preview(&next, day, &["w1-tue"]);
         assert_eq!(answer["changes"][0]["week"], 1, "{answer}");
-        assert_eq!(answer["changes"][0]["current"], "Name: 6 x 1 min run again");
-        assert_eq!(answer["changes"][0]["proposed"], "Name: 6 x 1 min run slowly");
+        assert_eq!(
+            lines(&answer),
+            [
+                "changed Jan 7 · 6 x 1 min run again",
+                "Name: 6 x 1 min run again -> 6 x 1 min run slowly"
+            ]
+        );
         assert_eq!(preview(&next, day, &["w1-thu"])["errors"][0]["code"], "protected_history");
     }
     assert_eq!(preview(&next, "2027-01-08", &[])["errors"][0]["code"], "protected_history");
@@ -50,14 +183,8 @@ fn replacement_shows_the_new_and_removed_sessions() {
     let next = PLAN.replace("w1-thu", "new-session");
     let answer = preview(&next, "2027-01-06", &[]);
     let rows = answer["changes"].as_array().unwrap();
-    assert!(
-        rows.iter()
-            .any(|r| r["current"].is_null()
-                && r["proposed"].as_str().unwrap().contains("new-session"))
-    );
-    assert!(rows
-        .iter()
-        .any(|r| r["proposed"].is_null() && r["current"].as_str().unwrap().contains("w1-thu")));
+    assert!(rows.iter().any(|r| r["kind"] == "added" && r["rows"][0]["current"].is_null()));
+    assert!(rows.iter().any(|r| r["kind"] == "removed" && r["rows"][0]["proposed"].is_null()));
 }
 
 #[test]
@@ -99,5 +226,5 @@ fn inserting_a_review_leaves_other_weeks_alone() {
     let result: Value = serde_json::from_str(&compare(&before, &after, "2027-01-20", &[])).unwrap();
     assert_eq!(result["changes"].as_array().unwrap().len(), 1);
     assert_eq!(result["changes"][0]["week"], 1);
-    assert!(result["changes"][0]["current"].is_null());
+    assert_eq!(result["changes"][0]["kind"], "added");
 }
