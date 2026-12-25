@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Icons: Phosphor and Material Design Icons, see icon-licenses.txt -->
   <header>
     <div class="wrap top">
       <a class="brand" href="./" aria-label="Paicer home"><img src="paicer-badge.svg" width="38" height="38" alt="">Paicer</a>
@@ -36,27 +37,26 @@
         <figure class="week">
           <h2>Training week <span>4 workouts</span></h2>
           <fieldset class="days" aria-label="Choose a session">
-            <label><input type="radio" name="day" id="mon">Mon<span class="bars" aria-hidden="true"><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i></span><strong>Full body strength</strong></label>
-            <label><input type="radio" name="day" id="tue">Tue<span class="bars" style="width:66%" aria-hidden="true"><i style="--w:8;--h:45"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i></span><strong>Easy run 8 km + strides</strong></label>
-            <label><input type="radio" name="day" id="thu" checked>Thu<span class="bars" style="width:75%" aria-hidden="true"><i style="--w:2;--h:42"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i style="--w:2;--h:42"></i></span><strong>Tempo run 4 × 1 km</strong></label>
-            <label><input type="radio" name="day" id="sat">Sat<span class="bars" aria-hidden="true"><i style="--w:30;--h:50"></i><i style="--w:10;--h:68"></i></span><strong>Long ride 40 km</strong></label>
+            <label><input type="radio" name="day" id="mon">Mon<span class="bars" aria-hidden="true"><i style="--w:8;--h:45"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i></span><strong>Easy run 8 km + strides</strong></label>
+            <label><input type="radio" name="day" id="wed" checked>Wed<span class="bars" aria-hidden="true"><i style="--w:2;--h:42"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i style="--w:2;--h:42"></i></span><strong>Tempo run 4 × 1 km</strong></label>
+            <label><input type="radio" name="day" id="fri">Fri<strong>Full body strength</strong><span class="amount"><svg viewBox="2 1 20 22" aria-hidden="true"><path d="M12 5C10.89 5 10 5.89 10 7S10.89 9 12 9 14 8.11 14 7 13.11 5 12 5M22 1V6H20V4H4V6H2V1H4V3H20V1H22M15 11.26V23H13V18H11V23H9V11.26C6.93 10.17 5.5 8 5.5 5.5L5.5 5H7.5L7.5 5.5C7.5 8 9.5 10 12 10S16.5 8 16.5 5.5L16.5 5H18.5L18.5 5.5C18.5 8 17.07 10.17 15 11.26Z"/></svg>4 exercises</span></label>
+            <label><input type="radio" name="day" id="sun">Sun<span class="bars" aria-hidden="true"><i style="--w:30;--h:50"></i><i style="--w:10;--h:68"></i></span><strong>Long ride 40 km</strong></label>
           </fieldset>
           <div class="session mon">
-            <h3>Full body strength</h3>
-            <div class="bars" aria-hidden="true"><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="hard" style="--w:1;--h:90"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i style="--w:1;--h:68"></i><i class="gap" style="--w:0.5;--h:0"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i><i class="rest" style="--w:1;--h:42"></i></div>
-            <ul><li style="--dot:var(--hard)"><span>Back squat</span><span>4 × 6 reps</span><span>Effort 8</span></li><li><span>Bench press</span><span>3 × 8 reps</span><span>Effort 7</span></li><li><span>Barbell row</span><span>3 × 8 reps</span><span>Effort 7</span></li><li style="--dot:var(--rest)"><span>Plank</span><span>3 × 45 sec</span><span>Effort 5</span></li></ul>
-          </div>
-          <div class="session tue">
             <h3>Easy run 8 km + strides</h3>
             <div class="bars" aria-hidden="true"><i style="--w:8;--h:45"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i><i class="gap" style="--w:0.16;--h:0"></i><i class="hard" style="--w:0.16;--h:90"></i></div>
             <ul><li><span>Easy run</span><span>8 km</span><span>Effort 4</span></li><li style="--dot:var(--hard)"><span>Strides</span><span>4 × 20 sec</span><span>Effort 8</span></li></ul>
           </div>
-          <div class="session thu">
+          <div class="session wed">
             <h3>Tempo run 4 × 1 km</h3>
             <div class="bars" aria-hidden="true"><i style="--w:2;--h:42"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i class="rest" style="--w:0.3;--h:28"></i><i class="hard" style="--w:1;--h:85"></i><i style="--w:2;--h:42"></i></div>
             <ul><li><span>Warm-up</span><span>2 km</span><span>Effort 4</span></li><li style="--dot:var(--hard)"><span>4 × 1 km</span><span>5:15 per km</span><span>Effort 8</span></li><li style="--dot:var(--rest)"><span>Recovery</span><span>90 sec jog</span><span>Effort 3</span></li><li><span>Cool-down</span><span>2 km</span><span>Effort 4</span></li></ul>
           </div>
-          <div class="session sat">
+          <div class="session fri">
+            <h3>Full body strength</h3>
+            <ul><li style="--dot:var(--hard)"><span>Back squat</span><span>4 × 6 reps</span><span>Effort 8</span></li><li><span>Bench press</span><span>3 × 8 reps</span><span>Effort 7</span></li><li><span>Barbell row</span><span>3 × 8 reps</span><span>Effort 7</span></li><li style="--dot:var(--rest)"><span>Plank</span><span>3 × 45 sec</span><span>Effort 5</span></li></ul>
+          </div>
+          <div class="session sun">
             <h3>Long ride 40 km</h3>
             <div class="bars" aria-hidden="true"><i style="--w:30;--h:50"></i><i style="--w:10;--h:68"></i></div>
             <ul><li><span>Steady ride</span><span>30 km</span><span>Effort 5</span></li><li><span>Finish stronger</span><span>10 km</span><span>Effort 6–7</span></li></ul>
@@ -100,26 +100,25 @@
         <figure class="phone" aria-label="Proposed iPhone week view with three of four workouts complete and a check-in with Coach">
           <div aria-hidden="true">
             <div class="status">9:41 <span></span></div>
+            <div class="gear"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg></div>
             <strong class="title">Your week</strong>
             <p>3 of 4 workouts complete</p>
             <div class="progress"><i></i><i></i><i></i><i></i></div>
-            <div class="picker">Week 1 · Dec 28 – Jan 3</div>
+            <div class="picker"><div>Week 1<small>Dec 28 – Jan 3</small></div></div>
+            <ul>
+              <li class="done"><span>Mon<b>28</b></span><div>Easy 5 km<small>Heart rate zone 2</small></div></li>
+              <li class="done"><span>Wed<b>30</b></span><div>Tempo 2×15 min<small>5:10–5:40 per km</small></div></li>
+              <li><span>Fri<b>1</b></span><div>Full body strength<small>4 exercises</small></div></li>
+              <li class="done today"><span>Today<b>3</b></span><div>Long 14 km<small>Heart rate zone 2</small></div></li>
+            </ul>
             <div class="check-in">
-              <svg width="24" height="24" viewBox="0 0 24 24">
-                <path d="M5 17Q2 14 2 11a10 9 0 1 1 10 9q-2 0-4-.7L3 21Z"/>
-              </svg>
+              <svg viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></svg>
               <div>How did week 1 go?<small>Check in with Coach</small></div>
             </div>
-            <ul>
-              <li class="done"><span>Mon<b>28</b></span><div>Full-body strength<small>45 min</small></div></li>
-              <li class="done"><span>Wed<b>30</b></span><div>Tempo 2×15 min<small>Run · 55 min</small></div></li>
-              <li><span>Fri<b>1</b></span><div>Easy 3 km<small>Run · 20 min</small></div></li>
-              <li class="done today"><span>Sun<b>3</b></span><div>Long 7 km<small>Run · 45 min</small></div></li>
-            </ul>
             <div class="tabs">
-              <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M7 3v4m10-4v4M8 14h1m3 0h1m3 0h1"/></svg>Week</span>
-              <span><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg>Plan</span>
-              <span><svg viewBox="0 0 24 24"><path d="M5 17Q2 14 2 11a10 9 0 1 1 10 9q-2 0-4-.7L3 21Z"/></svg>Coach</span>
+              <span><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-68-76a12,12,0,1,1-12-12A12,12,0,0,1,140,132Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,132ZM96,172a12,12,0,1,1-12-12A12,12,0,0,1,96,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,140,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,172Z"/></svg>Week</span>
+              <span><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z"/></svg>Plan</span>
+              <span><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></svg>Coach</span>
             </div>
           </div>
         </figure>
