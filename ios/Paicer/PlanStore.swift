@@ -31,7 +31,10 @@ final class PlanStore {
         var undo: Undo?
         let planID: String
         var instance = UUID()
-        var dismissed: Int?
+        /// The week Coach asked about last, until the athlete replies.
+        var asked: Int?
+        /// Weeks with a check-in. Both are missing in older histories.
+        var checkedIn: Set<Int>?
         var messages: [Message]?
         var ticks: [String: Date] = [:]
     }
@@ -43,24 +46,37 @@ final class PlanStore {
     private(set) var yaml = ""
 
     func invitation(on day: String) -> Int? {
-        let latest = plan?.weeks.last { week in
-            guard week.start <= day else { return false }
-            let required = week.workouts.filter { !$0.optional }
-            return week.end <= day || (!required.isEmpty && required.allSatisfy { history.ticks[$0.id] != nil })
-        }
-        guard let latest, latest.number > (history.dismissed ?? 0) else { return nil }
+        let latest = plan?.weeks.last { $0.start <= day && ($0.end <= day || isComplete($0)) }
+        guard let latest, !hasCheckIn(latest) else { return nil }
         return latest.number
     }
 
-    func dismiss(_ week: Int) throws {
+    /// Every required workout is ticked.
+    private func isComplete(_ week: Week) -> Bool {
+        let required = week.workouts.filter { !$0.optional }
+        return !required.isEmpty && required.allSatisfy { history.ticks[$0.id] != nil }
+    }
+
+    /// Weeks that have started and have no check-in yet, the newest first.
+    func checkIns(on day: String) -> [Week] {
+        (plan?.weeks ?? []).filter { $0.start <= day && !hasCheckIn($0) }.reversed()
+    }
+
+    private func hasCheckIn(_ week: Week) -> Bool { history.checkedIn?.contains(week.number) == true }
+
+    func ask(about week: Int) throws {
         var next = history
-        next.dismissed = max(week, next.dismissed ?? 0)
+        next.asked = week
         try record(next)
     }
 
     func remember(_ message: Message) throws {
         var next = history
         next.messages = Array(((next.messages ?? []) + [message]).suffix(40))
+        if !message.isCoach, let week = next.asked {
+            next.checkedIn = (next.checkedIn ?? []).union([week])
+            next.asked = nil
+        }
         try record(next)
     }
 
@@ -76,6 +92,12 @@ final class PlanStore {
         try JSONEncoder().encode(next).write(to: historyFile, options: .atomic)
         history = next
         historyUnavailable = false
+    }
+
+    /// Any day of a week that has started. What is ticked already can always be unticked.
+    func canTick(_ id: String) -> Bool {
+        history.ticks[id] != nil
+            || plan?.weeks.contains { $0.start <= today() && $0.workouts.contains { $0.id == id } } == true
     }
 
     func toggle(_ id: String, at time: Date = Date()) throws {

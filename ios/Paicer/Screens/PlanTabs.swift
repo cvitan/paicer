@@ -34,7 +34,7 @@ struct PlanTabs: View {
             .tabItem { Label("Plan", systemImage: "list.bullet") }
             .tag(Tab.plan)
             if let store {
-                ReviewScreen(review: creating.review, store: store)
+                ReviewScreen(review: creating.review, store: store, today: today)
                     .tabItem { Label("Coach", systemImage: "bubble.left") }
                     .tag(Tab.coach)
             }

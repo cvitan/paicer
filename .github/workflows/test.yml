@@ -107,7 +107,7 @@ jobs:
         with:
           workspaces: bindings/swift
       # The tap tests are too slow and unreliable here. Run them on your own Mac
-      # before merging a change to the app: python3 scripts/build_swift.py --taps
+      # before a release or a large change to the app: python3 scripts/build_swift.py --taps
       - name: Build for iPhone, then run the app's quick tests in a simulator
         # The app's tests include those of the package, so there is no --test.
         run: python3 scripts/build_swift.py --app

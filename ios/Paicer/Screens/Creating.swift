@@ -31,7 +31,7 @@ final class Creating {
         connection: Connection, answers: Answering, plans: PlanStore,
         conversations: ConversationStore, settings: UserDefaults, today: @escaping () -> String
     ) {
-        review = Review(plans: plans, answers: answers, today: today)
+        review = Review(plans: plans, answers: answers)
         self.connection = connection
         self.settings = settings
         self.plans = plans

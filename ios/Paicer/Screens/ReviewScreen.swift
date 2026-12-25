@@ -3,6 +3,7 @@ import SwiftUI
 struct ReviewScreen: View {
     let review: Review
     let store: PlanStore
+    let today: String
     @Environment(Creating.self) private var creating
     @State private var draft = MessageDraft()
     @FocusState private var typingIn: Int?
@@ -43,18 +44,12 @@ struct ReviewScreen: View {
                     Button("Try again") { review.retry() }.buttonStyle(OutlinedButton())
                 }
                 if review.preview == nil, review.work == nil {
-                    Menu {
-                        ForEach(store.plan?.weeks ?? [], id: \.number) { item in
-                            Button("Week \(item.number) · \(item.dates)") { review.begin(item.number) }
-                        }
-                    } label: {
-                        Label("Weekly check-in", systemImage: "calendar")
-                            .foregroundStyle(Color.data).frame(minHeight: 44)
-                    }
+                    checkIn
                 }
                 Color.clear.frame(height: 1).id("end")
             }
             .scrollDismissesKeyboard(.interactively)
+            .onTapGesture { typingIn = nil }
             .onChange(of: review.messages) { place.scrollTo("end") }
             .onChange(of: review.work == nil) {
                 if let preview = review.preview {
@@ -72,9 +67,30 @@ struct ReviewScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if review.preview == nil {
                 Composer(draft: $draft, typingIn: $typingIn, prompt: "Message",
-                    waiting: review.work == nil, send: review.send, stop: review.stop)
+                    waiting: review.work == nil, closesKeyboard: true, send: review.send, stop: review.stop)
             }
         }
+    }
+}
+
+extension ReviewScreen {
+    @ViewBuilder private var checkIn: some View {
+        let weeks = store.checkIns(on: today)
+        if weeks.count == 1 {
+            Button { review.begin(weeks[0].number) } label: { checkInLabel("Check in on week \(weeks[0].number)") }
+        } else if !weeks.isEmpty {
+            Menu {
+                ForEach(weeks, id: \.number) { item in
+                    Button("Week \(item.number) · \(item.dates)") { review.begin(item.number) }
+                }
+            } label: {
+                checkInLabel("Weekly check-in")
+            }
+        }
+    }
+
+    private func checkInLabel(_ text: String) -> some View {
+        Label(text, systemImage: "calendar").foregroundStyle(Color.data).frame(minHeight: 44)
     }
 }
 

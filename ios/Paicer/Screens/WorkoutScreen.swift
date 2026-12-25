@@ -9,7 +9,10 @@ struct WorkoutScreen: View {
         Page {
             VStack(alignment: .leading, spacing: 3) {
                 Text(workout.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(about).font(.subheadline).foregroundStyle(Color.muted)
+                HStack(spacing: 8) {
+                    Text(about).font(.subheadline).foregroundStyle(Color.muted)
+                    if workout.optional { OptionalLabel() }
+                }
             }
             .padding([.horizontal, .bottom], 4)
 
@@ -29,16 +32,13 @@ struct WorkoutScreen: View {
             if let strategy = workout.strategy { StrategyCard(strategy: strategy) }
 
             MarkdownView(workout.description).foregroundStyle(Color.muted).padding(4)
-            if let store { Tick(store: store, workout: workout, showsText: true).card() }
+            if let store, store.canTick(workout.id) { Tick(store: store, workout: workout, showsText: true).card() }
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var about: String {
-        let parts = [
-            Day.label(workout.date, dated: dated), workout.sport,
-            workout.optional ? "Optional" : "",
-        ]
+        let parts = [Day.label(workout.date, dated: dated), workout.sport]
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
