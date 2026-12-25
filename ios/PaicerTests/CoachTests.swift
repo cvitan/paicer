@@ -77,7 +77,8 @@ final class Script: Answering {
                 if isOpen {
                     stream.onTermination = { [weak self] reason in
                         guard case .cancelled = reason else { return }
-                        MainActor.assumeIsolated { self?.wasStopped = true }
+                        // A cancelled answer can end on any thread.
+                        Task { @MainActor in self?.wasStopped = true }
                     }
                 }
                 if let rest { gate?.then = { _ = try? play(rest) } }
@@ -398,6 +399,19 @@ final class CoachTests: XCTestCase {
         XCTAssertTrue(try script.lastItem(2).contains("Sun: longer run"))
     }
 
+    func testWorkStoppedBeforeItStartsAsksNothing() async {
+        let script = Script(.says("When?"))
+        let coach = coach(script)
+        // Without a pause, so the first message's work is cancelled before it runs.
+        coach.send("A first 5K")
+        coach.stop()
+        coach.send("A first 10K")
+        await wait(coach)
+        XCTAssertEqual(script.questions.count, 1)
+        XCTAssertNil(coach.problem)
+        XCTAssertEqual(coach.messages.last?.text, "When?")
+    }
+
     func testTypingAfterTheTapNeedsANewTap() async throws {
         let script = Script(
             .calls(showOutline), .fails(.busy), .calls(MadeUpAnswer.writing("write_draft", yaml, id: "a")),
@@ -685,8 +699,7 @@ final class CoachTests: XCTestCase {
         script.ahead = [.waits(MadeUpAnswer.writing("write_draft", yaml, id: "a"), after: until("id: w4-thu"))]
         let coach = await outline(script, asks: 1)
         coach.startOver()
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertTrue(script.wasStopped)
+        await until { script.wasStopped }
         XCTAssertNil(store.unfinished())
         XCTAssertFalse(coach.hasStarted)
         XCTAssertNil(coach.outline)

@@ -348,6 +348,8 @@ final class Coach {
                 return end(nil)
             }
             asksAgain = false
+            // Work can be stopped before it starts. Asking would use up the athlete's plan.
+            guard !Task.isCancelled else { return }
             guard requests < Self.mostRequests else { return end(.stuck) }
             requests += 1
             do { try await ask() } catch {
