@@ -59,6 +59,8 @@ final class Review {
         guard work == nil, preview == nil, messages.last?.isCoach == false else { return }
         problem = nil
         work = Task {
+            // Work can be stopped before it starts. Asking would use up the athlete's plan.
+            guard !Task.isCancelled else { return }
             do {
                 try await respond()
             } catch {

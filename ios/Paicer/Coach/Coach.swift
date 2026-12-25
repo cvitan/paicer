@@ -210,6 +210,7 @@ final class Coach {
 
     /// Coach found the draft ready before it could finish the plan itself.
     private func finishByItself() async {
+        guard !Task.isCancelled else { return }
         if await finish() != nil { end(nil) }
     }
 
@@ -334,6 +335,8 @@ final class Coach {
     private func run() async {
         var requests = 0, hasForgottenThoughts = false, asksAgain = false
         while true {
+            // Work can be stopped before it starts. Asking would use up the athlete's plan.
+            guard !Task.isCancelled else { return }
             for call in openCalls {
                 guard let answer = await carryOut(call), !Task.isCancelled else { return }
                 conversation.items.append(call.answer(answer))
