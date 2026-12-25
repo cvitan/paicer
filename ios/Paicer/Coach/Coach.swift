@@ -210,6 +210,7 @@ final class Coach {
 
     /// Coach found the draft ready before it could finish the plan itself.
     private func finishByItself() async {
+        guard !Task.isCancelled else { return }
         if await finish() != nil { end(nil) }
     }
 

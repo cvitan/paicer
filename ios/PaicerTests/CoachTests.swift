@@ -529,6 +529,19 @@ final class CoachTests: XCTestCase {
         XCTAssertNil(store.unfinished())
     }
 
+    func testStoppingRightAfterTheTapLeavesCoachReady() async throws {
+        let script = Script(.calls(showOutline))
+        script.ahead = [wholeDraft(), .says("Ready.")]
+        let coach = await outline(script, asks: 2)
+        await coach.work?.value
+        coach.build()
+        coach.stop()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(coach.activity, .waiting)
+        XCTAssertFalse(coach.isDone)
+        XCTAssertNil(plans.plan)
+    }
+
     func testAPlanCannotBeFinishedBeforeTheTap() async throws {
         let script = Script(.calls(showOutline))
         script.ahead = [wholeDraft(), .calls(MadeUpAnswer.call("finish_plan", id: "f")), .says("More.")]

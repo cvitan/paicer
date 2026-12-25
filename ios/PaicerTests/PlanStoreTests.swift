@@ -220,6 +220,18 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(try text(current), try yaml("Spring"))
     }
 
+    func testCheckInStoppedBeforeItStartsAsksNothing() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let script = Script(.says("Good."))
+        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        review.send("Easy")
+        let work = review.work
+        review.stop()
+        await work?.value
+        XCTAssertEqual(script.questions.count, 0)
+    }
+
     func testRestoreAfterRestartRecoversAndProtectsCompletedWorkouts() throws {
         let first = store()
         try use("Spring", in: first)
