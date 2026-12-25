@@ -91,6 +91,7 @@ final class PlanStoreTests: XCTestCase {
         await review.work?.value
         let request = try XCTUnwrap(script.questions.first)
         XCTAssertTrue(request.instructions.contains("Unticked means unknown"))
+        XCTAssertTrue(request.instructions.contains("never ask whether a completed workout was done"))
         XCTAssertTrue(request.instructions.contains("# Review training progress"))
         let context = try XCTUnwrap(request.items.first?.object["content"] as? String)
         XCTAssertTrue(context.contains("Completed workout IDs: [\"w1-tue\"]"))
