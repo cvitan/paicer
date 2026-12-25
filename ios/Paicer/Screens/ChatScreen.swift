@@ -38,6 +38,7 @@ struct ChatScreen: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .onTapGesture { typingIn = nil }
             .onChange(of: coach.messages) { place.scrollTo(Self.end) }
             .onChange(of: coach.activity) { withAnimation { place.scrollTo(Self.end) } }
             .onChange(of: coach.outline) {
@@ -81,6 +82,8 @@ struct Composer: View {
     @FocusState.Binding var typingIn: Int?
     let prompt: String
     let waiting: Bool
+    /// The keyboard would cover the tabs below the chat.
+    var closesKeyboard = false
     let send: (String) -> Void
     let stop: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -100,7 +103,8 @@ struct Composer: View {
                     let isEmpty = draft.text.allSatisfy(\.isWhitespace)
                     Button {
                         send(draft.text)
-                        draft.clear(whileTyping: typingIn != nil)
+                        draft.clear(whileTyping: typingIn != nil && !closesKeyboard)
+                        if closesKeyboard { typingIn = nil }
                     } label: {
                         icon("arrow.up.circle.fill", "Send")
                     }

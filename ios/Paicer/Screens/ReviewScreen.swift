@@ -49,6 +49,7 @@ struct ReviewScreen: View {
                 Color.clear.frame(height: 1).id("end")
             }
             .scrollDismissesKeyboard(.interactively)
+            .onTapGesture { typingIn = nil }
             .onChange(of: review.messages) { place.scrollTo("end") }
             .onChange(of: review.work == nil) {
                 if let preview = review.preview {
@@ -66,7 +67,7 @@ struct ReviewScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if review.preview == nil {
                 Composer(draft: $draft, typingIn: $typingIn, prompt: "Message",
-                    waiting: review.work == nil, send: review.send, stop: review.stop)
+                    waiting: review.work == nil, closesKeyboard: true, send: review.send, stop: review.stop)
             }
         }
     }
