@@ -36,8 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: mac-apple, os: macos-latest }
-          - { name: mac-intel, os: macos-15-intel }
+          - { name: mac, os: macos-latest }
           - { name: linux-intel, os: ubuntu-latest }
           - { name: linux-arm, os: ubuntu-24.04-arm }
           - { name: windows, os: windows-latest }
@@ -87,7 +86,7 @@ jobs:
       - name: Require every package
         run: |
           ls -l dist
-          test "$(find dist -name '*.whl' | wc -l)" -eq 5
+          test "$(find dist -name '*.whl' | wc -l)" -eq 4
           test "$(find dist -name '*.tar.gz' | wc -l)" -eq 1
-          test "$(find dist -type f | wc -l)" -eq 6
+          test "$(find dist -type f | wc -l)" -eq 5
       - uses: pypa/gh-action-pypi-publish@release/v1

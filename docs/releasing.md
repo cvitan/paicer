@@ -12,7 +12,6 @@ Both marketplaces serve `plugins/paicer` directly from the default branch. Mergi
 | Package | For |
 |---|---|
 | `macosx…arm64` | Mac with an Apple chip |
-| `macosx…x86_64` | Mac with an Intel chip |
 | `manylinux…x86_64` | Linux on Intel/AMD |
 | `manylinux…aarch64` | Linux on ARM |
 | `win_amd64` | Windows on Intel/AMD |

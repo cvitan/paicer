@@ -4,9 +4,9 @@ See [Get started](../README.md#get-started) for a fresh install. The current plu
 
 ## Systems
 
-Paicer comes ready to use on a Mac, on Windows with an Intel or AMD processor, and on common Linux systems with an Intel, AMD or 64-bit ARM processor.
+Paicer comes ready to use on a Mac with an Apple chip, on Windows with an Intel or AMD processor, and on common Linux systems with an Intel, AMD or 64-bit ARM processor.
 
-On other systems, such as Alpine Linux, Windows on ARM or a 32-bit Raspberry Pi, your computer builds Paicer while installing. That needs [Rust](https://rustup.rs). Install it first, then install Paicer as usual.
+On other systems, such as a Mac with an Intel chip, Alpine Linux, Windows on ARM or a 32-bit Raspberry Pi, your computer builds Paicer while installing. That needs [Rust](https://rustup.rs). Install it first, then install Paicer as usual.
 
 ## Upgrading
 
