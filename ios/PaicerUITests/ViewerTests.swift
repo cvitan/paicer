@@ -11,6 +11,7 @@ final class ViewerTests: XCTestCase {
     private func open(_ example: String) {
         app.launchArguments = ["-today", "2026-03-05"]  // without anyone's own plan
         app.launch()
+        app.buttons["See example plans"].tap()
         app.buttons[containing: example].tap()
     }
 
@@ -46,6 +47,10 @@ final class ViewerTests: XCTestCase {
         see("Week 2 of 21")
         goBack()
         XCTAssertTrue(app.navigationBars["Example plans"].waitForExistence(timeout: 20))
+        goBack()
+        see("that fits your week")
+        XCTAssertTrue(app.buttons["Create your plan"].isHittable)
+        XCTAssertTrue(app.buttons["Open a plan file"].isHittable)
     }
 
     func testCheckInStaysUntilAnsweredAndExamplesHaveNoTicks() {
@@ -132,12 +137,17 @@ final class ViewerTests: XCTestCase {
         let openFile = app.buttons["Open a plan file"]
         // A slow Mac may still be opening the app.
         XCTAssertTrue(openFile.waitForExistence(timeout: 30), "no button")
+        scroll(to: openFile)
         let canBeTapped = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: openFile)
         let result = XCTWaiter().wait(for: [canBeTapped], timeout: 30)
         XCTAssertEqual(
             result, .completed,
             "exists: \(openFile.exists), at: \(openFile.exists ? openFile.frame : .zero), screen: \(app.windows.firstMatch.frame)")
-        app.buttons[containing: "Half marathon + triathlon"].tap()
+        app.buttons["See example plans"].tap()
+        let example = app.buttons[containing: "Half marathon + triathlon"]
+        XCTAssertTrue(example.waitForExistence(timeout: 20), "no example")
+        scroll(to: example)
+        example.tap()
         app.buttons["Next week"].tap()
         see("Week 2 of 21")
         let tempo = app.buttons[containing: "Tempo 2x15 min"]

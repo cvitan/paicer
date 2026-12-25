@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Example plans until there is a plan, and then that plan.
+/// A welcome until there is a plan, and then that plan.
 struct RootScreen: View {
     let store: PlanStore
     let creating: Creating
@@ -25,7 +25,7 @@ struct RootScreen: View {
             switch store.state {
             case .none:
                 NavigationStack {
-                    ExamplesScreen(files: PlanFiles(store: store, opened: showCurrentWeek))
+                    WelcomeScreen(files: PlanFiles(store: store, opened: showCurrentWeek))
                 }
             case .plan(let plan):
                 NavigationStack {

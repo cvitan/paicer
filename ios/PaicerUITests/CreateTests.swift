@@ -189,6 +189,7 @@ final class CreateTests: XCTestCase {
 
     func testAConversationGoesOnLater() {
         start("first-5k", "-connected", "yes")
+        tap("See example plans")
         app.buttons[containing: "First 5K"].tap()
         tap("Create your plan")
         write("My first 5K")

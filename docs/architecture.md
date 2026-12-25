@@ -123,7 +123,8 @@ It holds no plan rules. `Plan.swift` gives Swift names to what `openPlan` return
 
 | Screen | Shows |
 |---|---|
-| Example plans | The examples, with weekdays instead of dates, **Create your plan** and **Open a plan file**. The first screen until there is a plan |
+| Welcome | What Paicer does, with a sample week, **Create your plan**, **See example plans** and **Open a plan file**. The first screen until there is a plan |
+| Example plans | The examples, with weekdays instead of dates |
 | Week and Plan | Your own plan opens on the current week, marks today and shows completion. Examples have no ticks or Coach tab |
 | Workout | Steps, legs or exercises, the race strategy, the description and the same checkmark as on Week |
 | Coach | A conversation about the active plan, weekly check-ins and proposed changes |
