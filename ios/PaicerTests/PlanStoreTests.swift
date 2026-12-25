@@ -531,6 +531,94 @@ final class PlanStoreTests: XCTestCase {
             try text(old.appendingPathComponent("Summer 2026-12-23.yaml")), try yaml("Summer"))
     }
 
+    func testExternalRescheduleCannotReuseTicksEvenAfterRestart() throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-tue")
+        let moved = try yaml("Spring").replacingOccurrences(of: "2027-01-04", with: "2027-04-05")
+        try Data(moved.utf8).write(to: current)
+        for _ in 0..<2 {
+            guard case .broken(let problems, true) = store().state else { return XCTFail() }
+            XCTAssertEqual(problems.first?.code, "history_conflict")
+            XCTAssertEqual(problems.dropFirst().map(\.path), ["Week 1 · Jan 5 · 6 x 1 min run"])
+            XCTAssertEqual(try text(current), moved)
+        }
+        let again = store()
+        try again.restore()
+        XCTAssertEqual(again.history.ticks, first.history.ticks)
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+        XCTAssertEqual(try text(old.appending(path: XCTUnwrap(oldNames().first))), moved)
+    }
+
+    func testUnavailableHistoryDoesNotAdvanceTheLastGoodPlan() throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-thu")
+        let history = root.appending(path: "Support/Coach/Training.json")
+        let saved = try Data(contentsOf: history)
+        try Data().write(to: history)
+        let edited = try yaml("Spring").replacingOccurrences(of: edit.old, with: edit.new)
+        try Data(edited.utf8).write(to: current)
+        let again = store()
+        XCTAssertTrue(again.historyUnavailable)
+        XCTAssertNotNil(again.plan)
+        try saved.write(to: history)
+        again.reload()
+        guard case .broken(_, true) = again.state else { return XCTFail() }
+        try again.restore()
+        XCTAssertEqual(try text(current), try yaml("Spring"))
+        XCTAssertEqual(again.history.ticks, first.history.ticks)
+    }
+
+    func testExternalFutureEditKeepsExistingHistory() throws {
+        let first = store()
+        try use("Spring", in: first)
+        try first.toggle("w1-tue")
+        let edited = try yaml("Spring").replacingOccurrences(of: edit.old, with: edit.new)
+        try Data(edited.utf8).write(to: current)
+        first.reload()
+        XCTAssertEqual(first.yaml, edited)
+        XCTAssertNotNil(first.plan)
+        XCTAssertEqual(store().history.ticks, first.history.ticks)
+    }
+
+    func testFilesCanCorrectEarlierDaysThatAreNotTicked() throws {
+        func later() -> PlanStore {
+            PlanStore(documents: documents, support: root.appendingPathComponent("Support"),
+                today: { "2027-01-20" })
+        }
+        let first = later()
+        try use("Spring", in: first)
+        try first.toggle("w1-tue")
+        try first.ask(about: 1)
+        try first.remember(Message(id: UUID(), isCoach: false, text: "I walked on Thursday."))
+        let edited = try yaml("Spring").replacingOccurrences(of: "6 x 1 min run again", with: "Walked")
+        try Data(edited.utf8).write(to: current)
+        let again = later()
+        XCTAssertEqual(again.yaml, edited)
+        XCTAssertNotNil(again.plan)
+        XCTAssertEqual(again.history.ticks, first.history.ticks)
+        XCTAssertEqual(again.history.messages?.count, 1)
+    }
+
+    func testAUselessLastGoodCopyDoesNotBlockAnEdit() throws {
+        let lastGood = root.appending(path: "Support/Last good plan.yaml")
+        let edited = try yaml("Spring").replacingOccurrences(of: edit.old, with: edit.new)
+        for isMissing in [true, false] {
+            let first = store()
+            try use("Spring", in: first)
+            try first.toggle("w1-thu")
+            // An older version of the app may have accepted what this one doesn't.
+            try isMissing ? FileManager.default.removeItem(at: lastGood)
+                : Data("schema_version: 1".utf8).write(to: lastGood)
+            try Data(edited.utf8).write(to: current)
+            let again = store()
+            XCTAssertNotNil(again.plan)
+            XCTAssertEqual(again.history.ticks, first.history.ticks)
+            XCTAssertEqual(try text(lastGood), edited)
+        }
+    }
+
     func testAChangeFromOutsideIsReadAgain() throws {
         let store = store()
         try use("Spring", in: store)

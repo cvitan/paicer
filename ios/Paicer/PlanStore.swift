@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PaicerCore
 
 /// A plan that was read and checked, but is not the current one yet.
 struct Candidate {
@@ -137,9 +138,10 @@ final class PlanStore {
         do {
             let found = try Self.read(current)
             loadHistory(for: found.plan.id)
+            if !historyUnavailable { try checkExternalEdit(found) }
             yaml = found.yaml
             state = .plan(found.plan)
-            keepAsLastGood(found.yaml)
+            if !historyUnavailable { keepAsLastGood(found.yaml) }
         } catch let error as PlanProblems {
             state = .broken(error.problems, canRestore: canRestore)
         } catch {
@@ -147,6 +149,26 @@ final class PlanStore {
                 code: "unreadable_file", path: "$", message: error.localizedDescription)
             state = .broken([problem], canRestore: canRestore)
         }
+    }
+
+    /// Files can replace a plan while the app is closed. Check before advancing
+    /// the last good copy, so a conflict can still be resolved after a restart.
+    private func checkExternalEdit(_ found: Candidate) throws {
+        let checkedIn = (history.checkedIn ?? []).sorted()
+        guard !history.ticks.isEmpty || !checkedIn.isEmpty,
+            // Without a last good copy there is nothing to compare, and reload() makes one.
+            let previous = try? Data(contentsOf: lastGood),
+            !previous.elementsEqual(found.yaml.utf8)
+        else { return }
+        let json = historyConflicts(current: String(decoding: previous, as: UTF8.self),
+            proposed: found.yaml, ticks: history.ticks.keys.sorted(),
+            checkedIn: checkedIn.compactMap(UInt32.init(exactly:)))
+        let conflicts = try JSONDecoder().decode([Problem].self, from: Data(json.utf8))
+        guard !conflicts.isEmpty else { return }
+        throw PlanProblems(problems: [Problem(code: "history_conflict", path: "$",
+            message: "The edited file conflicts with your training history. "
+                + "Undo the changes below, restore the last good version, or open the edited file "
+                + "as a new plan to start with empty history.")] + conflicts)
     }
 
     /// Keep the plan readable if private storage is unavailable. Don't overwrite

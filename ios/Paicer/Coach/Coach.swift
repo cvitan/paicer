@@ -508,7 +508,7 @@ final class Coach {
             if conversation.mayBuild { return "The outline is accepted already. Continue building." }
             if isAhead { return "The athlete is still reading the outline. Continue with the draft for it." }
             guard let outline = call.outline else {
-                return "Not shown. It needs a title and at least one training day."
+                return "Not shown. Give a title, week count, Monday start date and one description per distinct training day."
             }
             conversation.outline = outline
             end(nil)
@@ -535,8 +535,9 @@ final class Coach {
     private func check(_ draft: String) async -> String? {
         doing = .checking
         progress.checks()
+        let schedule = outline?.schedule
         let finished = await times.phone {
-            await Task.detached { Finished(draft, complete: true) }.value
+            await Task.detached { Finished(draft, complete: true, schedule: schedule) }.value
         }
         guard !Task.isCancelled else { return nil }
         conversation.draft = draft
@@ -554,7 +555,10 @@ final class Coach {
         // Fixing one problem after another is fine. Getting nowhere is not.
         failedChecks = count < lastProblems ? 1 : failedChecks + 1
         lastProblems = count
+        // A draft that only differs from the outline is a valid plan, so the short form works.
+        let isValidPlan = finished.problems.allSatisfy { $0.code == "outline_mismatch" }
         let writesOut = failedChecks >= Self.mostFailedShortChecks && draft.hasPrefix("recipe:")
+            && !isValidPlan
         return Self.answer(finished.problems, writesOut: writesOut)
     }
 
@@ -580,8 +584,9 @@ final class Coach {
         doing = .checking
         progress.checks()
         let draft = conversation.draft
+        let schedule = outline?.schedule
         let result = await times.phone {
-            await Task.detached { Finished.candidate(draft) }.value
+            await Task.detached { Finished.candidate(draft, schedule: schedule) }.value
         }
         guard !Task.isCancelled else { return nil }
         times.checked(failed: (try? result.get()) == nil)
@@ -678,7 +683,7 @@ private struct Finished {
     /// The ordinary plan the text stands for. Only this is saved.
     private let yaml: String
 
-    init(_ draft: String, complete: Bool) {
+    init(_ draft: String, complete: Bool, schedule: Outline.Schedule? = nil) {
         struct Answer: Decodable {
             let text, yaml: String
             let weeks: [DraftWeek]
@@ -689,8 +694,13 @@ private struct Finished {
         text = answer?.text ?? ""
         yaml = answer?.yaml ?? ""
         weeks = answer?.weeks ?? []
-        problems = answer?.errors
-            ?? [Problem(code: "internal_error", path: "$", message: "This draft can't be read.")]
+        var errors = answer?.errors
+        if let schedule, errors?.isEmpty == true {
+            let json = checkOutline(yaml: yaml, weeks: schedule.weeks, start: schedule.start,
+                days: schedule.weekdays, units: schedule.units)
+            errors = try? JSONDecoder().decode([Problem].self, from: Data(json.utf8))
+        }
+        problems = errors ?? [Problem(code: "internal_error", path: "$", message: "This draft can't be read.")]
     }
 
     /// Away from the main thread, because a long plan takes a moment.
@@ -700,8 +710,8 @@ private struct Finished {
 
     /// The whole draft as a plan to save. One with problems is none, even if
     /// its first weeks can be shown.
-    static func candidate(_ draft: String) -> Result<Candidate, Error> {
-        let whole = Finished(draft, complete: true)
+    static func candidate(_ draft: String, schedule: Outline.Schedule?) -> Result<Candidate, Error> {
+        let whole = Finished(draft, complete: true, schedule: schedule)
         guard whole.problems.isEmpty else { return .failure(PlanProblems(problems: whole.problems)) }
         return Result { Candidate(yaml: whole.yaml, plan: try Plan.read(whole.yaml)) }
     }

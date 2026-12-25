@@ -67,6 +67,9 @@ Plans name exercises by id, such as `barbell_back_squat`. There are 1,846 of the
 |---|---|
 | `check` | Every problem in a plan |
 | `open` | The problems, or the plan with a `computed` object wherever a date or text has to be worked out |
+| `check_outline` | Differences from the schedule accepted for a new plan |
+| `outline_dates` | The first and last day of an outline, such as `Jan 4 – Feb 28` |
+| `history_conflicts` | Ticked workouts and weeks with a check-in that an edited file would change |
 | `compare` | Changes grouped by week, or problems with the plans or training history |
 | `show` | What `paicer plan show --json` prints |
 | `drafted` | Which weeks of a half-written plan are finished, and its text up to there |
@@ -110,7 +113,7 @@ It also returns the problem `internal_error` for a bug of its own, so it cannot 
 
 **Saved cases** in `core/tests/cases/` hold plans with the answers the core must give, and the documents for the example plans. Every language reads the same files. The answers come from before the rules moved to Rust, so they also prove that the move changed nothing. After changing a rule on purpose, run `scripts/save_cases.py` and check that only the cases you meant to change did. Another test damages plans at random and makes sure the core always answers with a problem, never with a crash.
 
-**From Swift**, the same functions are `checkPlan`, `openPlan`, `comparePlans`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
+**From Swift**, the same functions are `checkPlan`, `openPlan`, `comparePlans`, `checkOutline`, `historyConflicts`, `outlineDates`, `showPlan`, `draftedPlan`, `expandDraft`, `searchExercises`, `exerciseCategories`, `exercisesIn`, `suggest` and `convert`, in the package `PaicerCore`. UniFFI generates the Swift code, and can do the same for Kotlin. `scripts/build_swift.py` builds the package for iPhone and the simulator, and Git ignores the result. The package has its own `Cargo.lock`, so its libraries never reach the Python package.
 
 ## The iPhone app
 
@@ -141,7 +144,7 @@ The look follows the [visual guide](brand/README.md), light or dark like the pho
 | Active plan instance, ticks, finished check-ins, recent messages and undo | Private `Coach/Training.json`, excluded from backups |
 | ChatGPT sign-in | Keychain, on this phone only |
 
-The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Nothing replaces a plan before a copy of it is kept.
+The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Before carrying training history over to a changed file with the same ID, the core compares the last good version with the new one. Unlike Coach, the athlete may correct earlier days there. Only ticked workouts have to stay the same, and weeks with a check-in have to keep their dates. A last good version that is missing or no longer valid blocks nothing. A conflict names the workouts and weeks, and keeps both versions available. The athlete can restore the last good version or open the edited file as a fresh plan. While history is unavailable, the comparison and the update of the last good copy wait. Nothing replaces a plan before a copy of it is kept.
 
 ### Following a plan
 
@@ -160,7 +163,7 @@ The card comes from that comparison, in the words the app uses for workouts, suc
 1. Coach asks questions, then shows an outline as a card. While the athlete reads it, Coach already writes a draft for it. See [writing ahead](#writing-ahead).
 2. Only a tap on **Build this plan** makes a plan. The app enforces this: before the tap nothing is shown or saved, and `finish_plan` is not offered and is refused. Typing anything, even "yes", is no agreement. Without a card on the screen, all the tools that write are refused.
 3. Coach writes the short form. The app hands it the guides it needs and `Coach/Short.md`, which explains the short form, because each file it asks for itself is another request. The app keeps the text for corrections and for going on, and saves only the plan the core makes from it. After three failed checks in a row it asks for an ordinary plan instead, which always works too, also in older conversations. While Coach writes, the core says which weeks are finished, and after the tap the app saves them. After an interruption the athlete can continue from there. Building never goes on by itself.
-4. The core checks each draft. Only a plan without problems can be finished, and `PlanStore` keeps the plan it replaces.
+4. The core checks each draft. A new outline carries the week count, first Monday, ordered training slots and units that the app uses to show the card. Rust checks the expanded draft against these values after writing and again before saving, including any phase overrides. Older saved outlines with only display text still use ordinary validation. Only a plan without problems can be finished, and `PlanStore` keeps the plan it replaces.
 
 Coach's tools read the skill's guides, look up exercises and change the draft. None of them reaches the network, other files or Garmin. Coach stops after 40 requests for one message, or 5 checks in a row that don't get better.
 

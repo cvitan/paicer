@@ -351,6 +351,47 @@ fn index<'a>(data: &'a V, today: &str, ticks: &[String]) -> BTreeMap<Key, Entry<
     entries
 }
 
+/// Recorded training that a plan edited outside the app would change. The athlete
+/// may correct earlier days there, so only ticked workouts are protected, and
+/// weeks with a check-in have to stay the same calendar weeks.
+pub(super) fn conflicts(
+    current: &str,
+    proposed: &str,
+    ticks: &[String],
+    checked_in: &[u32],
+) -> Vec<Problem> {
+    // An older copy that no longer validates, or is another plan, proves nothing.
+    let (Ok(current), Ok(proposed)) = (opened(current), opened(proposed)) else { return vec![] };
+    let id = |data: &V| data.get("plan").unwrap().get("id").unwrap().text();
+    if id(&current) != id(&proposed) {
+        return vec![];
+    }
+    // No day is before an empty date, so only ticks protect anything.
+    let before = index(&current, "", ticks);
+    let after = index(&proposed, "", ticks);
+    let mut errors = vec![];
+    for key in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+        let (a, b) = (before.get(key), after.get(key));
+        let either = a.or(b).unwrap();
+        let start = |entry: Option<&Entry>| entry.and_then(|e| e.fields.get("starts").cloned());
+        let (location, message) =
+            if either.protected && a.map(|e| &e.fields) != b.map(|e| &e.fields) {
+                let location = format!("Week {} · {}", key.0, either.title);
+                (location, "This workout is marked done, but the file changes it.")
+            } else if key.1.is_empty()
+                && checked_in.iter().any(|week| *week as usize == key.0)
+                && start(a) != start(b)
+            {
+                let message = "This week has a check-in, but the file moves or removes it.";
+                (format!("Week {}", key.0), message)
+            } else {
+                continue;
+            };
+        errors.push(Problem::new("protected_history", location, message));
+    }
+    errors
+}
+
 pub(super) fn changes(
     current: &str,
     proposed: &str,

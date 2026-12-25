@@ -137,16 +137,18 @@ enum Tool: String, CaseIterable {
             return function(
                 "Show the proposed plan as a card with the button Build this plan. "
                     + "title: the goal, such as 10K under 60 minutes. "
-                    + "when: length and dates, such as 9 weeks · Dec 28 – Feb 28. "
-                    + "days: a line for each training day: its short name and at most eight words, "
-                    + "such as Mon: full-body strength. "
+                    + "weeks: total number of weeks. start: first Monday as YYYY-MM-DD. "
+                    + "weekdays: training slots, Monday 1 through Sunday 7, in plan order. "
+                    + "days: one short description per slot in the same order, without day names. "
                     + "progression: one short sentence, such as 15 km a week, building to 24 km. "
-                    + "units and hasStrength are not on the card: the units you agreed on, "
+                    + "units and hasStrength: the units you agreed on, "
                     + "and whether the plan has any strength sessions.",
                 [
                     "units": ["type": "string", "enum": ["metric", "imperial"]] as [String: Any],
                     "hasStrength": ["type": "boolean"],
-                    "title": text, "when": text, "progression": text,
+                    "title": text, "start": text, "progression": text,
+                    "weeks": ["type": "integer"],
+                    "weekdays": ["type": "array", "items": ["type": "integer"]] as [String: Any],
                     "days": ["type": "array", "items": text] as [String: Any],
                 ])
         case .writeDraft:
@@ -217,7 +219,22 @@ struct ToolCall {
             title: self["title"], when: self["when"], days: fields["days"] as? [String] ?? [],
             progression: self["progression"], units: fields["units"] as? String,
             hasStrength: fields["hasStrength"] as? Bool)
-        return new.title.isEmpty || new.days.isEmpty ? nil : new
+        guard !new.title.isEmpty, !new.days.isEmpty else { return nil }
+        // A saved call from before schedules were structured.
+        if fields["when"] != nil, fields["weeks"] == nil { return new }
+        guard let schedule = try? JSONDecoder().decode(Outline.Schedule.self,
+            from: JSONSerialization.data(withJSONObject: fields)),
+            schedule.weeks > 0, schedule.weekdays.count == new.days.count,
+            Set(schedule.weekdays).count == new.days.count,
+            schedule.weekdays.allSatisfy({ (1...7).contains($0) }),
+            let dates = outlineDates(start: schedule.start, weeks: schedule.weeks)
+        else { return nil }
+        let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        let rows = zip(schedule.weekdays, new.days).map { "\(names[Int($0) - 1]): \($1)" }
+        let length = schedule.weeks == 1 ? "1 week" : "\(schedule.weeks) weeks"
+        return Outline(title: new.title, when: "\(length) · \(dates)",
+            days: rows, progression: new.progression, units: schedule.units,
+            hasStrength: new.hasStrength, schedule: schedule)
     }
 
     func answer(_ text: String) -> Item {

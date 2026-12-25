@@ -129,6 +129,28 @@ pub fn compare(current: &str, proposed: &str, today: &str, ticks: &[String]) -> 
     .to_string()
 }
 
+/// The recorded training a plan edited in Files would change, if any.
+pub fn history_conflicts(
+    current: &str,
+    proposed: &str,
+    ticks: &[String],
+    checked_in: &[u32],
+) -> String {
+    let result = safely(|| Ok(compare::conflicts(current, proposed, ticks, checked_in)));
+    listed(result.unwrap_or_else(|bug| bug)).to_string()
+}
+
+/// `Jan 4 – Feb 28`, the first and last day of a plan that isn't written yet.
+/// Nothing unless it starts on a Monday and has weeks.
+pub fn outline_dates(start: &str, weeks: u32) -> Option<String> {
+    let first = dates::Day::read(start)?;
+    if weeks == 0 || first.next_monday().iso() != start {
+        return None;
+    }
+    let last = first.plus(i64::from(weeks) * 7 - 1);
+    last.exists().then(|| dates::phase_range(first, last))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +161,62 @@ mod tests {
         let problem = answer.unwrap_err();
         assert_eq!((problem[0].code, problem[0].path.as_str()), ("internal_error", "$"));
         assert_eq!(safely(|| Ok(5)).unwrap(), 5);
+    }
+}
+
+/// Additional checks for a new plan made from an accepted Coach outline.
+/// Ordinary plans have no fixed length or weekly schedule.
+pub fn check_outline(yaml: &str, weeks: u32, start: &str, days: &[u32], units: &str) -> String {
+    let result = safely(|| {
+        let data = checks::valid_plan(yaml)?;
+        let plan = data.get("plan").unwrap();
+        let phases = checks::rows(&data, "phases");
+        let count: usize = phases.iter().map(|p| checks::rows(p, "weeks").len()).sum();
+        let mut errors = Vec::new();
+        let mut mismatch = |path: &str, message: String| {
+            errors.push(Problem::new("outline_mismatch", path, message));
+        };
+        if count != weeks as usize {
+            mismatch("$.phases", format!("The agreed plan has {weeks} weeks. Found {count}."));
+        }
+        if dates::Day::read(plan.get("start_date").unwrap().str()).unwrap().next_monday().iso()
+            != start
+        {
+            mismatch("$.plan.start_date", format!("Start week 1 on {start}."));
+        }
+        if plan.get("units").unwrap().str() != units {
+            mismatch("$.plan.units", format!("Use the agreed {units} units."));
+        }
+        for (i, node) in
+            std::iter::once(plan.as_ref()).chain(phases.iter().map(|p| p.as_ref())).enumerate()
+        {
+            if let Some(slots) = node.get("training_days") {
+                if !slots.list().iter().map(|d| d.int()).eq(days.iter().copied().map(i128::from)) {
+                    let path =
+                        if i == 0 { "$.plan".into() } else { format!("$.phases[{}]", i - 1) };
+                    mismatch(
+                        &format!("{path}.training_days"),
+                        format!("Keep the agreed slots {days:?}. Leave unused slots empty."),
+                    );
+                }
+            }
+        }
+        Ok(errors)
+    });
+    listed(result.unwrap_or_else(|errors| errors)).to_string()
+}
+
+#[test]
+fn outline_checks_the_whole_schedule_including_overrides() {
+    let yaml = include_str!("../../examples/first-5k.yaml");
+    let check = |text: &str| check_outline(text, 8, "2027-01-04", &[2, 4, 7], "metric");
+    assert_eq!(check(yaml), "[]");
+    assert_eq!(check(&yaml.replace("2027-01-04", "2027-01-02")), "[]");
+    assert!(check(yaml.split("      - week: 3").next().unwrap()).contains("Found 2"));
+    assert!(check(&yaml.replace("phase: 1", "phase: 1\n    training_days: [1, 4, 7]"))
+        .contains("$.phases[0].training_days"));
+    let wrong = check_outline(yaml, 8, "2027-02-01", &[1, 4, 7], "imperial");
+    for field in ["start_date", "training_days", "units"] {
+        assert!(wrong.contains(field));
     }
 }
