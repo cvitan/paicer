@@ -86,6 +86,7 @@ final class CreateTests: XCTestCase {
         app.tabBars.buttons["Week"].tap()
         see("Sunday run and walk")
         see("2 of 3 workouts complete")
+        XCTAssertFalse(app.buttons[containing: "How did week 1 go?"].exists)
         tap("Settings")
         app.buttons[containing: "Undo last change"].tap()
         app.alerts.buttons["Undo"].tap()

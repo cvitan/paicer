@@ -132,10 +132,19 @@ struct TitleAndDetail: View {
     var detailLines: Int?
     /// Blue is for what to do in a workout. Everything else is gray.
     var isData = false
+    var isOptional = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title)
+            if isOptional {
+                // Beside the title, or below one that needs the whole width.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { Text(title); OptionalLabel() }
+                    VStack(alignment: .leading, spacing: 3) { Text(title); OptionalLabel() }
+                }
+            } else {
+                Text(title)
+            }
             if !detail.isEmpty {
                 Text(detail).font(.subheadline).monospacedDigit()
                     .foregroundStyle(isData ? Color.data : Color.muted)
@@ -143,6 +152,18 @@ struct TitleAndDetail: View {
             }
         }
         .multilineTextAlignment(.leading)
+    }
+}
+
+/// Marks a workout the athlete can leave out.
+struct OptionalLabel: View {
+    var body: some View {
+        Text("Optional")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.muted)
+            .fixedSize()
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .overlay { Capsule().strokeBorder(Color.muted.opacity(0.5)) }
     }
 }
 

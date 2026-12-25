@@ -138,14 +138,14 @@ The look follows the [visual guide](brand/README.md), light or dark like the pho
 | Plans it replaced | `Old plans/` next to it |
 | Last version without problems | Private app storage |
 | Conversation and draft, and the conversation behind the last plan made here | `Coach/` in private app storage, left out of backups |
-| Active plan instance, ticks, dismissed check-in, recent messages and undo | Private `Coach/Training.json`, excluded from backups |
+| Active plan instance, ticks, finished check-ins, recent messages and undo | Private `Coach/Training.json`, excluded from backups |
 | ChatGPT sign-in | Keychain, on this phone only |
 
 The app reads the plan again whenever it comes to the front, because the file can be changed from outside. Nothing replaces a plan before a copy of it is kept.
 
 ### Following a plan
 
-Opening or creating a plan starts a fresh instance even when its public ID repeats. Each tick records a workout ID and the time on the phone. Double sessions are independent, and the YAML stays unchanged. If private history cannot be read, the plan stays visible while checkmarks and Coach pause until a retry succeeds. If a new plan opens while storage is unavailable, a flag in app settings tells the next launch to start fresh even for a repeated ID. Restoring the last good version reloads its history. Week counts all sessions. A check-in appears on Sunday or when all required workouts are ticked. The latest invitation follows the athlete into the next week until opened, dismissed or replaced. Coach can start a check-in for any week.
+Opening or creating a plan starts a fresh instance even when its public ID repeats. A week can be ticked from its first day, in any order. Each tick records a workout ID and the time on the phone. Double sessions are independent, and the YAML stays unchanged. If private history cannot be read, the plan stays visible while checkmarks and Coach pause until a retry succeeds. If a new plan opens while storage is unavailable, a flag in app settings tells the next launch to start fresh even for a repeated ID. Restoring the last good version reloads its history. Week counts all sessions. A check-in appears on Sunday or when all required workouts are ticked. It stays below the workouts, also in the next week, until the athlete replies or a newer one replaces it. Coach can start a check-in for any week that has begun and has none yet. A week counts as done once the athlete replies.
 
 `Review` uses the same connection and composer as creation, with the plugin's bundled `review-progress` instructions for self-reports. Opening a check-in asks about effort locally. Sending a message includes the current YAML with its reviews, completed IDs, today's date and up to 40 recent messages. An unticked session has unknown status. Coach discusses what differed and next week's constraints, with no Garmin access.
 

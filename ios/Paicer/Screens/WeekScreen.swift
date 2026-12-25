@@ -35,7 +35,7 @@ struct WeekScreen: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 6)
             }
-            WeekBar(title: weekTitle, week: $week, count: plan.weeks.count)
+            WeekBar(title: weekTitle, dates: dated ? plan.weeks[week].dates : nil, week: $week, count: plan.weeks.count)
                 .padding([.horizontal, .top], 16)
             // Pages, so that swiping sideways changes the week.
             ScrollView(.horizontal) {
@@ -62,24 +62,29 @@ struct WeekScreen: View {
 
     private var weekTitle: String {
         let number = plan.weeks[week].number
-        return dated
-            ? "Week \(number) · \(plan.weeks[week].dates)" : "Week \(number) of \(plan.weeks.count)"
+        return dated ? "Week \(number)" : "Week \(number) of \(plan.weeks.count)"
     }
 }
 
 private struct WeekBar: View {
     let title: String
+    /// Below the title. A plan without dates has none.
+    let dates: String?
     @Binding var week: Int
     let count: Int
 
     var body: some View {
         HStack {
             step("Previous week", "chevron.left", to: week - 1)
-            Text(title)
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                Text(title).font(.headline)
+                if let dates { Text(dates).font(.footnote).foregroundStyle(Color.muted) }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement()
+            .accessibilityLabel(dates.map { "\(title) · \($0)" } ?? title)
+            .accessibilityAddTraits(.isHeader)
             step("Next week", "chevron.right", to: week + 1)
         }
         .foregroundStyle(Color.ink)
@@ -111,39 +116,11 @@ struct WeekPage: View {
     let checkIn: (Int) -> Void
     let current: Bool
     @Environment(Creating.self) private var creating
-    @State private var failed = false
     /// This was the last week of the plan, and it is over.
     var hasEnded = false
 
     var body: some View {
         Page {
-            if let store, creating.review.canBegin, let number = store.invitation(on: today), current || number == week.number {
-                HStack(spacing: 4) {
-                    Button { checkIn(number) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "bubble.left").font(.title2)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("How did week \(number) go?").font(.headline)
-                                Text("Check in with Coach").font(.subheadline)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    Button {
-                        do { try store.dismiss(number) } catch { failed = true }
-                    } label: {
-                        Image(systemName: "xmark").font(.title3.weight(.semibold))
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Dismiss check-in")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.data)
-                .card(Color.data.opacity(0.11))
-                .alert("Couldn't dismiss check-in", isPresented: $failed) { Button("OK") {} }
-            }
             ForEach(week.inDayOrder) { workout in
                 let isToday = dated && workout.date == today
                 HStack(spacing: 4) {
@@ -155,9 +132,28 @@ struct WeekPage: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    if let store { Tick(store: store, workout: workout) }
+                    if let store, store.canTick(workout.id) { Tick(store: store, workout: workout) }
                 }
                 .card(outlined: isToday)
+            }
+            // Below the workouts, so that it moves nothing when the last one is ticked.
+            if let store, creating.review.canBegin, let number = store.invitation(on: today), current || number == week.number {
+                Button { checkIn(number) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "bubble.left").font(.title2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("How did week \(number) go?").font(.headline)
+                            Text("Check in with Coach").font(.subheadline)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.data)
+                .card(Color.data.opacity(0.11))
             }
             MarkdownView(week.description)
                 .font(.subheadline)
@@ -185,7 +181,7 @@ private struct WorkoutRow: View {
                 dayColumn
                 Rectangle().fill(Color.divider).frame(width: 1)
             }
-            TitleAndDetail(title: workout.name, detail: detail, detailLines: 3)
+            TitleAndDetail(title: workout.name, detail: summary, detailLines: 3, isOptional: workout.optional)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -214,10 +210,6 @@ private struct WorkoutRow: View {
         .accessibilityLabel(day)
     }
 
-    private var detail: String {
-        // A summary can be the start of the description, which is Markdown.
-        let summary = String(inline(workout.summary).characters)
-        let parts = [workout.optional ? "Optional" : "", summary]
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
+    /// It can be the start of the description, which is Markdown.
+    private var summary: String { String(inline(workout.summary).characters) }
 }

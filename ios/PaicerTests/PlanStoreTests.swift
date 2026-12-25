@@ -66,15 +66,13 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertTrue(store().history.ticks.isEmpty)
     }
 
-    func testInvitationCarriesOverAndDismissalSurvivesRestart() throws {
+    func testInvitationCarriesOverUntilTheNextWeekIsDone() throws {
         let first = store()
         try use("Spring", in: first)
         XCTAssertNil(first.invitation(on: "2027-01-09"))
         XCTAssertEqual(first.invitation(on: "2027-01-10"), 1)
         XCTAssertEqual(store().invitation(on: "2027-01-11"), 1)
         XCTAssertEqual(first.invitation(on: "2027-01-17"), 2)
-        try first.dismiss(1)
-        XCTAssertNil(store().invitation(on: "2027-01-11"))
         for id in ["w2-tue", "w2-thu", "w2-sun"] { try first.toggle(id) }
         XCTAssertEqual(store().invitation(on: "2027-01-12"), 2)
     }
@@ -84,11 +82,12 @@ final class PlanStoreTests: XCTestCase {
         try use("Spring", in: first)
         try first.toggle("w1-tue")
         let script = Script(.says("What changed?"))
-        let review = Review(plans: first, answers: script, today: { "2027-01-10" })
+        let review = Review(plans: first, answers: script)
         review.begin(1)
         XCTAssertTrue(script.questions.isEmpty)
-        XCTAssertNil(first.invitation(on: "2027-01-10"))
+        XCTAssertEqual(first.invitation(on: "2027-01-10"), 1, "opening it is not an answer")
         review.send("It felt easy.")
+        XCTAssertNil(store().invitation(on: "2027-01-10"))
         await review.work?.value
         let request = try XCTUnwrap(script.questions.first)
         XCTAssertTrue(request.instructions.contains("Unticked means unknown"))
@@ -113,7 +112,7 @@ final class PlanStoreTests: XCTestCase {
             "edits": [["old": edit.old, "new": edit.new]]
         ])
         let script = Script(.calls(call), .calls(call))
-        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        let review = Review(plans: first, answers: script)
         review.send("Rename Thursday")
         await review.work?.value
         let rejected = try XCTUnwrap(review.preview)
@@ -211,7 +210,7 @@ final class PlanStoreTests: XCTestCase {
         try first.toggle("w1-thu")
         let script = Script(.calls(MadeUpAnswer.call("finish_plan")), .calls(MadeUpAnswer.call(
             "propose_change", ["edits": [["old": edit.old, "new": edit.new]]])))
-        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        let review = Review(plans: first, answers: script)
         review.send("Change Thursday")
         await review.work?.value
         XCTAssertNil(review.preview)
@@ -220,11 +219,64 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(try text(current), try yaml("Spring"))
     }
 
+    func testCheckInsAreForStartedWeeksWithoutOne() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        XCTAssertEqual(first.checkIns(on: "2027-01-03").map(\.number), [])
+        XCTAssertEqual(first.checkIns(on: "2027-01-04").map(\.number), [1])
+        XCTAssertEqual(first.checkIns(on: "2027-01-20").map(\.number), [3, 2, 1])
+
+        let review = Review(plans: first, answers: Script(.says("Good."), .says("Sure.")))
+        // Opening one is not doing it, and only the last one opened gets the reply.
+        review.begin(1)
+        review.begin(2)
+        XCTAssertEqual(first.checkIns(on: "2027-01-20").map(\.number), [3, 2, 1])
+        review.send("Easy")
+        await review.work?.value
+        XCTAssertEqual(first.checkIns(on: "2027-01-20").map(\.number), [3, 1])
+        review.send("Can I swap two days?")
+        await review.work?.value
+        XCTAssertEqual(store().checkIns(on: "2027-01-20").map(\.number), [3, 1])
+    }
+
+    func testAWeekOpensForTicksAndCheckInsWhenItStarts() throws {
+        var day = "2027-01-03"
+        let first = PlanStore(
+            documents: documents, support: root.appendingPathComponent("Support"), today: { day })
+        try use("Spring", in: first)
+        XCTAssertFalse(first.canTick("w1-tue"))
+        // Ticked by an earlier version of the app, so it can be unticked.
+        for workout in first.plan!.weeks[0].workouts { try first.toggle(workout.id) }
+        XCTAssertTrue(first.canTick("w1-tue"))
+        XCTAssertNil(first.invitation(on: day))
+        try first.toggle("w1-tue")
+        XCTAssertFalse(first.canTick("w1-tue"))
+
+        day = "2027-01-04"
+        XCTAssertTrue(first.canTick("w1-tue"), "any day of the week")
+        XCTAssertTrue(first.canTick("w1-sun"))
+        XCTAssertFalse(first.canTick("w2-tue"))
+        XCTAssertNil(first.invitation(on: day))
+        try first.toggle("w1-tue")
+        XCTAssertEqual(first.invitation(on: day), 1)
+    }
+
+    func testAnEarlyCheckInIsNotAskedForAgain() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let review = Review(plans: first, answers: Script(.says("Good.")))
+        review.begin(1)
+        review.send("Easy so far")
+        await review.work?.value
+        XCTAssertNil(first.invitation(on: "2027-01-10"))
+        XCTAssertEqual(first.invitation(on: "2027-01-17"), 2)
+    }
+
     func testCheckInStoppedBeforeItStartsAsksNothing() async throws {
         let first = store()
         try use("Spring", in: first)
         let script = Script(.says("Good."))
-        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        let review = Review(plans: first, answers: script)
         review.send("Easy")
         let work = review.work
         review.stop()
@@ -337,7 +389,7 @@ final class PlanStoreTests: XCTestCase {
         try use("Spring", in: first)
         let gate = Gate()
         let script = Script(.opens(MadeUpAnswer.message("What changed?"), after: 7, gate))
-        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        let review = Review(plans: first, answers: script)
         review.send("Easy")
         for _ in 0..<100 where gate.then == nil { await Task.yield() }
         XCTAssertFalse(review.canBegin)
@@ -357,7 +409,7 @@ final class PlanStoreTests: XCTestCase {
         let call = MadeUpAnswer.call("propose_change", ["edits": [["old": edit.old, "new": edit.new]]])
         let guide = MadeUpAnswer.call("read_guide", ["name": "plan-authoring.md"], id: "other")
         let script = Script(.items([guide, call]), .calls(call))
-        let review = Review(plans: first, answers: script, today: { "2026-12-23" })
+        let review = Review(plans: first, answers: script)
         review.send("Rename Thursday")
         await review.work?.value
         XCTAssertTrue(try script.lastItem(1).contains("propose_change on its own"))

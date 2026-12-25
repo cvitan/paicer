@@ -6,16 +6,14 @@ import Observation
 final class Review {
     private let plans: PlanStore
     private let answers: Answering
-    private let today: () -> String
     private(set) var work: Task<Void, Never>?
     private(set) var problem: String?
     private(set) var preview: Preview?
     private(set) var arriving = ""
 
-    init(plans: PlanStore, answers: Answering, today: @escaping () -> String) {
+    init(plans: PlanStore, answers: Answering) {
         self.plans = plans
         self.answers = answers
-        self.today = today
     }
 
     var messages: [Message] { plans.history.messages ?? [] }
@@ -31,7 +29,7 @@ final class Review {
             if messages.last?.text != text {
                 try plans.remember(Message(id: UUID(), isCoach: true, text: text))
             }
-            if plans.invitation(on: today()) == number { try plans.dismiss(number) }
+            try plans.ask(about: number)
         } catch { problem = error.localizedDescription }
     }
 
