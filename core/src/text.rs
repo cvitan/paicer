@@ -252,7 +252,7 @@ fn without_marker(line: &str) -> &str {
 
 /// One short line that says what a workout is about.
 pub fn summary(workout: &V) -> String {
-    let first_line = || {
+    key_fact(workout).unwrap_or_else(|| {
         let text = workout.get("description").map_or("", |text| text.str());
         let is_rule = |line: &str| {
             let marks = line.chars().filter(|c| !c.is_whitespace());
@@ -261,31 +261,36 @@ pub fn summary(workout: &V) -> String {
         };
         let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
         without_marker(lines.find(|line| !is_rule(line)).unwrap_or_default()).to_string()
-    };
+    })
+}
+
+/// What matters most in a workout, such as its pace. None when only the
+/// description says what it is about.
+pub fn key_fact(workout: &V) -> Option<String> {
     match workout.get("type").map_or("", |kind| kind.str()) {
-        "strength" => match exercise_names(workout).len() {
-            0 => return first_line(),
-            1 => return "1 exercise".into(),
-            count => return format!("{count} exercises"),
-        },
+        "strength" => {
+            return match exercise_names(workout).len() {
+                0 => None,
+                1 => Some("1 exercise".into()),
+                count => Some(format!("{count} exercises")),
+            };
+        }
         "multisport" => {
             let legs = rows(workout, "legs");
             let sports =
                 legs.iter().filter_map(|leg| leg.get("sport")).map(|kind| sport(kind.str()));
             let sports: Vec<&str> = sports.collect();
-            return if sports.is_empty() { first_line() } else { sports.join(" + ") };
+            return (!sports.is_empty()).then(|| sports.join(" + "));
         }
         _ => {}
     }
     if let Some(rule) = workout.get("race_strategy").and_then(|strategy| strategy.get("one_liner"))
     {
-        return rule.str().into();
+        return Some(rule.str().into());
     }
-    let aim = first_work(workout).and_then(|step| {
-        let aim = step.get("target").map(|aim| target(aim));
-        aim.or(step.get("rpe").map(|rpe| effort(rpe)))
-    });
-    aim.map_or_else(first_line, |aim| capital(&aim))
+    let step = first_work(workout)?;
+    let aim = step.get("target").map(|aim| target(aim));
+    aim.or(step.get("rpe").map(|rpe| effort(rpe))).map(|aim| capital(&aim))
 }
 
 /// The names of a workout's exercises, each once.
@@ -556,6 +561,26 @@ mod tests {
             ("{type: multisport, description: Both sports}".into(), "Both sports"),
         ] {
             assert_eq!(summary(&yaml(&workout)), want, "{workout}");
+        }
+    }
+
+    #[test]
+    fn a_key_fact_never_comes_from_the_description() {
+        for (workout, want) in [
+            ("{type: run, description: Easy, steps: [{type: work, rpe: 4}]}", Some("RPE 4")),
+            (
+                "{type: run, description: Easy, race_strategy: {one_liner: Hold back}}",
+                Some("Hold back"),
+            ),
+            (
+                "{type: multisport, description: Both, legs: [{sport: bike, steps: []}]}",
+                Some("Bike"),
+            ),
+            ("{type: swim, description: 2 km, steps: [{type: work}]}", None),
+            ("{type: strength, description: Free lifting}", None),
+            ("{type: multisport, description: Both sports}", None),
+        ] {
+            assert_eq!(key_fact(&yaml(workout)).as_deref(), want, "{workout}");
         }
     }
 }

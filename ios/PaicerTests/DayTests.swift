@@ -31,10 +31,10 @@ final class DayTests: XCTestCase {
     }
 
     func testWorkoutsInDayOrder() {
-        let workouts = [("a", nil), ("b", "2026-03-07"), ("c", "2026-03-03"), ("d", "2026-03-07")]
+        let workouts = [("a", nil), ("b", "2026-03-07"), ("c", "2026-03-03"), ("d", "2026-03-07"), ("e", nil)]
             .map { id, date in
                 Workout(
-                    id: id, name: id, description: "", sport: "Run", summary: "", optional: false,
+                    id: id, name: id, description: "", sport: "Run", keyFact: nil, optional: false,
                     date: date, content: .none, strategy: nil
                 )
             }
@@ -42,6 +42,8 @@ final class DayTests: XCTestCase {
             number: 1, description: "", start: "2026-03-02", end: "2026-03-08", dates: "",
             workouts: workouts
         )
-        XCTAssertEqual(week.inDayOrder.map(\.id), ["c", "b", "d", "a"])
+        XCTAssertEqual(week.inDayOrder.map(\.id), ["c", "b", "d", "a", "e"])
+        // Two for any day are not for the same day.
+        XCTAssertEqual(week.days.map { $0.map(\.id) }, [["c"], ["b", "d"], ["a"], ["e"]])
     }
 }

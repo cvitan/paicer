@@ -43,6 +43,17 @@ extension Week {
             (one.element.date ?? "~", one.offset) < (other.element.date ?? "~", other.offset)
         }.map(\.element)
     }
+
+    /// The workouts of one day together. Each one for any day stays alone.
+    var days: [[Workout]] {
+        inDayOrder.reduce(into: []) { days, workout in
+            if workout.date != nil, days.last?.first?.date == workout.date {
+                days[days.count - 1].append(workout)
+            } else {
+                days.append([workout])
+            }
+        }
+    }
 }
 
 /// Which week to show when the athlete comes back. A new day starts at the

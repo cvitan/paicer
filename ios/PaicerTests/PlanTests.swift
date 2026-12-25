@@ -41,7 +41,7 @@ final class PlanTests: XCTestCase {
         let tempo = try XCTUnwrap(week.workouts.first { $0.name == "Tempo 2x15 min" })
         XCTAssertEqual(tempo.sport, "Run")
         XCTAssertEqual(tempo.date, "2026-03-05")
-        XCTAssertEqual(tempo.summary, "5:10–5:40 per km")
+        XCTAssertEqual(tempo.keyFact, "5:10–5:40 per km")
         XCTAssertFalse(tempo.optional)
         XCTAssertEqual(tempo.content, .steps([
             .one(label: "Warm-up", text: "2 km · heart rate zone 2"),
@@ -51,6 +51,32 @@ final class PlanTests: XCTestCase {
             ]),
             .one(label: "Cool-down", text: "2 km · heart rate zone 2"),
         ]))
+    }
+
+    func testAWeekShowsWhichSportsAndOnlyKeyFacts() throws {
+        let plan = try Plan.read(savedPlan("example hm-tri-combo"))
+        let week = plan.weeks[14]
+        XCTAssertEqual(week.days.map { $0.map(\.name) }, [
+            ["Session #7 2500 m"], ["Bike TT 20 km"], ["Session #4 2000 m", "Best Effort 10 km"],
+            ["Track Session #1"], ["Open Water 1000 m"], ["Brick 25 km Bike + 5 km Run"],
+        ])
+        XCTAssertEqual(
+            week.days.flatMap { $0 }.map(\.sports),
+            [["Swim"], ["Bike"], ["Swim"], ["Run"], ["Track"], ["Swim"], ["Bike", "Run"]])
+        let swim = week.days[2][0]
+        XCTAssertNil(swim.keyFact, "its description only repeats the distance")
+        XCTAssertEqual(swim.spoken(day: "Today"), "Today, Session #4 2000 m, Swim")
+        let brick = week.days[5][0]
+        XCTAssertEqual(brick.spoken(day: "Sun 7"), "Sun 7, Brick 25 km Bike + 5 km Run, Brick, Bike + Run")
+    }
+
+    func testEverySportHasAnIcon() {
+        for sport in ["Run", "Track", "Bike", "Swim", "Strength", "Brick", "Race"] {
+            switch SportIcon.name(sport) {
+            case .symbol(let name): XCTAssertNotNil(UIImage(systemName: name), sport)
+            case .asset(let name): XCTAssertNotNil(UIImage(named: name), sport)
+            }
+        }
     }
 
     func testEveryOtherKindOfWorkout() throws {

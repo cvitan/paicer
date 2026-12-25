@@ -55,7 +55,9 @@ struct Week: Equatable {
 }
 
 struct Workout: Equatable, Identifiable {
-    let id, name, description, sport, summary: String
+    let id, name, description, sport: String
+    /// Such as a pace. None when only the description says what it is about.
+    let keyFact: String?
     let optional: Bool
     /// Like 2026-03-05. None when it can be done on any day.
     let date: String?
@@ -64,6 +66,18 @@ struct Workout: Equatable, Identifiable {
 
     enum Content: Equatable {
         case none, steps([Step]), legs([Leg]), exercises([ExerciseBlock])
+    }
+
+    /// Each sport once, so a brick has more than one.
+    var sports: [String] {
+        guard case .legs(let legs) = content, !legs.isEmpty else { return [sport] }
+        return legs.map(\.sport).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// Everything a row in Week shows, for VoiceOver.
+    func spoken(day: String) -> String {
+        [day, name, optional ? "Optional" : nil, sport, keyFact].compactMap { $0 }
+            .joined(separator: ", ")
     }
 }
 
@@ -123,8 +137,8 @@ private struct OpenedWeek: Decodable {
 
 private struct OpenedWorkout: Decodable {
     struct Computed: Decodable {
-        let date: String?
-        let sport, summary: String
+        let date, keyFact: String?
+        let sport: String
     }
     let id, name, description: String
     let optional: Bool?
@@ -196,7 +210,7 @@ private extension OpenedWorkout {
         }
         return Workout(
             id: id, name: name, description: description, sport: computed.sport,
-            summary: computed.summary, optional: optional ?? false, date: computed.date,
+            keyFact: computed.keyFact, optional: optional ?? false, date: computed.date,
             content: content, strategy: raceStrategy?.shown
         )
     }
