@@ -285,6 +285,17 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(first.invitation(on: "2027-01-17"), 2)
     }
 
+    func testAFailedAnswerIsAProblemAndNoNews() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let review = Review(plans: first, answers: Script(.fails(.usageLimit)))
+        review.begin(1)
+        review.send("Easy")
+        await review.work?.value
+        XCTAssertNotNil(review.problem)
+        XCTAssertNil(review.news, "the screen already announces the problem")
+    }
+
     func testCheckInStoppedBeforeItStartsAsksNothing() async throws {
         let first = store()
         try use("Spring", in: first)
