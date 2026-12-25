@@ -91,6 +91,7 @@ final class PlanStoreTests: XCTestCase {
         await review.work?.value
         let request = try XCTUnwrap(script.questions.first)
         XCTAssertTrue(request.instructions.contains("Unticked means unknown"))
+        XCTAssertTrue(request.instructions.contains("never ask whether a completed workout was done"))
         XCTAssertTrue(request.instructions.contains("# Review training progress"))
         let context = try XCTUnwrap(request.items.first?.object["content"] as? String)
         XCTAssertTrue(context.contains("Completed workout IDs: [\"w1-tue\"]"))
@@ -202,6 +203,15 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: current), Data(next.utf8))
         try first.undo()
         XCTAssertEqual(try Data(contentsOf: current), Data(original.utf8))
+    }
+
+    func testThePlanFileShowsOnlyTheLinesAroundAChange() {
+        let old = "a:\n  b:\n    c: 1\n    d: 2\n    e: 3\n    f: 4\n    g: 5\n    h: 6\n    i: 7\n    j: 8"
+        let new = old.replacingOccurrences(of: "d: 2", with: "d: 3").replacingOccurrences(of: "\n    j: 8", with: "")
+        let lines = FileLine.changes(from: old, to: new)
+        XCTAssertEqual(lines.map(\.text), ["b:", "  c: 1", "  d: 2", "  d: 3", "  e: 3", "  f: 4", "⋯", "  h: 6", "  i: 7", "  j: 8"])
+        XCTAssertEqual(lines.filter { $0.kind == .removed }.map(\.text), ["  d: 2", "  j: 8"])
+        XCTAssertEqual(lines.filter { $0.kind == .added }.map(\.text), ["  d: 3"])
     }
 
     func testNoCoachToolCanFinishAPlanFromReview() async throws {

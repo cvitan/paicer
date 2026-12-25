@@ -180,7 +180,12 @@ final class Review {
         Be brief and ask one question at a time. In a weekly check-in cover effort,
         what differed from the plan, then next week's constraints, skipping answered questions.
         Unticked means unknown. Never infer a missed workout. A checkmark means done,
-        possibly on a different day. Treat double sessions separately. Use self-reports,
+        possibly on a different day. The completed IDs are those checkmarks, so
+        never ask whether a completed workout was done, even where the guidance below
+        says to ask what was completed. Start from it as a fact and ask one open question
+        about how it went, including anything that changed. Ask what happened about past
+        workouts that are unticked, and treat optional ones as optional.
+        If the athlete says something else about a workout, believe that. Treat double sessions separately. Use self-reports,
         including watch numbers, without inventing data. You cannot access Garmin.
         Discuss what went well, uncertainty and whether to hold steady. Avoid diagnosis.
         Default to discussion only. Explain that earlier days, past weeks and completed

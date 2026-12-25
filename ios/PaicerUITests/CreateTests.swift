@@ -76,7 +76,7 @@ final class CreateTests: XCTestCase {
         write("Easy. Call today’s session Sunday run and walk.")
         see("Review changes")
         waitUntilTheKeyboardIsGone()
-        see("Proposed")
+        see("Show in plan file")
         let card = XCTAttachment(screenshot: app.screenshot())
         card.name = "Coach preview"
         card.lifetime = .keepAlways
