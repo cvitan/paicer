@@ -12,9 +12,8 @@ waited=0
 while read -r id conclusion name; do
   # This job only sums up the others.
   if [ -z "$id" ] || [ "$name" = test ]; then continue; fi
-  if [ "$conclusion" = cancelled ] &&
-    gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -qF "$unanswered"
-  then
+  reasons=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+  if [ "$conclusion" = cancelled ] && [[ "$reasons" == *"$unanswered"* ]]; then
     echo "No machine was free for $name."
     waited=$((waited + 1))
   else
