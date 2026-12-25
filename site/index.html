@@ -153,12 +153,17 @@ codex plugin add paicer@paicer</code></pre>
             <li><h3>Install Paicer</h3><p>On your computer, install <a href="https://docs.astral.sh/uv/">uv</a> and Python 3.12 or later, then run the first command under <a href="#install">Install</a>. Sending a plan doesn’t need Claude Code or Codex.</p></li>
             <li><h3>Find your plan file</h3><p>Is your plan on your iPhone? Open the Files app, go to On My iPhone, then Paicer, and send <code>Plan.yaml</code> to your computer.</p></li>
             <li>
-              <h3>Send a week to Garmin</h3>
-              <p>Open a terminal in the folder with your plan, sign in to Garmin and send the week you’re in. This is for week&nbsp;1:</p>
-              <pre tabindex="0"><code>paicer login
-paicer sync w1 --dry-run --plan Plan.yaml
-paicer sync w1 --plan Plan.yaml</code></pre>
-              <p>The second command only shows what will be sent. After the third, the workouts appear in your Garmin Connect calendar, and on your watch after its next sync. Use <code>w2</code> for week 2 or <code>all</code> for the whole plan. Sending a week again replaces its workouts.</p>
+              <h3>Preview your week</h3>
+              <p>Open a terminal in the folder with your plan. This command shows the workouts and dates for week 1 without contacting Garmin. Use <code>w2</code> for week 2 or <code>all</code> for the whole plan.</p>
+              <pre tabindex="0"><code>paicer sync w1 --dry-run --plan Plan.yaml</code></pre>
+            </li>
+            <li>
+              <h3>Send the workouts to Garmin</h3>
+              <p>Check the preview, then sign in to Garmin if needed.</p>
+              <pre tabindex="0"><code>paicer login</code></pre>
+              <p>Use the same week you previewed. <strong>Syncing replaces existing Garmin workouts with matching names.</strong></p>
+              <pre tabindex="0"><code>paicer sync w1 --plan Plan.yaml</code></pre>
+              <p>Scheduled workouts appear in your Garmin Connect calendar and on your watch after its next sync.</p>
             </li>
           </ol>
         </div>

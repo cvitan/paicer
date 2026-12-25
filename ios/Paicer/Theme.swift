@@ -33,12 +33,18 @@ private extension UIColor {
 }
 
 extension View {
-    func card(_ background: Color = .card, outlined: Bool = false, in line: Color = .brand) -> some View {
+    func card(
+        _ background: Color = .card, outlined: Bool = false, in line: Color = .brand,
+        subtleBorder: Bool = false
+    ) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12)
         return padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(background, in: shape)
-            .overlay { if outlined { shape.strokeBorder(line, lineWidth: 1.5) } }
+            .overlay {
+                if outlined { shape.strokeBorder(line, lineWidth: 1.5) }
+                else if subtleBorder { shape.strokeBorder(Color.divider, lineWidth: 1) }
+            }
             .contentShape(shape)
     }
 }
@@ -171,6 +177,7 @@ struct OptionalLabel: View {
 struct LinkRow: View {
     let title, detail: String
     var outlined = false
+    var subtleBorder = false
 
     var body: some View {
         HStack {
@@ -180,6 +187,6 @@ struct LinkRow: View {
                 .foregroundStyle(Color.muted)
                 .accessibilityHidden(true)
         }
-        .card(outlined: outlined)
+        .card(outlined: outlined, subtleBorder: subtleBorder)
     }
 }

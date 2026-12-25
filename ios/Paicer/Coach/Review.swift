@@ -18,6 +18,15 @@ final class Review {
 
     var messages: [Message] { plans.history.messages ?? [] }
 
+    /// What VoiceOver says when Coach is done. Stopping Coach is no news.
+    var news: String? {
+        if let problem { return problem }
+        let said = messages.last.flatMap { $0.isCoach ? $0.text : nil }
+        let card = preview == nil ? nil : "Proposed changes are ready to review."
+        let news = [said, card].compactMap { $0 }.joined(separator: " ")
+        return news.isEmpty ? nil : news
+    }
+
     var canBegin: Bool { work == nil && preview == nil }
 
     // A local question, so opening the card never sends anything.

@@ -97,6 +97,7 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertTrue(context.contains("Completed workout IDs: [\"w1-tue\"]"))
         XCTAssertTrue(context.contains("Spring"))
         XCTAssertEqual(store().history.messages?.last?.text, "What changed?")
+        XCTAssertEqual(review.news, "What changed?")
         try use("Summer", in: first)
         XCTAssertTrue(review.messages.isEmpty)
     }
@@ -112,11 +113,12 @@ final class PlanStoreTests: XCTestCase {
         let call = MadeUpAnswer.call("propose_change", [
             "edits": [["old": edit.old, "new": edit.new]]
         ])
-        let script = Script(.calls(call), .calls(call))
+        let script = Script(.calls(call), .items([MadeUpAnswer.message("A calmer name."), call]))
         let review = Review(plans: first, answers: script)
         review.send("Rename Thursday")
         await review.work?.value
         let rejected = try XCTUnwrap(review.preview)
+        XCTAssertEqual(review.news, "Proposed changes are ready to review.")
         XCTAssertFalse(script.questions[0].tools.contains("finish_plan"))
         XCTAssertEqual(rejected.changes.count, 1)
         review.send("yes")
@@ -126,6 +128,7 @@ final class PlanStoreTests: XCTestCase {
         review.send("Show me again")
         await review.work?.value
         let shown = try XCTUnwrap(review.preview)
+        XCTAssertEqual(review.news, "A calmer name. Proposed changes are ready to review.")
         review.save(rejected)
         XCTAssertEqual(oldNames(), [])
         review.save(shown)
@@ -290,6 +293,7 @@ final class PlanStoreTests: XCTestCase {
         review.send("Easy")
         let work = review.work
         review.stop()
+        XCTAssertNil(review.news)
         await work?.value
         XCTAssertEqual(script.questions.count, 0)
     }

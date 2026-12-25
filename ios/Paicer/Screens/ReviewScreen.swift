@@ -51,12 +51,16 @@ struct ReviewScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .onTapGesture { typingIn = nil }
             .onChange(of: review.messages) { place.scrollTo("end") }
-            .onChange(of: review.work == nil) {
+            .onChange(of: review.work == nil) { _, finished in
                 if let preview = review.preview {
                     typingIn = nil
                     place.scrollTo(preview.id, anchor: .top)
                 } else {
                     place.scrollTo("end")
+                }
+                // For VoiceOver, once the answer is complete.
+                if finished, let news = review.news {
+                    AccessibilityNotification.Announcement(news).post()
                 }
             }
             .onAppear {
