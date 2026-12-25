@@ -10,6 +10,13 @@ final class Review {
     private(set) var problem: String?
     private(set) var preview: Preview?
     private(set) var arriving = ""
+    /// What VoiceOver says next. The same words twice are still two pieces of news.
+    private(set) var news: News?
+
+    struct News: Equatable {
+        let id = UUID()
+        let text: String
+    }
 
     init(plans: PlanStore, answers: Answering) {
         self.plans = plans
@@ -30,7 +37,12 @@ final class Review {
                 try plans.remember(Message(id: UUID(), isCoach: true, text: text))
             }
             try plans.ask(about: number)
-        } catch { problem = error.localizedDescription }
+        } catch { fail(error.localizedDescription) }
+    }
+
+    private func fail(_ text: String) {
+        problem = text
+        news = News(text: text)
     }
 
     func stop() {
@@ -47,7 +59,7 @@ final class Review {
         do {
             try plans.remember(Message(id: UUID(), isCoach: false, text: text))
         } catch {
-            problem = error.localizedDescription
+            fail(error.localizedDescription)
             return
         }
         retry()
@@ -60,10 +72,11 @@ final class Review {
             // Work can be stopped before it starts. Asking would use up the athlete's plan.
             guard !Task.isCancelled else { return }
             do {
-                try await respond()
+                let said = try await respond()
+                if !Task.isCancelled, let said { news = News(text: said) }
             } catch {
                 guard !Task.isCancelled else { return }
-                problem = (error as? ChatGPTProblem)?.text ?? error.localizedDescription
+                fail((error as? ChatGPTProblem)?.text ?? error.localizedDescription)
             }
             guard !Task.isCancelled else { return }
             arriving = ""
@@ -74,7 +87,7 @@ final class Review {
     func invalidateIfNeeded() {
         guard let preview, !plans.isCurrent(preview.base) else { return }
         self.preview = nil
-        problem = PlanStore.stale.localizedDescription
+        fail(PlanStore.stale.localizedDescription)
     }
 
     func keep() {
@@ -82,7 +95,7 @@ final class Review {
         preview = nil
         problem = nil
         do { try plans.remember(Message(id: UUID(), isCoach: true, text: "Plan kept as is.")) }
-        catch { problem = error.localizedDescription }
+        catch { fail(error.localizedDescription) }
     }
 
     func save(_ shown: Preview) {
@@ -92,12 +105,13 @@ final class Review {
             preview = nil
             problem = nil
         } catch {
-            problem = error.localizedDescription
+            fail(error.localizedDescription)
             invalidateIfNeeded()
         }
     }
 
-    private func respond() async throws {
+    /// Returns what VoiceOver says about the answer.
+    private func respond() async throws -> String? {
         let base = plans.baseline
         let context = """
             Today is \(base.today). Completed workout IDs: \(base.ticks.keys.sorted()).
@@ -112,12 +126,12 @@ final class Review {
             let result = try await ask(question)
             try Task.checkCancellation()
             // An answer belongs to this plan instance even after midnight or a tick.
-            guard plans.history.instance == base.instance else { return }
+            guard plans.history.instance == base.instance else { return nil }
             let calls = result.compactMap(ToolCall.init)
             if calls.isEmpty {
                 guard !arriving.isEmpty else { throw ChatGPTProblem.interrupted }
                 try plans.remember(Message(id: UUID(), isCoach: true, text: arriving))
-                return
+                return arriving
             }
             items += result
             for call in calls {
@@ -136,13 +150,14 @@ final class Review {
                             try plans.remember(Message(id: UUID(), isCoach: true, text: arriving))
                         }
                         preview = checked
-                        return
+                        let ready = "Proposed changes are ready to review."
+                        return arriving.isEmpty ? ready : "\(arriving) \(ready)"
                     } catch let error as PlanProblems {
                         try Task.checkCancellation()
                         guard plans.isCurrent(base) else { throw PlanStore.stale }
                         if let reason = error.problems.first(where: { $0.code == "protected_history" }) {
                             try plans.remember(Message(id: UUID(), isCoach: true, text: reason.message))
-                            return
+                            return reason.message
                         }
                         answer = error.problems.prefix(5).map { "\($0.path) \($0.message)" }.joined(separator: "\n")
                     } catch let error as FileProblem {

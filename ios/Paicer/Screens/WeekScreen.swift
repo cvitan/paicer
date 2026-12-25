@@ -21,18 +21,22 @@ struct WeekScreen: View {
                     .accessibilityAddTraits(.isHeader)
             }
             if let store {
-                let workouts = plan.weeks[week].workouts
-                let done = workouts.filter { store.history.ticks[$0.id] != nil }.count
+                let progress = WeekProgress(workouts: plan.weeks[week].workouts, ticks: store.history.ticks)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(done) of \(workouts.count) workouts complete")
+                    Text(progress.label)
                         .font(.subheadline).foregroundStyle(Color.muted)
-                    HStack(spacing: 4) {
-                        ForEach(workouts.indices, id: \.self) { index in
-                            Capsule().fill(index < done ? Color.brand : Color.divider)
+                    if progress.required > 0 {
+                        HStack(spacing: 4) {
+                            ForEach(0..<progress.required, id: \.self) { index in
+                                Capsule().fill(index < progress.requiredDone ? Color.brand : Color.divider)
+                            }
                         }
+                        .frame(height: 5)
+                        .accessibilityHidden(true)
                     }
-                    .frame(height: 5)
                 }
+                .accessibilityElement()
+                .accessibilityLabel(progress.spoken)
                 .padding(.horizontal, 16).padding(.top, 6)
             }
             WeekBar(title: weekTitle, dates: dated ? plan.weeks[week].dates : nil, week: $week, count: plan.weeks.count)
@@ -63,6 +67,25 @@ struct WeekScreen: View {
     private var weekTitle: String {
         let number = plan.weeks[week].number
         return dated ? "Week \(number)" : "Week \(number) of \(plan.weeks.count)"
+    }
+}
+
+/// Give credit for every workout. Only required workouts fill the bar.
+struct WeekProgress {
+    let required, requiredDone: Int
+    let label, spoken: String
+
+    init(workouts: [Workout], ticks: [String: Date]) {
+        let done = workouts.filter { ticks[$0.id] != nil }
+        required = workouts.filter { !$0.optional }.count
+        requiredDone = done.filter { !$0.optional }.count
+        if required == workouts.count && required > 0 {
+            label = "\(requiredDone) of \(required) \(required == 1 ? "workout" : "workouts") complete"
+            spoken = label
+        } else {
+            label = done.count == 1 ? "1 workout complete" : "\(done.count) workouts complete"
+            spoken = required == 0 ? label : "\(label). \(requiredDone) of \(required) required."
+        }
     }
 }
 
@@ -116,6 +139,7 @@ struct WeekPage: View {
     let checkIn: (Int) -> Void
     let current: Bool
     @Environment(Creating.self) private var creating
+    @Environment(\.colorScheme) private var scheme
     /// This was the last week of the plan, and it is over.
     var hasEnded = false
 
@@ -134,7 +158,7 @@ struct WeekPage: View {
                     .buttonStyle(.plain)
                     if let store, store.canTick(workout.id) { Tick(store: store, workout: workout) }
                 }
-                .card(outlined: isToday)
+                .card(outlined: isToday, subtleBorder: scheme == .light)
             }
             // Below the workouts, so that it moves nothing when the last one is ticked.
             if let store, creating.review.canBegin, let number = store.invitation(on: today), current || number == week.number {

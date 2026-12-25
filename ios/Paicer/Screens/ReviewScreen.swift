@@ -59,6 +59,9 @@ struct ReviewScreen: View {
                     place.scrollTo("end")
                 }
             }
+            .onChange(of: review.news) { _, news in
+                if let news { AccessibilityNotification.Announcement(news.text).post() }
+            }
             .onAppear {
                 if let preview = review.preview { place.scrollTo(preview.id, anchor: .top) }
                 else { place.scrollTo("end") }

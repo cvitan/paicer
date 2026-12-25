@@ -97,6 +97,7 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertTrue(context.contains("Completed workout IDs: [\"w1-tue\"]"))
         XCTAssertTrue(context.contains("Spring"))
         XCTAssertEqual(store().history.messages?.last?.text, "What changed?")
+        XCTAssertEqual(review.news?.text, "What changed?")
         try use("Summer", in: first)
         XCTAssertTrue(review.messages.isEmpty)
     }
@@ -112,11 +113,12 @@ final class PlanStoreTests: XCTestCase {
         let call = MadeUpAnswer.call("propose_change", [
             "edits": [["old": edit.old, "new": edit.new]]
         ])
-        let script = Script(.calls(call), .calls(call))
+        let script = Script(.calls(call), .items([MadeUpAnswer.message("A calmer name."), call]))
         let review = Review(plans: first, answers: script)
         review.send("Rename Thursday")
         await review.work?.value
         let rejected = try XCTUnwrap(review.preview)
+        XCTAssertEqual(review.news?.text, "Proposed changes are ready to review.")
         XCTAssertFalse(script.questions[0].tools.contains("finish_plan"))
         XCTAssertEqual(rejected.changes.count, 1)
         review.send("yes")
@@ -126,6 +128,7 @@ final class PlanStoreTests: XCTestCase {
         review.send("Show me again")
         await review.work?.value
         let shown = try XCTUnwrap(review.preview)
+        XCTAssertEqual(review.news?.text, "A calmer name. Proposed changes are ready to review.")
         review.save(rejected)
         XCTAssertEqual(oldNames(), [])
         review.save(shown)
@@ -282,6 +285,43 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(first.invitation(on: "2027-01-17"), 2)
     }
 
+    func testTheSameProblemIsNewsEachTime() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let call = MadeUpAnswer.call("propose_change", ["edits": [["old": edit.old, "new": edit.new]]])
+        let review = Review(plans: first, answers: Script(.fails(.usageLimit), .calls(call)))
+        review.send("Rename Thursday")
+        await review.work?.value
+        XCTAssertNotNil(review.problem)
+        XCTAssertEqual(review.news?.text, review.problem)
+        review.retry()
+        await review.work?.value
+        let shown = try XCTUnwrap(review.preview)
+        // A file in place of the folder for old plans, so nothing can be saved.
+        try Data().write(to: old)
+        review.save(shown)
+        let problem = try XCTUnwrap(review.problem), heard = review.news
+        XCTAssertEqual(heard?.text, problem)
+        review.save(shown)
+        XCTAssertEqual(review.problem, problem)
+        XCTAssertNotEqual(review.news, heard)
+    }
+
+    func testAnAnswerForAnotherPlanIsNoNews() async throws {
+        let first = store()
+        try use("Spring", in: first)
+        let gate = Gate()
+        let review = Review(plans: first, answers: Script(.opens(MadeUpAnswer.message("Late."), after: 2, gate)))
+        review.send("Easy")
+        let work = review.work
+        for _ in 0..<100 where gate.then == nil { await Task.yield() }
+        try use("Summer", in: first)
+        try first.remember(Message(id: UUID(), isCoach: true, text: "From before."))
+        gate.open()
+        await work?.value
+        XCTAssertNil(review.news)
+    }
+
     func testCheckInStoppedBeforeItStartsAsksNothing() async throws {
         let first = store()
         try use("Spring", in: first)
@@ -290,6 +330,7 @@ final class PlanStoreTests: XCTestCase {
         review.send("Easy")
         let work = review.work
         review.stop()
+        XCTAssertNil(review.news)
         await work?.value
         XCTAssertEqual(script.questions.count, 0)
     }

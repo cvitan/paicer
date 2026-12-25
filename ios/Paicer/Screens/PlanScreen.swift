@@ -46,12 +46,14 @@ struct PlanScreen: View {
 private struct WeekRow: View {
     let week: Week
     let dated, isCurrent: Bool
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let count = week.workouts.count == 1 ? "1 workout" : "\(week.workouts.count) workouts"
         LinkRow(
             title: "Week \(week.number)" + (isCurrent ? " · This week" : ""),
-            detail: dated ? "\(week.dates) · \(count)" : count, outlined: isCurrent
+            detail: dated ? "\(week.dates) · \(count)" : count,
+            outlined: isCurrent, subtleBorder: scheme == .light
         )
     }
 }

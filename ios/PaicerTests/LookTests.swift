@@ -4,6 +4,26 @@ import XCTest
 @testable import Paicer
 
 final class LookTests: XCTestCase {
+    func testOptionalWorkoutsCountWithoutChangingTheGoal() throws {
+        let workouts = try Example.all[1].load().weeks[1].workouts
+        let ride = try XCTUnwrap(workouts.first(where: \.optional))
+        let required = workouts.filter { !$0.optional }
+        var ticks = [ride.id: Date()]
+        func progress() -> WeekProgress { WeekProgress(workouts: workouts, ticks: ticks) }
+
+        XCTAssertEqual(progress().label, "1 workout complete")
+        XCTAssertEqual(progress().required, 4)
+        XCTAssertEqual(progress().requiredDone, 0)
+        XCTAssertEqual(WeekProgress(workouts: [ride], ticks: ticks).required, 0)
+        for workout in required { ticks[workout.id] = Date() }
+        XCTAssertEqual(progress().label, "5 workouts complete")
+        XCTAssertEqual(progress().requiredDone, 4)
+        ticks[ride.id] = nil
+        XCTAssertEqual(progress().label, "4 workouts complete")
+        XCTAssertEqual(progress().requiredDone, 4)
+        XCTAssertEqual(WeekProgress(workouts: required, ticks: ticks).label, "4 of 4 workouts complete")
+    }
+
     private func one(_ name: String, _ sets: Int, _ text: String) -> ExerciseBlock {
         ExerciseBlock(sets: sets, exercises: [Exercise(name: name, text: text)])
     }
