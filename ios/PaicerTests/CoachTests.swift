@@ -701,6 +701,30 @@ final class CoachTests: XCTestCase {
         XCTAssertEqual(try saved(), yaml)
     }
 
+    func testValidPrefixCannotBecomeTheAcceptedPlan() async throws {
+        let card = MadeUpAnswer.call("show_outline", [
+            "title": "First 5K", "weeks": 8, "start": "2027-01-04",
+            "weekdays": [2, 4, 7], "days": ["run", "run", "longer run"],
+            "units": "metric", "hasStrength": false, "progression": "Build to 5K",
+        ], id: "outline")
+        let prefix = yaml.components(separatedBy: "      - week: 3")[0]
+        let script = Script(.calls(card))
+        script.ahead = [.calls(MadeUpAnswer.writing("write_draft", prefix, id: "a")), .fails(.usageLimit)]
+        let coach = await outline(script, asks: 2)
+        XCTAssertEqual(coach.outline?.when, "8 weeks · 2027-01-04 · metric")
+        XCTAssertEqual(coach.outline?.days.first, "Tue: run")
+        script.replies = [.calls(MadeUpAnswer.call("finish_plan", id: "b")), .fails(.busy)]
+        await build(coach)
+        XCTAssertFalse(coach.isDone)
+        XCTAssertNil(plans.plan)
+        XCTAssertTrue(try script.lastItem(2).contains("Found 2"))
+        script.replies = [wholeDraft(), .calls(MadeUpAnswer.call("finish_plan", id: "c"))]
+        coach.carryOn()
+        await wait(coach)
+        XCTAssertTrue(coach.isDone)
+        XCTAssertEqual(plans.plan?.weeks.count, 8)
+    }
+
     func testAProblemAfterACompleteDraftDoesNotMatter() async throws {
         let script = Script(.calls(showOutline))
         script.ahead = [wholeDraft(), .fails(.usageLimit)]

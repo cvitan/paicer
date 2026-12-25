@@ -82,3 +82,9 @@ fn convert(value: f64, from: String, to: String) -> Option<f64> {
 fn compare_plans(current: String, proposed: String, today: String, ticks: Vec<String>) -> String {
     paicer_core::compare(&current, &proposed, &today, &ticks)
 }
+
+/// Compare a new plan with the outline the athlete saw.
+#[uniffi::export]
+fn check_outline(yaml: String, weeks: u32, start: String, days: Vec<u32>, units: String) -> String {
+    paicer_core::check_outline(&yaml, weeks, &start, &days, &units)
+}

@@ -15,6 +15,15 @@ struct Outline: Codable, Equatable {
     var units: String?
     var hasStrength: Bool?
 
+    struct Schedule: Codable, Equatable {
+        let weeks: UInt32
+        let start: String
+        let weekdays: [UInt32]
+        let units: String
+    }
+    /// Older saved outlines only have display text.
+    var schedule: Schedule?
+
     /// The days with their names apart, such as "Mon: full-body strength".
     var rows: [(day: String?, text: String)] {
         days.map { line in

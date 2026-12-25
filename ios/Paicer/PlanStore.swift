@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PaicerCore
 
 /// A plan that was read and checked, but is not the current one yet.
 struct Candidate {
@@ -137,15 +138,35 @@ final class PlanStore {
         do {
             let found = try Self.read(current)
             loadHistory(for: found.plan.id)
+            if !historyUnavailable { try checkExternalEdit(found) }
             yaml = found.yaml
             state = .plan(found.plan)
-            keepAsLastGood(found.yaml)
+            if !historyUnavailable { keepAsLastGood(found.yaml) }
         } catch let error as PlanProblems {
             state = .broken(error.problems, canRestore: canRestore)
         } catch {
             let problem = Problem(
                 code: "unreadable_file", path: "$", message: error.localizedDescription)
             state = .broken([problem], canRestore: canRestore)
+        }
+    }
+
+    /// Files can replace a plan while the app is closed. Check before advancing
+    /// the last good copy, so a conflict can still be resolved after a restart.
+    private func checkExternalEdit(_ found: Candidate) throws {
+        guard !history.ticks.isEmpty || history.checkedIn?.isEmpty == false
+            || history.asked != nil || history.messages?.isEmpty == false else { return }
+        let previous = try Data(contentsOf: lastGood)
+        guard !previous.elementsEqual(found.yaml.utf8) else { return }
+        struct Comparison: Decodable { let errors: [Problem] }
+        let json = comparePlans(current: String(decoding: previous, as: UTF8.self),
+            proposed: found.yaml, today: today(), ticks: history.ticks.keys.sorted())
+        let errors = try JSONDecoder().decode(Comparison.self, from: Data(json.utf8)).errors
+        if errors.contains(where: { $0.code != "unchanged" }) {
+            throw PlanProblems(problems: [Problem(code: "history_conflict", path: "$",
+                message: "The edited file conflicts with your training history. "
+                    + "Restore the last good version or open the edited file as a new plan "
+                    + "to start with empty history.")])
         }
     }
 
