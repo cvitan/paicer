@@ -36,6 +36,7 @@ p { margin: 0 0 1rem; }
 header, .intro, .preview { background: var(--oat); }
 .top, .top nav, .actions { display: flex; align-items: center; gap: 24px; }
 .top { justify-content: space-between; padding: 22px 0; border-bottom: 1px solid var(--line); font-size: .94rem; }
+.brand { display: flex; align-items: center; gap: 11px; font-size: 1.55rem; font-weight: 700; letter-spacing: -.04em; }
 .brand img { display: block; }
 .top a { color: var(--ink); text-decoration: none; }
 .top a:hover, .actions a:not(.button):hover { text-decoration: underline; }
@@ -200,11 +201,16 @@ footer p:last-child { margin: 0; }
   .wrap { width: 90%; }
   .top { font-size: .82rem; padding: 16px 0; }
   .top, .top nav { gap: 12px; }
-  .brand img { width: 38px; height: 38px; }
+  .brand { gap: 9px; }
   .actions { font-size: .94rem; gap: 16px; }
   .button { padding: 13px 16px; }
   .session li { grid-template-columns: 8px 1fr auto; gap: 2px 8px; padding: 6px 0; }
   .session li span:last-child { grid-column: 3; text-align: right; }
   .session li span:nth-child(2) { text-align: right; }
   .phone { font-size: 14px; }
+}
+@media (max-width: 340px) {
+  .top, .top nav { gap: 8px; }
+  .brand { gap: 7px; font-size: 1.25rem; }
+  .brand img { width: 32px; height: 32px; }
 }
