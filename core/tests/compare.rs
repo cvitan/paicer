@@ -128,6 +128,48 @@ fn nothing_is_hidden_by_rounding() {
 }
 
 #[test]
+fn exercises_can_be_swapped_and_reordered() {
+    let squat = "{exercise: barbell_back_squat, sets: 3, reps: 8, load: {value: 60, unit: kg}}";
+    let row = "{exercise: barbell_row, sets: 3, reps: 8}";
+    let next = WEEK.replace(squat, "OTHER").replace(row, squat).replace("OTHER", row);
+    let answer: Value = serde_json::from_str(&compare(WEEK, &next, "2027-01-04", &[])).unwrap();
+    assert_eq!(
+        lines(&answer)[1..],
+        ["Order: Barbell Back Squat 8 reps @ 60 kg, Barbell Row 8 reps \
+          -> Barbell Row 8 reps, Barbell Back Squat 8 reps @ 60 kg"]
+    );
+    let lighter = squat.replace("back_squat", "front_squat").replace("60", "40");
+    assert_eq!(
+        read(&[(squat, &lighter)])[1..],
+        [
+            "Exercise: Barbell Back Squat -> Barbell Front Squat",
+            "Barbell Front Squat · load: 60 kg -> 40 kg",
+        ]
+    );
+}
+
+#[test]
+fn a_new_order_shows_beside_a_removed_workout() {
+    let double = WEEK.replace("id: tempo\n            day: 2", "id: tempo\n            day: 1");
+    let (start, rest) = double.split_once("          - id: easy").unwrap();
+    let (easy, rest) = rest.split_once("          - id: tempo").unwrap();
+    let (tempo, _) = rest.split_once("          - id: gym").unwrap();
+    let next = format!("{start}          - id: tempo{tempo}          - id: easy{easy}");
+    let answer: Value = serde_json::from_str(&compare(&double, &next, "2027-01-04", &[])).unwrap();
+    let lines = lines(&answer);
+    assert!(
+        lines.contains(&"Session order: Easy run, Tempo, Gym -> Tempo, Easy run".into()),
+        "{lines:?}"
+    );
+    assert!(lines.contains(&"removed Jan 9 · Gym".into()), "{lines:?}");
+}
+
+#[test]
+fn an_effort_that_reads_the_same_shows_its_exact_number() {
+    assert_eq!(read(&[("rpe: 3,", "rpe: 3.0000001,")])[1..], ["Effort: 3 -> 3.0000001"]);
+}
+
+#[test]
 fn an_added_step_leaves_the_others_out() {
     let warmup = "              - {type: warmup, distance: {value: 1.5, unit: km}}\n";
     let strides =

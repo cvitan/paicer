@@ -167,8 +167,20 @@ fn differences(path: &str, key: &str, a: Option<&V>, b: Option<&V>, out: &mut Ve
     }
     match (from, to) {
         (V::Map(old), V::Map(new)) => {
+            // The path has the new name of an exercise. Say first which one it replaces.
+            let named =
+                |node: &V| node.get("computed").and_then(|c| c.get("name")).map(|n| n.text());
+            let replaced =
+                !same(from.get("exercise").map(|v| &**v), to.get("exercise").map(|v| &**v));
+            if replaced {
+                let label = "Exercise".to_string();
+                let (current, proposed) = (named(from), named(to));
+                out.push(Row { label, current, proposed, wording: false });
+            }
             let names = new.iter().chain(old.iter().filter(|(key, _)| to.get(key.str()).is_none()));
-            for (name, _) in names.filter(|(key, _)| key.str() != "computed") {
+            for (name, _) in names.filter(|(key, _)| {
+                key.str() != "computed" && !(replaced && key.str() == "exercise")
+            }) {
                 let name = name.str();
                 let label = match name {
                     "rpe" => "effort".into(),
@@ -182,6 +194,18 @@ fn differences(path: &str, key: &str, a: Option<&V>, b: Option<&V>, out: &mut Ve
             }
         }
         (V::List(old), V::List(new)) if old.iter().chain(new).all(|v| matches!(**v, V::Map(_))) => {
+            let has = |items: &[Rc<V>], item: &V| items.iter().any(|v| same(Some(v), Some(item)));
+            if old.len() == new.len()
+                && old.iter().all(|v| has(new, v))
+                && new.iter().all(|v| has(old, v))
+            {
+                let text = |items: &[Rc<V>]| {
+                    Some(items.iter().map(|v| phrase("", v)).collect::<Vec<_>>().join(", "))
+                };
+                let label = text::capital(&within(path, "order"));
+                out.push(Row { label, current: text(old), proposed: text(new), wording: false });
+                return;
+            }
             if old.len() == new.len() {
                 for (i, (a, b)) in old.iter().zip(new).enumerate() {
                     let label = within(path, &item_label(key, b, i, new.len()));
@@ -207,7 +231,13 @@ fn differences(path: &str, key: &str, a: Option<&V>, b: Option<&V>, out: &mut Ve
             old[start..old.len() - end].iter().for_each(|item| add(Some(phrase("", item)), None));
             new[start..new.len() - end].iter().for_each(|item| add(None, Some(phrase("", item))));
         }
-        _ => row(Some(phrase(key, from)), Some(phrase(key, to))),
+        _ => {
+            let (current, proposed) = (phrase(key, from), phrase(key, to));
+            if current == proposed {
+                return row(Some(from.text()), Some(to.text()));
+            }
+            row(Some(current), Some(proposed));
+        }
     }
 }
 
@@ -228,11 +258,16 @@ fn shown(a: Option<&Entry>, b: Option<&Entry>) -> Vec<Row> {
     };
     for (label, ..) in &whole.extra {
         let (from, to) = (extra(a, label), extra(b, label));
-        // An added or removed workout has a change of its own.
+        // An added or removed workout has a change of its own, so only the order
+        // of the others counts.
         let ids = |side: &Option<(&str, String, String)>| {
-            side.iter().flat_map(|e| e.1.split(", ").map(str::to_string)).collect::<BTreeSet<_>>()
+            side.iter().flat_map(|e| e.1.split(", ").map(str::to_string)).collect::<Vec<_>>()
         };
-        if *label == "session order" && ids(&from) != ids(&to) {
+        let (old, new) = (ids(&from), ids(&to));
+        let kept = |ids: &[String], others: &[String]| {
+            ids.iter().filter(|id| others.contains(id)).cloned().collect::<Vec<_>>()
+        };
+        if *label == "session order" && kept(&old, &new) == kept(&new, &old) {
             continue;
         }
         if from.as_ref().map(|e| &e.1) != to.as_ref().map(|e| &e.1) {
