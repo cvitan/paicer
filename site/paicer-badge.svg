@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Paicer</title>
+  <clipPath id="corners"><rect width="100" height="100" rx="23.5"/></clipPath>
+  <g clip-path="url(#corners)">
+    <rect width="100" height="100" fill="#C95829"/>
+    <path transform="translate(-3.5 0)" fill="#FAF8F2" fill-rule="evenodd"
+          d="M4.3 103L27 38Q33 19 52 19H68C102 19 96 71 62 71H36L24.2667 103Z
+             M46 44Q49 36 57 36H66C78 36 75 54 63 54H42Z"/>
+  </g>
+</svg>
